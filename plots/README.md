@@ -70,7 +70,9 @@ python scripts/export_paper_panels.py
 
 The six experimental figures are redrawn from the prepared numerical results.
 The PDFs are written to `figure/paper_panels/`, with one folder per manuscript
-image stem. Use `--figure STEM` to export a single figure.
+image stem. Each folder contains one PDF per panel and a single `legend.pdf`
+with all legend rows in their original order. Use `--figure STEM` to export a
+single figure.
 
 ## Redraw the experimental figures as PNGs
 

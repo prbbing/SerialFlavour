@@ -1,4 +1,4 @@
-"""Redraw the six result figures in the paper as individual vector PDFs."""
+"""Export vector panels and one complete legend PDF per paper figure."""
 
 import argparse
 from collections.abc import Callable
@@ -32,7 +32,6 @@ class PaperFigure:
     kind: str
     draw: Callable[[dict], tuple[Figure, dict]]
     panels: tuple[str, ...]
-    legends: tuple[str, ...]
     axes_layout: str = 'single'
 
 
@@ -57,31 +56,29 @@ PAPER_FIGURES = (
     PaperFigure(
         'wp_rejection_3m_width_scan_6wp', overlay_3m.FIGURE_ID + '_with_pair_99',
         overlay_3m.KIND, overlay_3m.draw, working_point_names(overlay_3m.WORKING_POINTS),
-        ('legend_models', 'legend_transformer_widths'),
     ),
     PaperFigure(
         'serialflavour-rejection-1x4', rejection.FIGURE_ID, rejection_3m_own_f1_f2_f3.KIND,
-        rejection.draw, ('b_c', 'b_light', 'c_b', 'c_light'), ('legend_models',), 'stacked',
+        rejection.draw, ('b_c', 'b_light', 'c_b', 'c_light'), 'stacked',
     ),
     PaperFigure(
         'rejection_aux_weights_ori_ver', upstream_f3_sorted.FIGURE_ID, upstream_f3_sorted.KIND,
-        upstream_f3_sorted.draw, working_point_names(reuse.WORKING_POINTS), ('legend_series',),
+        upstream_f3_sorted.draw, working_point_names(reuse.WORKING_POINTS),
     ),
     PaperFigure(
         'wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_10pct',
         reuse.FIGURE_ID, reuse.KIND, reuse.draw, working_point_names(reuse.WORKING_POINTS),
-        ('legend_models', 'legend_training_protocols', 'legend_transformer_widths'),
     ),
     PaperFigure(
         'discriminant_vs_vertices_3m_75_25_with_pair_and_jet_fractions',
         vertices.FIGURE_ID, vertices.KIND, draw_vertices,
         tuple(f'{flavour}_jets_D{tag}' for flavour in ('b', 'c', 'light') for tag in ('b', 'c')),
-        ('legend_models',), 'twinned',
+        'twinned',
     ),
     PaperFigure(
         'wp_rejection_1m_5m_6wp', overlay_1m_5m.FIGURE_ID + '_with_pair_99',
         overlay_1m_5m.KIND, overlay_1m_5m.draw,
-        working_point_names(overlay_1m_5m.ALL_WORKING_POINTS), ('legend_models', 'legend_data_sizes'),
+        working_point_names(overlay_1m_5m.ALL_WORKING_POINTS),
     ),
 )
 
@@ -114,7 +111,8 @@ def export_figure(spec, data_dir, output_dir):
     try:
         publication_style(fig, entry['output'])
         panels = list(zip(spec.panels, panel_axes(fig, spec), strict=True))
-        legends = list(zip(spec.legends, fig.legends, strict=True))
+        if not fig.legends:
+            raise ValueError(f'{spec.stem}: missing figure legend')
         if any(ax.get_legend() for ax in fig.axes):
             raise ValueError(f'{spec.stem}: unexpected axes-level legend')
 
@@ -122,20 +120,20 @@ def export_figure(spec, data_dir, output_dir):
         # group of live Matplotlib artists before writing it to the PDF backend.
         fig.canvas.draw()
         fig.set_layout_engine('none')
-        for _, legend in legends:
+        for legend in fig.legends:
             # Follow the figure transform when the PDF backend adjusts the page bounds.
             anchor = legend.get_bbox_to_anchor().transformed(fig.transFigure.inverted())
             legend.set_bbox_to_anchor(anchor, transform=fig.transFigure)
         folder = output_dir / spec.stem
         folder.mkdir(parents=True, exist_ok=True)
-        for name, artists in [*panels, *((name, (legend,)) for name, legend in legends)]:
+        for name, artists in [*panels, ('legend', tuple(fig.legends))]:
             for artist in (*fig.axes, *fig.legends):
                 artist.set_visible(artist in artists)
             fig.savefig(folder / f'{name}.pdf', bbox_inches='tight', pad_inches=.06)
     finally:
         plt.close(fig)
 
-    return len(panels), len(legends)
+    return len(panels)
 
 
 def main():
@@ -147,8 +145,8 @@ def main():
     args = parser.parse_args()
     for spec in PAPER_FIGURES:
         if not args.figure or spec.stem in args.figure:
-            panels, legends = export_figure(spec, args.data_dir, args.output_dir)
-            print(f'{spec.stem}: {panels} panels and {legends} legends', flush=True)
+            panels = export_figure(spec, args.data_dir, args.output_dir)
+            print(f'{spec.stem}: {panels} panels and one legend', flush=True)
 
 
 if __name__ == '__main__':
