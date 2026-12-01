@@ -23,8 +23,9 @@ if str(ROOT) not in sys.path:
 
 from src.parallel_refine.cache_workspace import PRIVATE_CACHE_ENV, cache_workspace
 from src.parallel_refine.config import (
-    GRAPH_RECIPES, load_study_config, write_experiment_manifest,
+    GRAPH_RECIPES, active_parallel_config, load_study_config, write_experiment_manifest,
 )
+from src.parallel_refine.data import prune_superseded_processed_caches
 
 RECIPES = ("F1_double", "F2_origin", "F2_vertex", "FG1_48d", "FG2_32d")
 PAIR_STATISTICS_RECIPES = ("F3_embed_aux_104", "DNN-pair-99")
@@ -243,7 +244,7 @@ def main(argv=None):
     parser.add_argument("--stage", choices=("train", "evaluate", "all"), default="train",
                         help="Default train uses only B. evaluate/all explicitly enable locked Y.")
     parser.add_argument("--prune-after-aggregate", action="store_true",
-                        help="Run one config at a time and release regenerable private caches before advancing.")
+                        help="Run one config at a time and clean up its caches before advancing.")
     parser.add_argument("--log-base", type=Path,
                         default=ROOT / "logs/parallel_refine/experiment1_ex_v2/refine_inputs")
     parser.add_argument("--python", default=sys.executable)
@@ -304,6 +305,7 @@ def main(argv=None):
             if args.prune_after_aggregate:
                 if args.stage in {"evaluate", "all"} and len(runs) == len(parent.seeds):
                     print("  Aggregate all upstream seeds on success.")
+                    print("  Prune superseded processed B/Y caches after successful aggregation.")
                 print("  Release private feature caches before advancing to the next configuration.")
     if args.dry_run:
         print("Dry run: no files written; checkpoint/split availability not checked.")
@@ -408,10 +410,21 @@ def main(argv=None):
                               file=sys.stderr, flush=True)
                     else:
                         try:
-                            aggregate(study, runs)
+                            aggregated = aggregate(study, runs)
                         except Exception as error:
                             failed_studies.add(study.study_name)
                             report_failure(study, "aggregate", error, log_dir)
+                        else:
+                            if aggregated:
+                                try:
+                                    config = active_parallel_config(study, runs[0])
+                                    removed, size = prune_superseded_processed_caches(
+                                        config, ("b_train", "b_val", "y_test"))
+                                    print(f"{study.study_name}: removed {removed} superseded "
+                                          f"processed cache files ({size / 2**30:.2f} GiB)", flush=True)
+                                except Exception as error:
+                                    failed_studies.add(study.study_name)
+                                    report_failure(study, "processed cache cleanup", error, log_dir)
 
                     roots = dict.fromkeys(study.cache[key] for key in ("root", "graph_root"))
                     for root in roots:

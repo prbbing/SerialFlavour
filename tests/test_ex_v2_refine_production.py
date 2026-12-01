@@ -3,12 +3,14 @@
 import json
 from pathlib import Path
 from threading import Barrier
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import torch
 
 from scripts.production import run_experiment1_ex_v2_refine as runner
+from src.parallel_refine import data as processed_data
 from src.parallel_refine.cache import FrozenFeatureCache, build_feature_table
 from src.parallel_refine.config import load_study_config
 
@@ -36,6 +38,33 @@ def test_pair_statistics_ablation_changes_only_the_intended_features():
     assert pair_with_statistics == cache.recipe_names("F2_vertex") + statistics
     assert len(both_without_statistics) == 104
     assert both_without_statistics + statistics == cache.recipe_names("F3_embed_aux")
+
+
+def test_processed_cleanup_keeps_current_and_unrelated_generations(tmp_path, monkeypatch):
+    stem = tmp_path / "b_train_cache"
+    unrelated = tmp_path / "b_train_other_cache"
+    initial = {"y": np.array([1], dtype=np.int64)}
+    replacement = {"y": np.array([2], dtype=np.int64)}
+    processed_data._save_processed_cache_atomic(stem, initial, force=False)
+    old_path, = tmp_path.glob(f"{stem.name}.*.npy")
+    processed_data._save_processed_cache_atomic(stem, replacement, force=False)
+    assert list(tmp_path.glob(f"{stem.name}.*.npy")) == [old_path]
+    processed_data._save_processed_cache_atomic(stem, replacement, force=True)
+    processed_data._save_processed_cache_atomic(unrelated, initial, force=False)
+    unrelated_path, = tmp_path.glob(f"{unrelated.name}.*.npy")
+    unrelated_note = tmp_path / f"{stem.name}.notes.npy"
+    unrelated_note.touch()
+
+    config = SimpleNamespace(split_dir=tmp_path)
+    bundle = SimpleNamespace(arrays={"b_train": np.array([0])})
+    monkeypatch.setattr(processed_data, "load_split_bundle", lambda *args, **kwargs: bundle)
+    monkeypatch.setattr(processed_data, "_cache_path", lambda *args: stem)
+    expected_bytes = old_path.stat().st_size
+    assert processed_data.prune_superseded_processed_caches(config, ("b_train",)) == (1, expected_bytes)
+    assert not old_path.exists()
+    assert unrelated_path.is_file() and unrelated_note.is_file()
+    assert processed_data._load_processed_cache(stem, ("y",))["y"].tolist() == [2]
+    assert processed_data.prune_superseded_processed_caches(config, ("b_train",)) == (0, 0)
 
 
 @pytest.mark.parametrize("total_m", [1, 3, 5])
@@ -247,6 +276,7 @@ def test_private_cache_lifetime(parent, tmp_path, monkeypatch, failed_stage):
         seed = int(cmd[cmd.index("--seed") + 1]) if "--seed" in cmd else None
         if name == second:
             assert all(not cache_workspace(root, first).exists() for root in roots.values())
+            assert ((first, "processed-cleanup") in events) == (failed_stage is None)
         if "--aggregate-parallel-seeds" in cmd:
             assert all(cache_workspace(root, name).is_dir() for root in roots.values())
             events.append((name, "aggregate"))
@@ -272,15 +302,27 @@ def test_private_cache_lifetime(parent, tmp_path, monkeypatch, failed_stage):
             if name == first and seed == 1 and failed_stage == "b_cache":
                 raise RuntimeError("B cache failed")
 
+    def prune_processed(config, splits):
+        assert splits == ("b_train", "b_val", "y_test")
+        name = Path(config.experiment_config).stem
+        assert (name, "aggregate") in events
+        events.append((name, "processed-cleanup"))
+        return 0, 0
+
     monkeypatch.setattr(runner, "run_command", simulate)
+    monkeypatch.setattr(runner, "prune_superseded_processed_caches", prune_processed)
     args = ["--config", str(parent), "--config", str(alternate), "--suffix", "test",
-            "--gpus", "0", "1", "--recipe", "F2_origin", "--stage", "all",
+            "--gpus", "0", "--recipe", "F2_origin", "--stage", "all",
             "--prune-after-aggregate"]
     assert runner.main(args) == int(failed_stage is not None)
     expected_aggregates = [(first, "aggregate"), (second, "aggregate")]
     if failed_stage in {"b_cache", "y_cache"}:
         expected_aggregates.pop(0)
     assert [(name, action) for name, action in events if action == "aggregate"] == expected_aggregates
+    expected_cleanup = [(first, "processed-cleanup"), (second, "processed-cleanup")]
+    if failed_stage is not None:
+        expected_cleanup.pop(0)
+    assert [(name, action) for name, action in events if action == "processed-cleanup"] == expected_cleanup
     for seed in range(2, 6):
         assert (first, f"y_cache:{seed}") in events
     assert ((first, "y_cache:1") in events) == (failed_stage != "b_cache")

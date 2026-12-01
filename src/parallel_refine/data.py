@@ -7,9 +7,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 import uuid
 
+from filelock import FileLock
 import h5py
 import numpy as np
 import torch
@@ -69,16 +71,29 @@ def _processed_manifest_path(cache_stem: Path) -> Path:
     return cache_stem.with_name(f"{cache_stem.name}.manifest.json")
 
 
+def _processed_cache_lock(cache_stem: Path) -> FileLock:
+    return FileLock(str(cache_stem.with_suffix(".lock")))
+
+
 def _save_processed_cache_atomic(
+        cache_stem: Path, arrays: dict[str, np.ndarray], *, force: bool) -> None:
+    cache_stem.parent.mkdir(parents=True, exist_ok=True)
+    with _processed_cache_lock(cache_stem):
+        if not force and _processed_manifest_path(cache_stem).is_file():
+            # Another worker published this split while we were preparing it.
+            return
+        _publish_processed_cache(cache_stem, arrays)
+
+
+def _publish_processed_cache(
         cache_stem: Path, arrays: dict[str, np.ndarray]) -> None:
     """Publish a field-wise, memory-mappable processed cache atomically.
 
     The manifest is the commit marker. Field file names include a unique
     generation token, so a forced rebuild never exposes a mixed old/new cache
-    to a concurrent reader. Superseded generations are intentionally kept:
-    an already-running memory-mapped reader may still reference them.
+    to a concurrent reader. The experiment runner prunes superseded
+    generations after successful evaluation and aggregation.
     """
-    cache_stem.parent.mkdir(parents=True, exist_ok=True)
     generation = f"{os.getpid()}_{uuid.uuid4().hex}"
     published = []
     temporary = None
@@ -123,16 +138,30 @@ def _save_processed_cache_atomic(
         raise
 
 
-def _load_processed_cache(
-        cache_stem: Path, fields: tuple[str, ...] | list[str] | None):
-    manifest_path = _processed_manifest_path(cache_stem)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+def _processed_specifications(manifest_text: str, manifest_path: Path) -> dict:
+    manifest = json.loads(manifest_text)
     if (
             manifest.get("version") != PROCESSED_CACHE_MANIFEST_VERSION
             or manifest.get("cache_version") != CACHE_VERSION
             or not isinstance(manifest.get("arrays"), dict)):
         raise ValueError(f"processed cache schema mismatch: {manifest_path}")
-    specifications = manifest["arrays"]
+    return manifest["arrays"]
+
+
+def _processed_field_path(cache_stem: Path, name: str, specification: dict) -> Path:
+    if not isinstance(specification, dict):
+        raise ValueError(f"processed cache field specification is invalid: {name}")
+    filename = specification.get("file")
+    if (
+            not isinstance(filename, str)
+            or Path(filename).name != filename
+            or not filename.startswith(f"{cache_stem.name}.")
+            or not filename.endswith(f".{name}.npy")):
+        raise ValueError(f"processed cache field path is invalid: {name}")
+    return cache_stem.parent / filename
+
+
+def _load_processed_cache_fields(cache_stem, specifications, fields):
     selected = tuple(specifications) if fields is None else tuple(fields)
     missing = set(selected) - set(specifications)
     if missing:
@@ -141,27 +170,68 @@ def _load_processed_cache(
     arrays = {}
     for name in selected:
         specification = specifications[name]
-        if not isinstance(specification, dict):
-            raise ValueError(f"processed cache field specification is invalid: {name}")
-        filename = specification.get("file")
-        expected_prefix = f"{cache_stem.name}."
-        if (
-                not isinstance(filename, str)
-                or Path(filename).name != filename
-                or not filename.startswith(expected_prefix)
-                or not filename.endswith(f".{name}.npy")):
-            raise ValueError(f"processed cache field path is invalid: {name}")
+        path = _processed_field_path(cache_stem, name, specification)
         # Copy-on-write maps keep the files immutable even if a future tensor
         # operation accidentally writes to an input. They also present a
         # writable NumPy view to torch.from_numpy without copying the array.
-        values = np.load(cache_stem.parent / filename,
-                         mmap_mode="c", allow_pickle=False)
+        values = np.load(path, mmap_mode="c", allow_pickle=False)
         if list(values.shape) != specification.get("shape"):
             raise ValueError(f"processed cache field shape mismatch: {name}")
         if str(values.dtype) != specification.get("dtype"):
             raise ValueError(f"processed cache field dtype mismatch: {name}")
         arrays[name] = values
     return arrays
+
+
+def _load_processed_cache(
+        cache_stem: Path, fields: tuple[str, ...] | list[str] | None):
+    manifest_path = _processed_manifest_path(cache_stem)
+    manifest = manifest_path.read_text(encoding="utf-8")
+    while True:
+        specifications = _processed_specifications(manifest, manifest_path)
+        try:
+            return _load_processed_cache_fields(cache_stem, specifications, fields)
+        except FileNotFoundError:
+            # A replaced generation can disappear before a reader opens its maps.
+            current = manifest_path.read_text(encoding="utf-8")
+            if current == manifest:
+                raise
+            manifest = current
+
+
+def prune_superseded_processed_caches(config, split_names) -> tuple[int, int]:
+    """Remove old generations of this configuration's existing split caches."""
+    bundle = load_split_bundle(config.split_dir, config=config)
+    files_removed = bytes_removed = 0
+    for split in split_names:
+        cache_stem = _cache_path(config, split, bundle.arrays[split])
+        manifest_path = _processed_manifest_path(cache_stem)
+        if not manifest_path.is_file():
+            continue
+        with _processed_cache_lock(cache_stem):
+            specifications = _processed_specifications(
+                manifest_path.read_text(encoding="utf-8"), manifest_path)
+            current = {_processed_field_path(cache_stem, name, spec)
+                       for name, spec in specifications.items()}
+            if not current or any(path.is_symlink() or not path.is_file() for path in current):
+                raise ValueError(f"processed cache manifest references missing data: {manifest_path}")
+            generation = re.compile(
+                rf"{re.escape(cache_stem.name)}\.\d+_[0-9a-f]{{32}}\.[^.]+\.npy")
+            for path in cache_stem.parent.glob(f"{cache_stem.name}.*.npy"):
+                if (path in current or not generation.fullmatch(path.name)
+                        or path.is_symlink() or not path.is_file()):
+                    continue
+                size = path.stat().st_size
+                try:
+                    path.unlink()
+                except PermissionError as error:
+                    # Windows keeps memory-mapped files locked until readers close them.
+                    if getattr(error, "winerror", None) in (5, 32, 33, 1224):
+                        continue
+                    raise
+                files_removed += 1
+                bytes_removed += size
+    return files_removed, bytes_removed
 
 
 def _allocate(
@@ -627,7 +697,7 @@ def load_processed_split(
         config, bundle, split_name, result, force=force,
         block_rows=block_rows, progress=progress)
     _apply_standardization(result, statistics)
-    _save_processed_cache_atomic(path, result)
+    _save_processed_cache_atomic(path, result, force=force)
     if fields is None:
         return result
     missing = set(fields) - set(result)
@@ -678,7 +748,7 @@ def load_processed_splits(
         _save_cache_atomic(str(stats_path), statistics)
         if explicit_source:
             _apply_standardization(source_raw, statistics)
-            _save_processed_cache_atomic(source_entry[2], source_raw)
+            _save_processed_cache_atomic(source_entry[2], source_raw, force=force)
             pending = [entry for entry in pending if entry[0] != source]
         del source_raw
     else:
@@ -691,7 +761,7 @@ def load_processed_splits(
         for name, _, path in pending:
             arrays = raw[name]
             _apply_standardization(arrays, statistics)
-            _save_processed_cache_atomic(path, arrays)
+            _save_processed_cache_atomic(path, arrays, force=force)
         del raw
 
     summary = {}
