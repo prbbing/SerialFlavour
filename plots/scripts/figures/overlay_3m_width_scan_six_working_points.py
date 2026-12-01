@@ -247,7 +247,7 @@ MODEL_STYLE = {
 }
 
 
-def draw(data):
+def draw(data, *, working_points=WORKING_POINTS):
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
     from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
@@ -262,8 +262,8 @@ def draw(data):
     allocations = list(range(100, 49, -5))
     plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 10, 'axes.unicode_minus': False,
                          'text.color': '#293744', 'axes.labelcolor': '#293744', 'savefig.facecolor': 'white'})
-    fig, axes = plt.subplots(2, 3, figsize=(18, 13.5))
-    for ax, (key, label) in zip(axes.flat, WORKING_POINTS):
+    fig, axes = plt.subplots(len(working_points) // 3, 3, figsize=(18, 13.5))
+    for ax, (key, label) in zip(axes.flat, working_points, strict=True):
         bounds = []
         x = np.arange(11, dtype=float)
         for size in sizes:
