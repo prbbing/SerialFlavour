@@ -24,16 +24,18 @@ FEATURE_RECIPES = {
     "F1_embed": ("embedding",),
     # Repeated column selection gives [z_global, z_global] without new cache fields.
     "F1_double": ("embedding", "embedding"),
-    # These two selectors are resolved by feature name so that the embedding
-    # width is inherited from the frozen Parallel checkpoint rather than from
-    # a hard-coded model dimension.
+    # Select subsets of the cached auxiliary features by name. The embedding
+    # width is inherited from the frozen Parallel checkpoint.
     "F2_origin": ("embedding", "origin"),
     "F2_vertex": ("embedding", "pair_weighted_embedding"),
+    "DNN-pair-99": ("embedding", "pair_weighted_embedding", "pair_statistics"),
     "F2_jet_aux": ("jet_probability", "aux"),
     "F3_embed_aux": ("embedding", "aux"),
+    "F3_embed_aux_104": ("embedding", "origin", "pair_weighted_embedding"),
     "F4_all": ("jet_probability", "embedding", "aux"),
 }
-GRAPH_RECIPES = ("FG0", "FG1", "FG2", "FG2s", "FG1_48d", "FG2_32d", "FG4")
+GRAPH_107_RECIPE = "DNN-graph-107"
+GRAPH_RECIPES = ("FG0", "FG1", "FG2", "FG2s", "FG1_48d", "FG2_32d", "FG4", GRAPH_107_RECIPE)
 RECIPE_MODEL_KIND = {
     **{name: "dnn" for name in FEATURE_RECIPES},
     **{name: "graph_dnn" for name in GRAPH_RECIPES},
@@ -57,6 +59,7 @@ def graph_node_source(recipe: str) -> str:
         "FG2": "track_embedding",
         "FG2s": "track_embedding",
         "FG1_48d": "track_embedding",
+        GRAPH_107_RECIPE: "track_embedding",
         "FG2_32d": "track_embedding",
         "FG4": "track_embedding",
     }
@@ -74,6 +77,7 @@ def graph_context_recipe(recipe: str) -> str:
         "FG2": "F2_origin",
         "FG2s": "F2_origin",
         "FG1_48d": "F2_origin",
+        GRAPH_107_RECIPE: "F2_origin_pair_stats",
         "FG2_32d": "F2_origin",
         # FG4 is FG2 with the frozen three-class jet posterior at the graph-DNN
         # classifier input; graph nodes and pair topology remain identical.

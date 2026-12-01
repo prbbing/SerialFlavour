@@ -1,0 +1,13 @@
+# Training, evaluation, and paper plots
+filelock
+h5py
+matplotlib
+numpy
+pandas
+tensorboard
+torch
+
+# Notebook and tests
+ipykernel
+ipython
+pytest
