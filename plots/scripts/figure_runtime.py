@@ -88,13 +88,13 @@ def render_one(figure_id, kind, draw, data_dir=PREPARED, output_dir=FIGURE, copy
     return report
 
 
-def run_cli(figure_id, kind, prepare, draw):
+def run_cli(figure_id, kind, prepare, draw, *, default_output_dir=FIGURE):
     parser = argparse.ArgumentParser(description=f'Independent figure: {figure_id}. Default: prepare data, then draw.')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--prepare-only', action='store_true', help='Only update this figure\'s prepared input.')
     mode.add_argument('--plot-only', action='store_true', help='Only draw this figure from its saved input.')
     parser.add_argument('--data-dir', type=Path, default=PREPARED)
-    parser.add_argument('--output-dir', type=Path, default=FIGURE)
+    parser.add_argument('--output-dir', type=Path, default=default_output_dir)
     parser.add_argument('--copy-to', type=Path)
     args = parser.parse_args()
     if not args.plot_only:

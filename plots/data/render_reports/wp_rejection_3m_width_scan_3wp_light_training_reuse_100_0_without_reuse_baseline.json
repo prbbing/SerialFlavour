@@ -1,0 +1,7 @@
+{
+  "file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0.png",
+  "input": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_without_reuse_baseline.json",
+  "input_sha256": "087e4eb35bd3899a847cc296cd70781b16e83cb7a4a4878a710ad6401f94957e",
+  "output_sha256": "3911d5a1915539375f51f067dc18e8e5314550a597d4b0d1ec7f49c043038313",
+  "removed_for_caption": []
+}

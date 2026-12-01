@@ -7,7 +7,7 @@
     4,
     5
   ],
-  "scope": "Prepared plotting inputs for Figures 2–7 of the paper.",
+  "scope": "22 prepared figures; each has an independent script.",
   "figures": [
     {
       "id": "p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04",
@@ -1832,6 +1832,1294 @@
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a050_b050_refiner_ablation_v1/evaluation/FG1_48d/rejection_comparison_parallel_seed_mean.json",
           "sha256": "750b0410dd6db41bcf145ee7a29deb0bb97e0b79832916a6f49d8a3023374715"
+        }
+      ]
+    },
+    {
+      "id": "parallel_f3_absolute_rejection_sorted_by_upstream_with_ori_pair_104",
+      "kind": "e3",
+      "data_file": "parallel_f3_absolute_rejection_sorted_by_upstream_with_ori_pair_104.json",
+      "output": "rejection_aux_weights_ori_ver_with_ori_pair_104.png",
+      "sha256": "40ebfbebf848b591ea4fd07f65c90b107947599d656698b2725bc7377b4431c4",
+      "sources": [
+        {
+          "path": "local/results/parallel_refine_e3_v2/analysis/data/f3_absolute_rejection_sorted_line.json",
+          "sha256": "7747eb35e0eb26901ce31431b28bdd07ad46e1117d29fe5b01f6c19e3b2fce00"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/analysis/data/absolute_rejection_sorted_line.json",
+          "sha256": "2b060c06a759e489774c2fb40532f5c7f6257a1ad9ee2a8934662c9f87f3bbd5"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair0p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b4dd8fb10c10298bc24a9042b85eb15a0c5b7d7eb90d43d9d8c31da77749bc30"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair0p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "50d57fd9ab4de8ace08dcdffe9df5f18473e6ff2861dbe4644135658653e1379"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair0p2/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "12988a0760675075fc09ade86f6506af5f6a1ad6eb18e8ea1e6fd76d9e1b24ce"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair1p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "4e2beb89c10f6f073af49b78471203e7233eaf94ae85ebac18cf0f325aedf3a3"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair0p2/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d92ab2d2ee4ac98e5d72f70aa0e5f998fc5491bf7571f822741e7d52d63ff840"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair1p0/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d4d6199c17ccb052da9971ad02e7ed07032f7e84cd8d3ee1f3556d07c1b79344"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair1p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "3bcf0cfe04a0f42cf1144cf3e0d9d8b8c243b257f95936596a78755a567fc60c"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p5_pair0p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "9de3884a3df964e96cfcf11e2b5976a406ed32fc45ad6c643e62ae69c3762f24"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p5_pair0p2/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f2511565b0e60c84899d570e6dddaafb60a83dcee65b47a43ce2a12eb846357d"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair1p0/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f08bd035eda67ae90c59c0133e9b83a9bf9d89520f406eda14d6fab959573c13"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair0p2/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d0ab942352877243938d641e0449f861a36e28b84ab4a7908abea1dee1dffb56"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair1p0/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "e34523f314b74971fe9e35c1d2c4ea07a869a129c29469be7da384490e0c43e2"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p5_pair1p0/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "02a479624e2d0bfb051ef4498a9aae15963b33f8a22ce8dce401f8e241805be2"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p5_pair1p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "9812f60e50931d2418f09637ac3878bb5bab9b67308b30d13c38cdd85e96ca7b"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair1p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d858e865a3bfebd83511bc0d5ade93bfcbbde9522ac7752f27edc98f86e2dd7e"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair0p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "0beeaa5152132e5c22e715f597556da6ac072dae9c7311fb946d38fd9215663d"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair0p5_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "0319411c91e59d263c2c3eb85028aae8addb9f7500be847cfdce1dadb24cc2fd"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair0p5_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "336783e9ea3d5ef8b8a68828ee7521bc53496d24be0f99dffdeeb20cd4992c14"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair0p2_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "2f6088b0abd924bb46aedcf6a564a47a6765b0f883080c7007014f7f9378c484"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair1p5_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f575ee6bd184b49546fcb8fcaa9d1ee234f1769eeef1d891619bcece2670dc81"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair0p2_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "700db0cc8aa93f006c874212dc86b56f648ab5d1c2f41fbed19a1672a999fb41"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair1p0_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "118eba588449665b4ad4a4cc113281575947859444f8ae23e294194ddc58acb6"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair1p5_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "763ec1bbdea049037c30a0ec811b50df69647b485ed998b8896f84310a5b0759"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p5_pair0p5_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "99da69b21fda3f3ba25acb7ab8c9040fd7ae7b510c0efe9d60f5a78d943e49e3"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p5_pair0p2_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "c28de25d9c9d2e2d8a5b5dfe3439d6c08cfa4b7527a391d462d4f3e19282f26a"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair1p0_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "0d8d0a63df5a9e6185711f0e3b7002ea69eacfc8163b69d338e8bceed8bbdd7d"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair0p2_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "be5e2dc57ca14ffe55fb2a5c2f53f761b24f40b8f1df4520f314ef232abe0ff6"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair1p0_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f3fc950e022ed58adfd498ae5e8fa43c922776fd48d815322d53e4ec8dab2d10"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p5_pair1p0_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "3cd34b3525baf5fc69860ddd00803beb82beec3a5af0b3570508f4edc1ea13be"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "124185dc9bc83eff34978b8ccba989cdbabbd76eec1fb6506e3b94a2492cd496"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair1p5_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "95df5bde03af91e438d2aa651ebb8c466a9bb4dad370b05f8dbc44eb3b72da30"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair0p5_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b4e22a5f93154ec91827940467987d02f089f709acbf129b55bde6520420c670"
+        }
+      ]
+    },
+    {
+      "id": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver_with_ori_pair_104",
+      "kind": "overlay",
+      "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver_with_ori_pair_104.json",
+      "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver_with_ori_pair_104.png",
+      "sha256": "dbf8a21d244bf035f4b2775f58355da65c9c45e9c4b5d5f9d43653887a5c24a9",
+      "sources": [
+        {
+          "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
+          "sha256": "347a085eddfa4d440846b7a8bbaf2d93fd74195b041cc55dac5226c940b9ec2d"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_refiner05/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "6a7ffdb839d9e17cd831ce6c8eb1bcc88b67e189a0a0bb64cd39223860e24cf2"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_refiner05/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "6c90052d46af1768d50b893592e20006b795ea9001a012269e6dafc57495b33f"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a090_b010_refiner10/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d73a70d74cc016b91939b1fcbce9bd0afcd9018845feaa00c0e4618cd74e4b14"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a090_b010_refiner10/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "3fc03315ea882f1b3dc1f2a59d49faea81b644c911d15d40c313331c35d0bae9"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a085_b015_refiner15/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "ee44322f076c2dc74698e51844539e091d0d4494d77055762638cddedefa01c7"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a085_b015_refiner15/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b6b62698e22fdb0d72d6987b0066cbac667d15c8566329d471b3cb521dfb2f15"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a080_b020_refiner20/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "c1431a04e1876dfd36493b384c7da451831397f20095cc8164432c516cc94030"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a080_b020_refiner20/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "bc4e4740139bbb504663a451029b4d78385bc071045c5b2dbf8f0e840e75b465"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_refiner25/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "fca9fb23ef308b69c9ca579175c52d31a27479c7c7dc2c67929a821f1294361c"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_refiner25/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f501a2ab5a77ec14f87cc7f27b108dbe34c96d921bae1366617612037180807d"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a070_b030_refiner30/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "56b361d029c6063d249fc43978ed522a5c007567aa84d8b3e5fe685b16171a4c"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a070_b030_refiner30/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "eb9932e1a2688f5ad3082e67f84dbda6f11c1252f408cff27422a4d16d81e772"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a065_b035_refiner35/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "dd1e97e72e6f7248e76dfad0a9c1a5d21ee85692e48beb00c7af34eb57d4003e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a065_b035_refiner35/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "cf9c6ac7e3ee0eaa4f5f6008755c4e155a2dcb95f0bd881285c135f20b408ad6"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a060_b040_refiner40/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "e31dc230d11c977c05676a0d13bcdc99a2f733943e4a788fc29a839e21f5336a"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a060_b040_refiner40/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "c1bb23b20140ccf3648a105fecfdb84db29a6ce03be6f4d50ef789371f6faf11"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a055_b045_refiner45/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "012aedad4f0f472b359eda08254dee6add0dede382bcf2bd1c94cff8238489f7"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a055_b045_refiner45/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "ff3c668222bce14f2b52ac4e05207e0319b0686cd6e70537a7d4c15714ab0007"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a050_b050_refiner50/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "18ffc7af25e3ca059d3b65a93632b39c91a3cc8c84fe9ce7499f2769178426f8"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a050_b050_refiner50/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "30112ea6764271612a3e290ef6bf81dc4f6ca09dfbd40825429c430598456ff4"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "86c746ca6acec501264d8f977a3ef93d91019479aaab72daaed7c7df27620442"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a090_b010_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "16992e9ee3a4a9b5d69f7943d0fd492e5022b70146d874060c52608650bbf4ae"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a085_b015_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "0713c141f9acc5893957356cb7645496068f757ea1f0c188fa4b3737a3017c02"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a080_b020_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "3d9d5e9693e40b435df9ff2cde0d2798e5dd3ffa6249b597ecf46bfc669ffe03"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "124185dc9bc83eff34978b8ccba989cdbabbd76eec1fb6506e3b94a2492cd496"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a070_b030_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "8a1282b6b90e6a10920bf94647f05014fb17bd27784e2f0ec9735745de95c0af"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a065_b035_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b8e3fd5eb9323beecc3bd2f3358e76328705866f9fa608208683b35909cf687c"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a060_b040_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "39f6b402e34b9f998bbd2e78a7e5c7aeaf5ae887e247d0ded829dbf5221941bc"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a055_b045_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b40bbddb71fcc27a4a8c6b308469cf19979835fcccf0d05547c534640b9f6f8b"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a050_b050_pair_statistics_ablation_v1_f3_104/evaluation/F3_embed_aux_104/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "77ae02748b79d7366a74a2857a88fbbfb5b210d5f27221400b2bf4417445c6cc"
+        }
+      ]
+    },
+    {
+      "id": "parallel_f3_absolute_rejection_sorted_by_upstream_with_pair_99",
+      "kind": "e3",
+      "data_file": "parallel_f3_absolute_rejection_sorted_by_upstream_with_pair_99.json",
+      "output": "rejection_aux_weights_ori_ver_with_pair_99.png",
+      "sha256": "1dbf9b3d223ac8864123e33d3a9ff759bc09bb346a32a082effb36bb540bf3a9",
+      "sources": [
+        {
+          "path": "local/results/parallel_refine_e3_v2/analysis/data/f3_absolute_rejection_sorted_line.json",
+          "sha256": "7747eb35e0eb26901ce31431b28bdd07ad46e1117d29fe5b01f6c19e3b2fce00"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/analysis/data/absolute_rejection_sorted_line.json",
+          "sha256": "2b060c06a759e489774c2fb40532f5c7f6257a1ad9ee2a8934662c9f87f3bbd5"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair0p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b4dd8fb10c10298bc24a9042b85eb15a0c5b7d7eb90d43d9d8c31da77749bc30"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair0p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "50d57fd9ab4de8ace08dcdffe9df5f18473e6ff2861dbe4644135658653e1379"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair0p2/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "12988a0760675075fc09ade86f6506af5f6a1ad6eb18e8ea1e6fd76d9e1b24ce"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair1p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "4e2beb89c10f6f073af49b78471203e7233eaf94ae85ebac18cf0f325aedf3a3"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair0p2/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d92ab2d2ee4ac98e5d72f70aa0e5f998fc5491bf7571f822741e7d52d63ff840"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p0_pair1p0/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d4d6199c17ccb052da9971ad02e7ed07032f7e84cd8d3ee1f3556d07c1b79344"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair1p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "3bcf0cfe04a0f42cf1144cf3e0d9d8b8c243b257f95936596a78755a567fc60c"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p5_pair0p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "9de3884a3df964e96cfcf11e2b5976a406ed32fc45ad6c643e62ae69c3762f24"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p5_pair0p2/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f2511565b0e60c84899d570e6dddaafb60a83dcee65b47a43ce2a12eb846357d"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair1p0/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f08bd035eda67ae90c59c0133e9b83a9bf9d89520f406eda14d6fab959573c13"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair0p2/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d0ab942352877243938d641e0449f861a36e28b84ab4a7908abea1dee1dffb56"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin1p5_pair1p0/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "e34523f314b74971fe9e35c1d2c4ea07a869a129c29469be7da384490e0c43e2"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p5_pair1p0/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "02a479624e2d0bfb051ef4498a9aae15963b33f8a22ce8dce401f8e241805be2"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p5_pair1p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "9812f60e50931d2418f09637ac3878bb5bab9b67308b30d13c38cdd85e96ca7b"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair1p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d858e865a3bfebd83511bc0d5ade93bfcbbde9522ac7752f27edc98f86e2dd7e"
+        },
+        {
+          "path": "local/results/parallel_refine_e3_v2/experiment3_p122k_n3m_a075_b025_origin0p2_pair0p5/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "0beeaa5152132e5c22e715f597556da6ac072dae9c7311fb946d38fd9215663d"
+        }
+      ]
+    },
+    {
+      "id": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver_with_pair_99",
+      "kind": "overlay",
+      "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver_with_pair_99.json",
+      "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver_with_pair_99.png",
+      "sha256": "807bbf4ac6687c46b8bfe96e8a7d62ddce88573cad939c344ac5b139de76988a",
+      "sources": [
+        {
+          "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
+          "sha256": "347a085eddfa4d440846b7a8bbaf2d93fd74195b041cc55dac5226c940b9ec2d"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "403e4be469344041facc1a4d932e9bbe102a6d6ee491202298b0b9b4dbd708e0"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a090_b010_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "8e2e650161756ac3891e7dd13b32ac73cfa91b29dfa646b7c4f8fc62038b748a"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a085_b015_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "6a1cd046793c403e4dcd56c47f31492864e8d59a5eb82f8e635ca1c87f698ea4"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a080_b020_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b04591d5b18003fe7c08931a165ce3398dc4ca55a3451e75ccb0e9e9572c3881"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "bf9f23b47294b8bf8880834df842f7b0ac788f62d9299b48348a002d5afc0307"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a070_b030_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "c40a334b1dacd58c56ec5b74fa41a37e137c03c8539bccb7c545289d08550502"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a065_b035_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "2f44f64b202d4cbd617f81dbe5fe9353fa685271be678713bd79653ea74cad50"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a060_b040_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b4e8d572f2a6eb1ff315b4520deaeab52f2af9761cd52636a22482f833b5f742"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a055_b045_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "3c1918f10487492390e88200f837030e829c8cb2dc10d278c09479e38b85752e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a050_b050_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "a8b6ab37ec57347e8307be16c35ba47cd1d124305229e1a97680a358d423d8f8"
+        }
+      ]
+    },
+    {
+      "id": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0",
+      "kind": "overlay",
+      "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0.json",
+      "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0.png",
+      "sha256": "87da17a2c2033e82c5ead170009da5627f8a761bbcfcb5c8538caafe5f1fabe3",
+      "sources": [
+        {
+          "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
+          "sha256": "347a085eddfa4d440846b7a8bbaf2d93fd74195b041cc55dac5226c940b9ec2d"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r005/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b973096220ad530533c32143e5d97bc32fea3e33a10253f915ac1e0a8d55c4ed"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r005/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "8c90bbf96653957540650daaeb78e7da59f7659fbc1156cebd4231dbf1721c38"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r010/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "bcacc28eed4b376e0a10ddb6e366a1fa74e74bc1a1534519532a977c03f98d97"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r010/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "aa3bcb7c7a5481c863c73e6372bd1709450f174d1d5cc130c71cf5200c8a0740"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r015/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "aa771b95283dd893b6e1dddb2f58ca99e5baa8ed1f651f2d585a4f7bf8525c14"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r015/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "a42e8c299d76a8d6005ed91dca19577e74538b6c4edc2164a47199873c00f05e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r020/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "5391ab4bff648215d1686d45b224b564324e3b35b994dda7bf8c61873b7c0a0f"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r020/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "2153a0f531e1a777848c644f85e7405d62dc981a3907434cc04180ba9da658a3"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r025/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "350b156df7759f5fdb1a3291ea46a2e37627bfd0892b79cebfd8004f71eaa4a1"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r025/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "9e296cdf845b1b479412243cbb1f5990ebf694b94530419421bb633d4ef2f379"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r030/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "cfa60d96470498781d8ebf2e445b86461ee7695498825062755e9d3c7fcd1896"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r030/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "5e929d5ff119fed621004e79e364087c1f3590576325ac138f66dafd6485c709"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r035/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "c454691f92510af62862947c6c1674c0353ac1d120141b3852e7d01299b49d0a"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r035/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "cfa3dc75628b094437e8ee9249594bd04de5548fdfff43b471b63e479d0b78f3"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r040/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "0e0020434cf4e472e64826f566d07489d9e5c622c7f96a16e7405e3d8f63e8fb"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r040/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "879b01fb42392e4761fdc35d28e1dfd3230d2af30eae05c3edf1c95b71d8920b"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r045/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "dc847b8324c76d4b0906be1516288df05f16021498ecb9d5a39613267b76133f"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r045/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "3d1b31da42443a6615345c8c7d59ab11a9b44cc90b8c73af730b9c0eeae34dee"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r050/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "9636ab315527bbf25394cdb1ce4681901faf0f1af666f7ed8f81aa76554a5516"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r050/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "104962d5e738f0fd1bddfada328b5087d16144c00cc232050b27dd10ba66f123"
+        }
+      ]
+    },
+    {
+      "id": "wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99",
+      "kind": "overlay",
+      "data_file": "wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99.json",
+      "output": "wp_rejection_3m_width_scan_6wp_with_pair_99.png",
+      "sha256": "da9922a9f1b56890e57a182725f3215b2f07f65f2be3fb4c358662e31a1fc9ff",
+      "sources": [
+        {
+          "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
+          "sha256": "347a085eddfa4d440846b7a8bbaf2d93fd74195b041cc55dac5226c940b9ec2d"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "403e4be469344041facc1a4d932e9bbe102a6d6ee491202298b0b9b4dbd708e0"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a090_b010_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "8e2e650161756ac3891e7dd13b32ac73cfa91b29dfa646b7c4f8fc62038b748a"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a085_b015_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "6a1cd046793c403e4dcd56c47f31492864e8d59a5eb82f8e635ca1c87f698ea4"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a080_b020_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b04591d5b18003fe7c08931a165ce3398dc4ca55a3451e75ccb0e9e9572c3881"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "bf9f23b47294b8bf8880834df842f7b0ac788f62d9299b48348a002d5afc0307"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a070_b030_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "c40a334b1dacd58c56ec5b74fa41a37e137c03c8539bccb7c545289d08550502"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a065_b035_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "2f44f64b202d4cbd617f81dbe5fe9353fa685271be678713bd79653ea74cad50"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a060_b040_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b4e8d572f2a6eb1ff315b4520deaeab52f2af9761cd52636a22482f833b5f742"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a055_b045_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "3c1918f10487492390e88200f837030e829c8cb2dc10d278c09479e38b85752e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a050_b050_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "a8b6ab37ec57347e8307be16c35ba47cd1d124305229e1a97680a358d423d8f8"
+        }
+      ]
+    },
+    {
+      "id": "wp_rejection_summary_by_recipe_1m_5m_with_upstream_fit_overlay_six_working_points_2026-11-11_with_pair_99",
+      "kind": "overlay",
+      "data_file": "wp_rejection_summary_by_recipe_1m_5m_with_upstream_fit_overlay_six_working_points_2026-11-11_with_pair_99.json",
+      "output": "wp_rejection_1m_5m_6wp_with_pair_99.png",
+      "sha256": "579a66f1ce83b00229247ee32af88faad185010468c35235f61834f5bb0b6e31",
+      "sources": [
+        {
+          "path": "plots/data/prepared/wp_rejection_summary_by_recipe_1m_5m_with_upstream_fit_overlay_six_working_points_2026-11-11.json",
+          "sha256": "86b8b04a352939f706f180a5486a8157d01898d276b491eb4d313407ae284c67"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a095_b005_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "767400b7cb79a2966ba0b0b0324ebf4bc405f220d194a407dde632dc2faebcc0"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a090_b010_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "69795c2d0c3242d0dd22b7e18f91c1bf0fe438b649d1faf7c66ae3d622baf716"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a085_b015_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "4aa80a3d30aa607ac7b653ce048e7551426ff8be70a6718c775a491745271197"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a080_b020_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b2d95eb26abe453fe09071b0dbbd1c65847e1a7b4c11631998935ddb38e3c9ad"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a075_b025_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "89b666e0440799c7aab3e066e853472ca28796504304830844aff71684e82634"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a070_b030_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "72ed5872e2d51e49b1fbab3b873da7754f4faa590266c951f2471f9d0929d0c1"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a065_b035_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "8b4c6dd5a31cee6d95a83c9c6c2292f57a2da8c231af8c69246612dab1b9c569"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a060_b040_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "24bc9eabf5ec12f955c48bb1f6271322fa52b2fda62506126e69d158e12ec60b"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a055_b045_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "27226fc19bda12f6b4d72f18b50b631a9075c73b833b1df94b52ef63d204a9ca"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a050_b050_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "7a7710850bc1902c08441201cc92f24e7379015a97f68af148e722818991499e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a095_b005_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "376cadc2d43a7123e9b8d93ed88756873a3b7b85c59a93bb699f24238b0cf7f5"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a095_b005_refiner_ablation_v1/evaluation/F2_vertex/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "24ad3b7dc42d0ee1e68c89835f2d52b57bb8526ffb62ccda7527268a17ed14ef"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a090_b010_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "5667842e8b47fb05ac80a11499430c32a0f298c63f0c84f0f890e1a46a665c93"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a090_b010_refiner_ablation_v1/evaluation/F2_vertex/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "ac352b5c8be77b456aab7928d940131afd976726e623926cb631563976932802"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a085_b015_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "5702bcccc97729f7876deb8581166fd3c3b738602da5b6a06e9e60a6f689adad"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a085_b015_refiner_ablation_v1/evaluation/F2_vertex/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "5793bbca4812a09a938934413b697c247d655170cbe0cba7b190a272dad7a980"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a080_b020_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b690b769fe4ef47fa9990599a91e19308c12b433b55efa7f55698065ec3ea833"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a080_b020_refiner_ablation_v1/evaluation/F2_vertex/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "1901d90a3fd291ff2006719f5edad58be9422c8b8dcc34439d4d9fa49c41dc94"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a075_b025_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "98ee0f751aba5483196312c838bf402f30f1659ba13f67bcf8e9a6bc898928a4"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a075_b025_refiner_ablation_v1/evaluation/F2_vertex/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f7bba2126be3f062d6d24457ef067b17487dda9455f2192e8b9a8be91842dbb2"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a070_b030_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "7064d3ed7afe66bf3aca854375471861e901dfba27cd3ccaaa10d4e398543f1b"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a070_b030_refiner_ablation_v1/evaluation/F2_vertex/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "7249111c57eb11d0e29eabba99851e62d75f4a12e3cc0e65959609a256e671ca"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a065_b035_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "84dc5ccbf43052426ef8b9c8c8e148f3f6a28fa28c80e7d4eb8bdc7d5dd92dc4"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a065_b035_refiner_ablation_v1/evaluation/F2_vertex/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "28725a812cf254248109ff37cb257d5fceecf7fadfb0241c4ec6201885be6eae"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a060_b040_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "39366991968b2277a34e26abf4d6b8ac810512e34277a9fb74052bd4d10d9261"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a060_b040_refiner_ablation_v1/evaluation/F2_vertex/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "8506f1c6b5f1988bdf2c204613892d0bc208542f334195047de0022958ee09e0"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a055_b045_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "90ad137219dbbea77971bf124b4d62150a6ac630752bd9be9bc304d8a4ed61d1"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a055_b045_refiner_ablation_v1/evaluation/F2_vertex/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "fc16e5a196dc218aba1253777779fcbd8c61b77afb80feabc8823f3ff7aaafa0"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a050_b050_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "622109e1f1f3df2b845ec349b633469059457a5c5391b9f6c76ee955d6793503"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a050_b050_refiner_ablation_v1/evaluation/F2_vertex/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "8194c068449827809450e7da28141f7dfba566a0f4658dc3a9121a4ce9e173bf"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a095_b005_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "fd4ce6a03cee80c74ff3ceb0ed4e798015e96b32a594a4025b1bfb8b5e7ad35f"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a090_b010_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b2e8b97939d643875688e39af7deda716dc63b07adea9509f870aac35fcbea90"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a085_b015_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "8b74bd3f003786540b0605bef22e632db03fa459f0dc945cf91ff082ef81f042"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a080_b020_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "2910a86e2864a23abef14e48016a4149a70a0a5403bed05e2bf68da3d38a7ccc"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a075_b025_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d14a6d08e9126f5bb34ec58299500c5c428f3e7ec66a2b81f2282a55fea114de"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a070_b030_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b6760879a7c2c0e775b656a76b1bcac20b836d5546360b887fe967abfcd760bd"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a065_b035_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "50100c6fbc2ee3b57c70ef481b8cb040312001641a2a1819ee68fdc8690860c4"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a060_b040_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "6b2b168ebae0db85c1b4cb6b6fb1f6da676b59a4259364191b6a77ccf88f8ce1"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a055_b045_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "753fda3afd525eea5fb0e22862c7b0cd80909ca42cbbca26e2524330ac19e8c2"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a050_b050_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "14ed5da8652ce745ee4dad368151c519a35c2a125a1da589faa910ab0e3b3dc8"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a095_b005_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f574ab7f4d9fb1451480e02ac003d1270592d06a7ed3ec0e837474ce5152801a"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a090_b010_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "2c40002f5812f9220937c326de5d3f92a85cd2049a5825b576a951e8da937eb3"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a085_b015_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "73184b85add9736d29067c051d4ff0aeebcd1ae3f8c101feebb83034e426d044"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a080_b020_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "aef14c4b5b75b5efd1150d1b6b06aea6d15f7fae049d810176d484a46cc763ba"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a075_b025_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "a501f585ceea29066e16fbf4751f635830b71904ae9abd49d094f13f83abfb94"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a070_b030_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "2cde784592281e3ab4ab79285c80e8760f38ae3e36d2e6cb6ef92156657fe9ba"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a065_b035_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f47da5bb345d7f3df26aaf3406ed3dd6f1a821053d89f0410db589d8ac2f513c"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a060_b040_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "773c51583ec780e8ca32d38aeac37ac56c8e29881e3f4c3e4346a484ddb418b8"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a055_b045_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "c1be4ae6410dee873824733dbab8b08638bb0da1142869167781a16d3ed27aaa"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n5m_a050_b050_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "74882de573a7a0bc830361b540518f0bf43266c5971c049a9db1fc0be78e5415"
+        }
+      ]
+    },
+    {
+      "id": "p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04_with_pair_99",
+      "kind": "curves",
+      "data_file": "p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04_with_pair_99.json",
+      "output": "rejection_3m_75_25_four_refiners_with_pair_99.png",
+      "sha256": "8ba163f4977c2e7f616043edaab9076e5e98e4ee2fbb1fd4e77a4be5d825a52c",
+      "sources": [
+        {
+          "path": "plots/data/prepared/p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04.json",
+          "sha256": "0a7a84fd1a7dc3b19223f36834cf678f4f5ac62f896175c4cbe136129557e6fb"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_pair_99/evaluation/parallel_seed1/DNN-pair-99/rejection_comparison_dnn_seed_mean.json",
+          "sha256": "4dc24101485b83f9b20627b237b57bfbad72f16b6113f72d05123e4bcfcbd549"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_pair_99/evaluation/parallel_seed2/DNN-pair-99/rejection_comparison_dnn_seed_mean.json",
+          "sha256": "2fa5f9f4173bff5f2bd12ba6644d2747feb663188a098ddae9c5a51dd5cf4df6"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_pair_99/evaluation/parallel_seed3/DNN-pair-99/rejection_comparison_dnn_seed_mean.json",
+          "sha256": "0b21db7d1d0eb6a7589e9e2d96a30002f007d796fe22719a2fdd2bd3c9328d2c"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_pair_99/evaluation/parallel_seed4/DNN-pair-99/rejection_comparison_dnn_seed_mean.json",
+          "sha256": "76cb7353e3ba0a7f2c8091593031b231527d5e17219b0a2beef67e8cf7bc4902"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_pair_99/evaluation/parallel_seed5/DNN-pair-99/rejection_comparison_dnn_seed_mean.json",
+          "sha256": "f258720906895e0267d4170ada5904f9aaae514d6b7fc9122ee5865ea4d0f9b0"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "bf9f23b47294b8bf8880834df842f7b0ac788f62d9299b48348a002d5afc0307"
+        }
+      ]
+    },
+    {
+      "id": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_without_reuse_baseline",
+      "kind": "overlay",
+      "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_without_reuse_baseline.json",
+      "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0.png",
+      "sha256": "087e4eb35bd3899a847cc296cd70781b16e83cb7a4a4878a710ad6401f94957e",
+      "sources": [
+        {
+          "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
+          "sha256": "347a085eddfa4d440846b7a8bbaf2d93fd74195b041cc55dac5226c940b9ec2d"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r005/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b973096220ad530533c32143e5d97bc32fea3e33a10253f915ac1e0a8d55c4ed"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r005/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "8c90bbf96653957540650daaeb78e7da59f7659fbc1156cebd4231dbf1721c38"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r010/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "bcacc28eed4b376e0a10ddb6e366a1fa74e74bc1a1534519532a977c03f98d97"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r010/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "aa3bcb7c7a5481c863c73e6372bd1709450f174d1d5cc130c71cf5200c8a0740"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r015/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "aa771b95283dd893b6e1dddb2f58ca99e5baa8ed1f651f2d585a4f7bf8525c14"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r015/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "a42e8c299d76a8d6005ed91dca19577e74538b6c4edc2164a47199873c00f05e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r020/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "5391ab4bff648215d1686d45b224b564324e3b35b994dda7bf8c61873b7c0a0f"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r020/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "2153a0f531e1a777848c644f85e7405d62dc981a3907434cc04180ba9da658a3"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r025/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "350b156df7759f5fdb1a3291ea46a2e37627bfd0892b79cebfd8004f71eaa4a1"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r025/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "9e296cdf845b1b479412243cbb1f5990ebf694b94530419421bb633d4ef2f379"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r030/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "cfa60d96470498781d8ebf2e445b86461ee7695498825062755e9d3c7fcd1896"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r030/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "5e929d5ff119fed621004e79e364087c1f3590576325ac138f66dafd6485c709"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r035/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "c454691f92510af62862947c6c1674c0353ac1d120141b3852e7d01299b49d0a"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r035/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "cfa3dc75628b094437e8ee9249594bd04de5548fdfff43b471b63e479d0b78f3"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r040/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "0e0020434cf4e472e64826f566d07489d9e5c622c7f96a16e7405e3d8f63e8fb"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r040/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "879b01fb42392e4761fdc35d28e1dfd3230d2af30eae05c3edf1c95b71d8920b"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r045/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "dc847b8324c76d4b0906be1516288df05f16021498ecb9d5a39613267b76133f"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r045/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "3d1b31da42443a6615345c8c7d59ab11a9b44cc90b8c73af730b9c0eeae34dee"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r050/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "9636ab315527bbf25394cdb1ce4681901faf0f1af666f7ed8f81aa76554a5516"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r050/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "104962d5e738f0fd1bddfada328b5087d16144c00cc232050b27dd10ba66f123"
+        }
+      ]
+    },
+    {
+      "id": "wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99_and_graph_107",
+      "kind": "overlay",
+      "data_file": "wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99_and_graph_107.json",
+      "output": "wp_rejection_3m_width_scan_6wp_with_pair_99_and_graph_107.png",
+      "sha256": "07c345c157c120e8443af77ef672a9b48ac93145c6d990ae7fd087d74e345372",
+      "sources": [
+        {
+          "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99.json",
+          "sha256": "da9922a9f1b56890e57a182725f3215b2f07f65f2be3fb4c358662e31a1fc9ff"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d73dae7dcd343a75962703af3c83e3b8b8030fa1c2f88c3eda4d9ed441c59ff2"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a090_b010_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "05188154dc0fc0c5b7faa010f95323745edbb43a06eece5fb9ce91a965df3b58"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a085_b015_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "7d0b36f8d9ecbd733ff9d6b74f3a9aadcaec9e1d873fe70454eff4505ac0001a"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a080_b020_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f9b99fdf7749fbcabdc72fc250eda7e237480f7b77696b2af21df419c0e42b9b"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "adf37960f93508aeb1751f2e2c75d6d9659ddb706d9b4acf54f3bb218a46623e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a070_b030_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "84683f9d9410b19f74c4e4b2c630ff69c5256a7967a95e0293187b99942cb91d"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a065_b035_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "94d724b8c9e5253522e3582f1934445afd70e3f27c5de180a6dd57ac30b68b43"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a060_b040_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "a4dc24080783ef33315525682ad1218603e15db4d8cd1ece113a542d754ec930"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a055_b045_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "7bc83f35e71369d74820d82c9059ea7203806675c05b6acb8ce309a79051f01e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a050_b050_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "76b8eb1a3e696b6191d4d3a6fa1e3cf8f024d8db80f68bf46d9523a379072627"
+        }
+      ]
+    },
+    {
+      "id": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_with_graph_107",
+      "kind": "overlay",
+      "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_with_graph_107.json",
+      "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_with_graph_107.png",
+      "sha256": "8670aec55c7761f573858b81e86f0ae951bcaad93045614c56b418ce2b688821",
+      "sources": [
+        {
+          "path": "plots/data/prepared/wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_without_reuse_baseline.json",
+          "sha256": "087e4eb35bd3899a847cc296cd70781b16e83cb7a4a4878a710ad6401f94957e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d73dae7dcd343a75962703af3c83e3b8b8030fa1c2f88c3eda4d9ed441c59ff2"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a090_b010_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "05188154dc0fc0c5b7faa010f95323745edbb43a06eece5fb9ce91a965df3b58"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a085_b015_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "7d0b36f8d9ecbd733ff9d6b74f3a9aadcaec9e1d873fe70454eff4505ac0001a"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a080_b020_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f9b99fdf7749fbcabdc72fc250eda7e237480f7b77696b2af21df419c0e42b9b"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "adf37960f93508aeb1751f2e2c75d6d9659ddb706d9b4acf54f3bb218a46623e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a070_b030_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "84683f9d9410b19f74c4e4b2c630ff69c5256a7967a95e0293187b99942cb91d"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a065_b035_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "94d724b8c9e5253522e3582f1934445afd70e3f27c5de180a6dd57ac30b68b43"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a060_b040_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "a4dc24080783ef33315525682ad1218603e15db4d8cd1ece113a542d754ec930"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a055_b045_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "7bc83f35e71369d74820d82c9059ea7203806675c05b6acb8ce309a79051f01e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a050_b050_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "76b8eb1a3e696b6191d4d3a6fa1e3cf8f024d8db80f68bf46d9523a379072627"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r005_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "96529be781918565f9075f6119b92ac9213b4969fd5e0042f31a5aa53cf125d8"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r010_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "e706178418e564b664b638e2ba1cb51d26793f08a5ff199380811e4fc665edb1"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r015_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "2e9c2d655d4a92bcd9b0c0b249cadbbe3312aa3bfd15b97e7445356dadd63dec"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r020_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "27a57859300f425cc06493b88e0fb7955acba38f2504c6e9de2c9cd3a433c8bd"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r025_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "59d75a158d5a95faa2b2b4fffa38b1d3aa33dc839da039d2da999c672fd04bdd"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r030_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "39036f447a4f9074565a4dc9755b68ab9894cc8e628797a6513dfc069ca8125f"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r035_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "099989198b268a266ca6f9f6c2461d1cee72638ce0b6b367c53f349783151fe0"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r040_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "520a0b42b7473da9448bd99eb86fea94637e237d4d82e585a06223cfd5ddc64d"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r045_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "73aa98465174421927334a0607722209e43ab84f27cf0e40e0943cb807a4e656"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r050_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "aca541ea30c3d93df88c04daacf3e8d0e47df1c0b4978b9b8220795aefde1861"
+        }
+      ]
+    },
+    {
+      "id": "discriminant_change_vs_n_sv_ge2_a075_with_graph_107",
+      "kind": "structure",
+      "data_file": "discriminant_change_vs_n_sv_ge2_a075_with_graph_107.json",
+      "output": "discriminant_vs_vertices_3m_75_25.png",
+      "sha256": "d08739f17dea914e9d5ffb0db0b0e22bf83091e6b51cbab289be59914dc0d257",
+      "sources": [
+        {
+          "path": "plots/data/prepared/discriminant_change_vs_n_sv_ge2_a075.json",
+          "sha256": "f2a395365b70e9128fc9dedafd77af9bf24d7f1293f8eecc2e1f8a36348478e7"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/probe_substructure/tables/jet_level_features.npz",
+          "sha256": "8e3c1fd066a75a7b30101ab41dd882b9bb4cb66fcf903ae5e1285e20849cbfa8"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_graph107_comparison_v1/analysis/discriminant_by_vertices_seed_mean.json",
+          "sha256": "6de37fd617ee7fee3a18dd1d9dbd1fb8697fe882e26adefd402624f75f10ddf4"
+        }
+      ]
+    },
+    {
+      "id": "discriminant_change_vs_n_sv_ge2_a075_with_graph_107_and_pair_99",
+      "kind": "structure",
+      "data_file": "discriminant_change_vs_n_sv_ge2_a075_with_graph_107_and_pair_99.json",
+      "output": "discriminant_vs_vertices_3m_75_25_with_pair_99.png",
+      "sha256": "67b30cb0a1fa1e03f4f1d79d2b667082201f8ec7a5b9e01b4b525c2f38eea7d8",
+      "sources": [
+        {
+          "path": "plots/data/prepared/discriminant_change_vs_n_sv_ge2_a075_with_graph_107.json",
+          "sha256": "d08739f17dea914e9d5ffb0db0b0e22bf83091e6b51cbab289be59914dc0d257"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/probe_substructure/tables/jet_level_features.npz",
+          "sha256": "8e3c1fd066a75a7b30101ab41dd882b9bb4cb66fcf903ae5e1285e20849cbfa8"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_pair_99/analysis/discriminant_by_vertices_seed_mean.json",
+          "sha256": "13e15a01a37b576ceb1b5e0941d1416f5f69ef66dd25c2f0a57b1819c99dfbf7"
+        }
+      ]
+    },
+    {
+      "id": "discriminant_vs_vertices_3m_75_25_with_pair_and_jet_fractions",
+      "kind": "structure",
+      "data_file": "discriminant_vs_vertices_3m_75_25_with_pair_and_jet_fractions.json",
+      "output": "discriminant_vs_vertices_3m_75_25_with_pair_and_jet_fractions.png",
+      "sha256": "ff7ce165841efc165ad243b7b430284f7ba756dbd913ac1ed40801fbc3050136",
+      "sources": [
+        {
+          "path": "plots/data/prepared/discriminant_change_vs_n_sv_ge2_a075_with_graph_107_and_pair_99.json",
+          "sha256": "67b30cb0a1fa1e03f4f1d79d2b667082201f8ec7a5b9e01b4b525c2f38eea7d8"
+        }
+      ]
+    },
+    {
+      "id": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_with_graph_107",
+      "kind": "overlay",
+      "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_with_graph_107.json",
+      "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_with_graph_107.png",
+      "sha256": "35ec94fa899bde20f2e8e9a3a35dc739e5804f0122ce389fbbb04df90b667d76",
+      "sources": [
+        {
+          "path": "plots/data/prepared/wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_without_reuse_baseline.json",
+          "sha256": "087e4eb35bd3899a847cc296cd70781b16e83cb7a4a4878a710ad6401f94957e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "d73dae7dcd343a75962703af3c83e3b8b8030fa1c2f88c3eda4d9ed441c59ff2"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a090_b010_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "05188154dc0fc0c5b7faa010f95323745edbb43a06eece5fb9ce91a965df3b58"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a085_b015_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "7d0b36f8d9ecbd733ff9d6b74f3a9aadcaec9e1d873fe70454eff4505ac0001a"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a080_b020_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "f9b99fdf7749fbcabdc72fc250eda7e237480f7b77696b2af21df419c0e42b9b"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "adf37960f93508aeb1751f2e2c75d6d9659ddb706d9b4acf54f3bb218a46623e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a070_b030_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "84683f9d9410b19f74c4e4b2c630ff69c5256a7967a95e0293187b99942cb91d"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a065_b035_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "94d724b8c9e5253522e3582f1934445afd70e3f27c5de180a6dd57ac30b68b43"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a060_b040_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "a4dc24080783ef33315525682ad1218603e15db4d8cd1ece113a542d754ec930"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a055_b045_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "7bc83f35e71369d74820d82c9059ea7203806675c05b6acb8ce309a79051f01e"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a050_b050_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "76b8eb1a3e696b6191d4d3a6fa1e3cf8f024d8db80f68bf46d9523a379072627"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r005_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "96529be781918565f9075f6119b92ac9213b4969fd5e0042f31a5aa53cf125d8"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r010_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "e706178418e564b664b638e2ba1cb51d26793f08a5ff199380811e4fc665edb1"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r015_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "2e9c2d655d4a92bcd9b0c0b249cadbbe3312aa3bfd15b97e7445356dadd63dec"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r020_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "27a57859300f425cc06493b88e0fb7955acba38f2504c6e9de2c9cd3a433c8bd"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r025_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "59d75a158d5a95faa2b2b4fffa38b1d3aa33dc839da039d2da999c672fd04bdd"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r030_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "39036f447a4f9074565a4dc9755b68ab9894cc8e628797a6513dfc069ca8125f"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r035_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "099989198b268a266ca6f9f6c2461d1cee72638ce0b6b367c53f349783151fe0"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r040_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "520a0b42b7473da9448bd99eb86fea94637e237d4d82e585a06223cfd5ddc64d"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r045_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "73aa98465174421927334a0607722209e43ab84f27cf0e40e0943cb807a4e656"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r050_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "aca541ea30c3d93df88c04daacf3e8d0e47df1c0b4978b9b8220795aefde1861"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r055/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "df251d0fbdac8706f0c92b32c3093e46a6430f3bf0d39fbf05ff605b13a8d188"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r055/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "854471575d6db8aee215b8ebc11d8c3884340b077abf900e8f840a2a1e619d30"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r060/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "ea4b408acf77459ea614a5986773d89f426319dc3b54bd0659a3ea329cdda142"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r060/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "884b1906b9a47e0ef00f38e900755e0d274e9200931b358dd4e75d44c7fc9bb7"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r065/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "6c476368c1d249b298e15334ec313e68de64f1e73ebf7860d4a93a8cd34aca4f"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r065/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "8da7351c05ff56f999deb198ca7972a0985a8bba97dcd2f3626ae3cd1e4a243f"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r070/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "0b616d6209a599b47ce5931b22b8f04f4d434932d0947075d0e336fb617530cf"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r070/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "edbd17f420dc14d58fa44297544dee7bcca97ac5eb0dd0409a4dc2ea2b681a48"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r075/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "fca326bcae38ec008ed844bdfce2189b83a316f5c25dcb99624a4fe853fcfe09"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r075/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "5065e2c41cb2772c1640ba5c4cb549e27523e5178a748ef2d60dc1e7c3c77404"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r080/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "48500211593158f101fa5c5874ae2ee2d27c7adefdf5efab38e9a63080d223ac"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r080/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "473230da4a3aa0d9a2ed80e880bedfb90f4e077d4b1b88569fd93dfe2b9edbfc"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r085/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b11c2d67d726299ab4b74ae362b1266871c8723259e44d1aa9dcccae98a20fa6"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r085/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "ecfe7476df3a52fa52fb9879248f9b1e477b9aa2d985ab20f788686d6207942b"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r090/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "442841ccb6e47ec29a3c1d12a2faebf6f3dc20917cfa82badba79882fbd76bf8"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r090/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "b399cd25a113037efc676e2442f43b2ff847c67a9d1f6cf49dd9dbef529e71ea"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r095/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "62fc1c1f0a6d97fbf423e3d44920c83c85605d52b5eb6018dd4449ee887be725"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r095/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "5fb92ceef918d488fa8f4b55655293363ef287b968bdc6b1c9635a167363d063"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r100/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "bffe5d50fc6af8c58960a3ffdc9a151208eff6beed7d7b1e92b972c7db22b470"
+        },
+        {
+          "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r100/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
+          "sha256": "dab8c24f43b0d8ef8193735115f35bddcab00f0e7cc4acae2c0114df6651cbd0"
+        }
+      ]
+    },
+    {
+      "id": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_ori_pair_10pct",
+      "kind": "overlay",
+      "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_ori_pair_10pct.json",
+      "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_ori_pair_10pct.png",
+      "sha256": "475b53e22942a343bbaf3a7ccc476a9701287ecd7b34366be8b772aa3dcbf292",
+      "sources": [
+        {
+          "path": "plots/data/prepared/wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_with_graph_107.json",
+          "sha256": "35ec94fa899bde20f2e8e9a3a35dc739e5804f0122ce389fbbb04df90b667d76"
         }
       ]
     }

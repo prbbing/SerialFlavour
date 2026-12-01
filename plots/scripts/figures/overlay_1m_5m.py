@@ -195,7 +195,7 @@ def draw(data, working_points=WORKING_POINTS):
                 line.set_gid(f'100_0_transformer_{reference["parameter_label"]}')
                 bounds.append(reference['mean'])
         ax.set_box_aspect(1)
-        ax.set(title=label, xlabel='A/B data allocation (%)', ylabel='Rejection')
+        ax.set(title=label, xlabel='Upstream/Downstream allocation', ylabel='Rejection')
         ax.set_xticks(x, [f'{a}/{100-a}' for a in allocations], rotation=45, ha='right', fontsize=8.5)
         ax.set_xlim(-.5, 10.5)
         lo, hi = min(bounds), max(bounds); pad = (hi-lo)*.12

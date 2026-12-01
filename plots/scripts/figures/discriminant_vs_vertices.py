@@ -161,7 +161,7 @@ def prepare_data():
 # 2. Drawing: consume only prepared data; do not aggregate or refit here.
 # ======================================================================
 
-def draw(data):
+def draw(data, models=DISPLAY_MODELS, styles=STYLES):
     import matplotlib.pyplot as plt
     summary = pd.DataFrame(data['summary'])
     overall = pd.DataFrame(data['overall'])
@@ -171,8 +171,8 @@ def draw(data):
             ax = axes[flavour, ti]
             sign = -1 if flavour != ti else 1
             direction = '+' if sign == 1 else '-'
-            for model in DISPLAY_MODELS:
-                colour, marker = STYLES[model]
+            for model in models:
+                colour, marker = styles[model]
                 frame = summary[(summary.flavour == flavour) & (summary.model == model) &
                                 (summary.tag == tag)].sort_values('count')
                 y = sign*frame['mean'].where(frame.n_seeds == 5)
@@ -199,7 +199,7 @@ def draw(data):
     handles, labels = axes[0, 0].get_legend_handles_labels()
     # Matplotlib fills columns: each curve/mean pair makes one column,
     # placing the three marker entries above their dashed overall means.
-    fig.legend(handles, labels, loc='outside upper center', ncol=len(DISPLAY_MODELS),
+    fig.legend(handles, labels, loc='outside upper center', ncol=len(models),
                fontsize=9, frameon=False)
     return fig, {'bbox_inches': 'tight'}
 

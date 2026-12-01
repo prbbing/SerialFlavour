@@ -11,6 +11,10 @@ PREPARED = DATA / 'prepared'
 FIGURE = ROOT / 'figure'
 SEEDS = [1, 2, 3, 4, 5]
 DEFAULT_GRAPH_REFINER = 'FG1_48d'
+ORI_PAIR_104 = 'F3_embed_aux_104'
+ORI_PAIR_104_SUFFIX = 'pair_statistics_ablation_v1_f3_104'
+PAIR_99 = 'DNN-pair-99'
+PAIR_99_SUFFIX = 'pair_statistics_ablation_v1_pair_99'
 # One series palette for every current figure. Baselines remain neutral.
 MODEL_COLORS = {
     'Transformer': '#777777',
@@ -20,7 +24,10 @@ MODEL_COLORS = {
     'F2_origin': '#B18B3C',
     'F2_vertex': '#8172AA',
     'F3': '#4A9885',
-    'FG1_48d': '#C5694B',
+    ORI_PAIR_104: '#BD6754',
+    PAIR_99: '#895B9D',
+    'FG1_48d': '#A57C52',
+    'DNN-graph-107': '#C5694B',
     'FG2': '#B66D91',
     'FG2_32d': '#718552',
 }
@@ -35,13 +42,16 @@ WIDTH_REFERENCE_STYLE = {
 MAP = {
     'F1': 'DNN-embed',
     'F2_origin': 'DNN-origin',
-    'F2_vertex': 'DNN-pair',
+    'F2_vertex': 'DNN-pair-no-statistics',
     'F3': 'DNN-ori-pair',
+    ORI_PAIR_104: 'DNN-ori-pair-104',
+    PAIR_99: 'DNN-pair',
     'FG2': 'DNN-graph-2layer',
-    'FG1_48d': 'DNN-graph',
+    'FG1_48d': 'DNN-graph-104',
+    'DNN-graph-107': 'DNN-graph',
     'FG2_32d': 'DNN-graph-2layer_small',
 }
-# Convert internal model IDs directly to the seven current display names.
+# Convert internal model IDs directly to the current display names.
 MODEL_NAME_PATTERN = re.compile(
     r'(?<![A-Za-z0-9_-])('
     + '|'.join(re.escape(name) for name in sorted(MAP, key=len, reverse=True))
@@ -63,21 +73,30 @@ E3 = 'parallel_fg2_absolute_rejection_sorted_by_upstream'
 # Stable scientific IDs map to concise, content-based image filenames.
 FIGURE_FILENAMES = {
     'discriminant_change_vs_n_sv_ge2_a075': 'discriminant_vs_vertices_3m_75_25.png',
+    'discriminant_change_vs_n_sv_ge2_a075_with_graph_107': 'discriminant_vs_vertices_3m_75_25.png',
+    'discriminant_change_vs_n_sv_ge2_a075_with_graph_107_and_pair_99': 'discriminant_vs_vertices_3m_75_25_with_pair_99.png',
     'four_experiments_absolute_rejection_heatmap_light_only_clean': 'rejection_heatmap_3m_122k_variants.png',
     'p122_a075_b025_n3m_rejc': 'rejection_3m_75_25_embed_ori_ver_graph.png',
     'p122_a075_b025_n3m_rejc_100_baseline': 'rejection_3m_75_25_embed_ori_ver_graph_vs_100_0.png',
     'p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04': 'rejection_3m_75_25_four_refiners.png',
+    'p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04_with_pair_99': 'rejection_3m_75_25_four_refiners_with_pair_99.png',
     'p122_a075_b025_n3m_rejc_100_baseline_F1_F2origin_F2vertex_F3_2026-11-04': 'rejection_3m_75_25_four_refiners_vs_100_0.png',
     'parallel_f3_absolute_rejection_sorted_by_upstream': 'rejection_aux_weights_ori_ver.png',
+    'parallel_f3_absolute_rejection_sorted_by_upstream_with_ori_pair_104': 'rejection_aux_weights_ori_ver_with_ori_pair_104.png',
+    'parallel_f3_absolute_rejection_sorted_by_upstream_with_pair_99': 'rejection_aux_weights_ori_ver_with_pair_99.png',
     'parallel_fg2_absolute_rejection_sorted_by_upstream': 'rejection_aux_weights_graph_2layer.png',
     'pipeline': 'pipeline.png',
     'wp_rejection_summary_by_recipe_1m_3m_5m_with_upstream_fit_overlay_2026-11-02': 'wp_rejection_1m_3m_5m.png',
     'wp_rejection_summary_by_recipe_1m_3m_with_upstream_fit_overlay_2026-10-28': 'wp_rejection_1m_3m.png',
     'wp_rejection_summary_by_recipe_1m_5m_with_upstream_fit_overlay_2026-11-07': 'wp_rejection_1m_5m.png',
     OVERLAY_15_SIX_WP: 'wp_rejection_1m_5m_6wp.png',
+    OVERLAY_15_SIX_WP + '_with_pair_99': 'wp_rejection_1m_5m_6wp_with_pair_99.png',
     'wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_2026-11-04': 'wp_rejection_3m_width_scan.png',
     'wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_all_refiners_2026-11-04': 'wp_rejection_3m_width_scan_graph.png',
     'wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07': 'wp_rejection_3m_width_scan_6wp.png',
+    'wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_without_reuse_baseline': 'wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0.png',
+    'wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99': 'wp_rejection_3m_width_scan_6wp_with_pair_99.png',
+    'wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99_and_graph_107': 'wp_rejection_3m_width_scan_6wp_with_pair_99_and_graph_107.png',
 }
 FIGURE_IDS_BY_FILENAME = {filename: identity for identity, filename in FIGURE_FILENAMES.items()}
 

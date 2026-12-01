@@ -130,7 +130,7 @@ def draw(data, recipes=RECIPES, working_points=WORKING_POINTS):
         for model in recipes:
             series(ax, data['disjoint'], wp, model)
             series(ax, data['reused'], wp, model, reused=True)
-        ax.set(title=label, xlabel='A/B data allocation (%)', ylabel='Rejection', xlim=(-.60, 10.56))
+        ax.set(title=label, xlabel='Upstream/Downstream allocation', ylabel='Rejection', xlim=(-.60, 10.56))
         ax.set_xticks(x, [f'{a}/{100-a}' for a in ALLOCATIONS], rotation=45, ha='right', fontsize=9)
         ax.set_axisbelow(True)
         ax.grid(axis='y', color='#E5E9ED', linewidth=.8)
@@ -144,11 +144,11 @@ def draw(data, recipes=RECIPES, working_points=WORKING_POINTS):
         for model in models
     ]
     model_handles.append(Line2D([], [], color=UPSTREAM_FIT_COLOR, label='Upstream quadratic fit'))
-    reuse_label = 'Reused A training data'
+    reuse_label = 'Reused upstream training data'
     if any(row['a_percent'] == 100 for row in data['reused']):
-        reuse_label += ' (25% of A at 100/0)'
+        reuse_label += ' (25% of upstream training data at 100/0)'
     protocol_handles = [
-        Line2D([], [], color='#454545', marker='o', label='Disjoint B training data'),
+        Line2D([], [], color='#454545', marker='o', label='Disjoint downstream training data'),
         Line2D([], [], color='#454545', marker='o', markerfacecolor='white',
                linestyle='--', label=reuse_label),
     ]
