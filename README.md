@@ -41,15 +41,17 @@ The launcher prepares the data, trains the Transformer and configured refiners, 
 | Auxiliary-loss weight scan | [Experiment 3](configs/parallel_refine/experiments/experiment3/README.md) |
 | Upstream auxiliary-task ablation | [Upstream auxiliary ablation](configs/parallel_refine/experiments/upstream_aux_ablation/README.md) |
 
-The main refiner names in the paper correspond to these recipe IDs in the plotting results and [refiner configuration](configs/parallel_refine/refiner/dnn_default.json).
+The refiners shown in the current paper figures use these [recipe IDs](src/parallel_refine/config.py).
 
 | Paper label | Recipe ID |
 | --- | --- |
 | DNN-embed | `F1_embed` |
 | DNN-origin | `F2_origin` |
-| DNN-pair | `F2_vertex` |
+| DNN-pair | `DNN-pair-99` |
 | DNN-ori-pair | `F3_embed_aux` |
-| DNN-graph | `FG1_48d` |
+| DNN-graph | `DNN-graph-107` |
+
+The [paper figure notebook](plots/paper_figures.ipynb) displays the current Figures 1–7 in manuscript order. The [plotting guide](plots/README.md) maps each figure to its PNG and gives the commands for redrawing the figures and exporting separate vector panels and legends.
 
 ## Repository layout and outputs
 
@@ -58,6 +60,6 @@ The main refiner names in the paper correspond to these recipe IDs in the plotti
 | [`src/`](src/) | Transformer, refiner models, data processing, and evaluation |
 | [`scripts/`](scripts/) | Training and evaluation entry points, including [production launchers](scripts/production/) |
 | [`configs/parallel_refine/`](configs/parallel_refine/) | Reusable components and experiment configurations |
-| [`plots/`](plots/) | Paper figures, prepared plotting data, and [plotting instructions](plots/README.md) and [notebook](plots/paper_figures.ipynb) |
+| [`plots/`](plots/) | Current paper PNGs, vector panels and legends, prepared plotting data, and drawing scripts |
 
 For the example run, the launcher writes data manifests, upstream checkpoints, refiner checkpoints, and Y-test results under `<output_root>/<experiment.name>/`, in `data/`, `parallel/`, `refiner/`, and `evaluation/`, respectively. Launcher logs are written to `logs/parallel_refine/<experiment.name>/`.
