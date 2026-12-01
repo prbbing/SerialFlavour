@@ -136,6 +136,8 @@ class FrozenFeatureCache:
             # Graph-only context selector: F2_origin plus the frozen jet posterior.
             prefixes = ("jet_prob_", "pooled_", "origin_attention_")
             return self._columns_with_prefixes(prefixes)
+        if recipe == "F2_origin_pair_stats":
+            return self._columns_with_prefixes(("pooled_", "origin_attention_", "pair_match_"))
         groups = FEATURE_RECIPES[recipe]
         # Select subsets of the legacy aux group by name, without rebuilding caches.
         if any(group in _NAMED_FEATURE_PREFIXES and group != "embedding" for group in groups):

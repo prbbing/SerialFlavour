@@ -17,6 +17,7 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 
 from src.parallel_refine.cache import FrozenFeatureCache
+from src.parallel_refine.config import GRAPH_107_RECIPE, graph_node_source
 from src.parallel_refine.graph_cache import GraphFeatureCache
 
 
@@ -31,21 +32,18 @@ def assert_cache_alignment(table: FrozenFeatureCache, graph: GraphFeatureCache):
 
 
 def graph_node_values(graph: GraphFeatureCache, recipe: str, index: int):
-    if recipe == "FG0":
+    source = graph_node_source(recipe)
+    if source == "valid":
         return graph.track_mask[index].astype(np.float32, copy=True)[..., None]
-    if recipe == "FG1":
-        return graph.origin_probs[index].astype(np.float32, copy=True)
-    if recipe in {"FG2", "FG2s", "FG1_48d", "FG2_32d"}:
-        return graph.track_embedding[index].astype(np.float32, copy=True)
-    if recipe == "FG4":
-        return graph.track_embedding[index].astype(np.float32, copy=True)
-    raise ValueError(f"not a graph recipe: {recipe}")
+    return getattr(graph, source)[index].astype(np.float32, copy=True)
 
 
 def resolve_graph_config(graph_config, graph: GraphFeatureCache, *, recipe=None):
     """Resolve one recipe's graph settings against a frozen checkpoint."""
     resolved = copy.deepcopy(graph_config)
     recipe_overrides = resolved.pop("recipe_overrides", {})
+    if recipe == GRAPH_107_RECIPE:
+        resolved.update(recipe_overrides.get("FG1_48d", {}))
     if recipe is not None:
         resolved.update(recipe_overrides.get(recipe, {}))
     if resolved["output_dim"] == "track_embedding_dim":

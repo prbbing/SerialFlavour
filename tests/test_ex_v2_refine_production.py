@@ -12,7 +12,8 @@ import torch
 from scripts.production import run_experiment1_ex_v2_refine as runner
 from src.parallel_refine import data as processed_data
 from src.parallel_refine.cache import FrozenFeatureCache, build_feature_table
-from src.parallel_refine.config import load_study_config
+from src.parallel_refine.config import GRAPH_107_RECIPE, graph_context_recipe, load_study_config
+from src.parallel_refine.graph_refiner import GraphDNNRefiner, graph_node_values, resolve_graph_config
 
 
 def test_pair_statistics_ablation_changes_only_the_intended_features():
@@ -38,6 +39,20 @@ def test_pair_statistics_ablation_changes_only_the_intended_features():
     assert pair_with_statistics == cache.recipe_names("F2_vertex") + statistics
     assert len(both_without_statistics) == 104
     assert both_without_statistics + statistics == cache.recipe_names("F3_embed_aux")
+    study = load_study_config(runner.CONFIG_DIR / runner.PARENT_CONFIGS[3][75])
+    graph = SimpleNamespace(track_embedding=embeddings.numpy())
+    baseline = resolve_graph_config(study.refiners["graph"], graph, recipe="FG1_48d")
+    with_statistics = resolve_graph_config(study.refiners["graph"], graph, recipe=GRAPH_107_RECIPE)
+    assert with_statistics == baseline
+    assert (with_statistics["num_layers"], with_statistics["hidden_dim"]) == (1, 48)
+    np.testing.assert_array_equal(graph_node_values(graph, GRAPH_107_RECIPE, 0),
+                                  graph_node_values(graph, "FG1_48d", 0))
+    original_context = cache.recipe_names(graph_context_recipe("FG1_48d"))
+    context = cache.recipe_names(graph_context_recipe(GRAPH_107_RECIPE))
+    assert context == original_context + statistics
+    width = len(context)
+    model = GraphDNNRefiner(width, 48, with_statistics, np.zeros(width), np.ones(width))
+    assert model.classifier[0].in_features == 107
 
 
 def test_processed_cleanup_keeps_current_and_unrelated_generations(tmp_path, monkeypatch):

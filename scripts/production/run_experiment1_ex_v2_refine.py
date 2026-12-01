@@ -23,7 +23,8 @@ if str(ROOT) not in sys.path:
 
 from src.parallel_refine.cache_workspace import PRIVATE_CACHE_ENV, cache_workspace
 from src.parallel_refine.config import (
-    GRAPH_RECIPES, active_parallel_config, load_study_config, write_experiment_manifest,
+    GRAPH_107_RECIPE, GRAPH_RECIPES, active_parallel_config, load_study_config,
+    write_experiment_manifest,
 )
 from src.parallel_refine.data import prune_superseded_processed_caches
 
@@ -236,7 +237,8 @@ def main(argv=None):
                         help="Use an existing results root for upstream checkpoints and new extension outputs.")
     parser.add_argument("--gpus", nargs="+", default=["0"])
     parser.add_argument("--seed", type=int, action="append", help="Upstream seed; repeat.")
-    parser.add_argument("--recipe", choices=(*RECIPES, *PAIR_STATISTICS_RECIPES), action="append",
+    parser.add_argument("--recipe", choices=(*RECIPES, *PAIR_STATISTICS_RECIPES, GRAPH_107_RECIPE),
+                        action="append",
                         help="Refiner recipe; repeat. Default: the original five supplementary recipes.")
     parser.add_argument("--downstream-workers", type=int, default=1,
                         help="Concurrent downstream seeds per GPU within one recipe. Default: 1.")
