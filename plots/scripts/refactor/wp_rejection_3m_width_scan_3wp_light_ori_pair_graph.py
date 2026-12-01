@@ -20,12 +20,7 @@ GRAPH = 'DNN-graph-107'
 MODELS = ('Parallel', 'F3', GRAPH)
 
 
-def render(output_dir=FIGURE / 'refactor'):
-    entry, source = checked_input(SOURCE_FIGURE_ID, original.KIND)
-    if sha(source) != entry['sha256']:
-        raise ValueError(f'Prepared data do not match the catalog: {source}')
-    payload = read_json(source)['payload']
-
+def draw(payload, figure_name):
     keys = {key for key, _ in WORKING_POINTS}
     rows = [r for r in payload['rows'] if r['working_point'] in keys and r['source_model'] in MODELS]
     graph_rows = [r for r in rows if r['source_model'] == GRAPH]
@@ -38,26 +33,34 @@ def render(output_dir=FIGURE / 'refactor'):
 
     plt.rcdefaults()
     fig, options = original.draw(plot_data, working_points=WORKING_POINTS)
+    publication_style(fig, figure_name)
+    fig.set_size_inches(18, 7.2)
+    fig.subplots_adjust(top=.82, bottom=.19)
+    for ax in fig.axes:
+        ax.title.set_fontsize(17)
+        ax.xaxis.label.set_fontsize(14)
+        ax.yaxis.label.set_fontsize(14)
+        ax.tick_params(axis='x', labelsize=11)
+        ax.tick_params(axis='y', labelsize=13.5)
+        ax.grid(axis='y', linewidth=.5)
+
+    main_legend, reference_legend = fig.legends
+    for legend, y, fontsize in ((main_legend, .988, 16), (reference_legend, .92, 13)):
+        handles = legend.legend_handles
+        labels = [text.get_text() for text in legend.get_texts()]
+        legend.remove()
+        fig.legend(handles, labels, loc='upper center', bbox_to_anchor=(.5, y),
+                   ncols=len(labels), frameon=False, fontsize=fontsize, columnspacing=1.7)
+    return fig, options
+
+
+def render(output_dir=FIGURE / 'refactor'):
+    entry, source = checked_input(SOURCE_FIGURE_ID, original.KIND)
+    if sha(source) != entry['sha256']:
+        raise ValueError(f'Prepared data do not match the catalog: {source}')
+    payload = read_json(source)['payload']
+    fig, options = draw(payload, entry['output'])
     try:
-        publication_style(fig, entry['output'])
-        fig.set_size_inches(18, 7.2)
-        fig.subplots_adjust(top=.82, bottom=.19)
-        for ax in fig.axes:
-            ax.title.set_fontsize(17)
-            ax.xaxis.label.set_fontsize(14)
-            ax.yaxis.label.set_fontsize(14)
-            ax.tick_params(axis='x', labelsize=11)
-            ax.tick_params(axis='y', labelsize=13.5)
-            ax.grid(axis='y', linewidth=.5)
-
-        main_legend, reference_legend = fig.legends
-        for legend, y, fontsize in ((main_legend, .988, 16), (reference_legend, .92, 13)):
-            handles = legend.legend_handles
-            labels = [text.get_text() for text in legend.get_texts()]
-            legend.remove()
-            fig.legend(handles, labels, loc='upper center', bbox_to_anchor=(.5, y),
-                       ncols=len(labels), frameon=False, fontsize=fontsize, columnspacing=1.7)
-
         output_dir.mkdir(parents=True, exist_ok=True)
         stem = output_dir / Path(__file__).stem
         fig.savefig(stem.with_suffix('.png'), **options)

@@ -3,8 +3,8 @@
 import argparse
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
-import sys
 
 import matplotlib
 
@@ -13,16 +13,14 @@ from matplotlib import pyplot as plt
 from matplotlib.figure import Figure
 
 from figure_runtime import checked_input
-from figures import overlay_1m_5m_six_working_points as overlay_1m_5m
-from figures import overlay_3m_width_scan_six_working_points as overlay_3m
-from figures import rejection_3m_own_f1_f2_f3, upstream_f3_sorted
-from paper_style import publication_style
 from pipeline_common import FIGURE, PREPARED, figure_filename, read_json, sha
-
-sys.path.insert(0, str(Path(__file__).resolve().parent / 'statistics_update'))
-import discriminant_vs_vertices_with_pair_and_jet_fractions as vertices
-import overlay_3m_width_scan_training_reuse_light_ori_pair_10pct as reuse
-import rejection_3m_own_f1_f2_f3_with_pair_99 as rejection
+from refactor import discriminant_vs_vertices_3m_75_25_with_pair_and_jet_fractions as vertices
+from refactor import overlay_3m_width_scan_122k_only as overlay
+from refactor import rejection_3m_75_25_four_refiners_light as rejection
+from refactor import rejection_aux_weights_ori_ver as loss_grid
+from refactor import wp_rejection_1m_5m_6wp as overlay_1m_5m
+from refactor import wp_rejection_3m_width_scan_3wp_light_ori_pair_graph as graph
+from refactor import wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_10pct as reuse
 
 
 @dataclass(frozen=True)
@@ -30,7 +28,7 @@ class PaperFigure:
     stem: str
     data_id: str
     kind: str
-    draw: Callable[[dict], tuple[Figure, dict]]
+    draw: Callable[[dict, str], tuple[Figure, dict]]
     panels: tuple[str, ...]
     axes_layout: str = 'single'
 
@@ -39,8 +37,8 @@ def working_point_names(working_points):
     return tuple(key for key, _ in working_points)
 
 
-def draw_vertices(data):
-    fig, options = vertices.draw(data)
+def draw_vertices(data, figure_name):
+    fig, options = vertices.draw(data, figure_name)
     # Restore the shared labels on both sides for standalone panels.
     for index, (left, right) in enumerate(zip(fig.axes[:6], fig.axes[6:], strict=True)):
         if index % 2:
@@ -50,35 +48,52 @@ def draw_vertices(data):
     return fig, options
 
 
-# The names in main.tex and its included sections are stable paper asset names.
-# The source IDs below select the numerical versions actually shown in those PNGs.
+def draw_rejection(data, _figure_name, *, light_only):
+    fig, options = rejection.draw(data, light_only=light_only)
+    for axes in (fig.axes[::2], fig.axes[1::2]):
+        reference, *remaining = axes
+        for axis in remaining:
+            axis.set_ylabel(reference.get_ylabel(), fontsize=reference.yaxis.label.get_fontsize())
+    return fig, options
+
+
+# Match the figures distributed under plots/figure/refactor by stem.
 PAPER_FIGURES = (
     PaperFigure(
-        'wp_rejection_3m_width_scan_6wp', overlay_3m.FIGURE_ID + '_with_pair_99',
-        overlay_3m.KIND, overlay_3m.draw, working_point_names(overlay_3m.WORKING_POINTS),
+        'wp_rejection_3m_width_scan_6wp', overlay.original.FIGURE_ID + '_with_pair_99',
+        overlay.original.KIND, overlay.draw, working_point_names(overlay.original.WORKING_POINTS),
     ),
     PaperFigure(
-        'serialflavour-rejection-1x4', rejection.FIGURE_ID, rejection_3m_own_f1_f2_f3.KIND,
-        rejection.draw, ('b_c', 'b_light', 'c_b', 'c_light'), 'stacked',
+        'rejection_3m_75_25_four_refiners_1x4', rejection.rejection.FIGURE_ID, rejection.KIND,
+        partial(draw_rejection, light_only=False), ('b_c', 'b_light', 'c_b', 'c_light'), 'stacked',
     ),
     PaperFigure(
-        'rejection_aux_weights_ori_ver', upstream_f3_sorted.FIGURE_ID, upstream_f3_sorted.KIND,
-        upstream_f3_sorted.draw, working_point_names(reuse.WORKING_POINTS),
+        'rejection_3m_75_25_four_refiners_light', rejection.rejection.FIGURE_ID, rejection.KIND,
+        partial(draw_rejection, light_only=True), ('b_light', 'c_light'), 'stacked',
+    ),
+    PaperFigure(
+        'rejection_aux_weights_ori_ver', loss_grid.original.FIGURE_ID, loss_grid.original.KIND,
+        loss_grid.draw, working_point_names(reuse.original.WORKING_POINTS),
     ),
     PaperFigure(
         'wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_10pct',
-        reuse.FIGURE_ID, reuse.KIND, reuse.draw, working_point_names(reuse.WORKING_POINTS),
+        reuse.original.FIGURE_ID, reuse.original.KIND, reuse.draw,
+        working_point_names(reuse.original.WORKING_POINTS),
     ),
     PaperFigure(
-        'discriminant_vs_vertices_3m_75_25_with_pair_and_jet_fractions',
-        vertices.FIGURE_ID, vertices.KIND, draw_vertices,
+        'discriminant_vs_vertices_3m_75_25_with_jet_fractions',
+        vertices.original.FIGURE_ID, vertices.original.KIND, draw_vertices,
         tuple(f'{flavour}_jets_D{tag}' for flavour in ('b', 'c', 'light') for tag in ('b', 'c')),
         'twinned',
     ),
     PaperFigure(
-        'wp_rejection_1m_5m_6wp', overlay_1m_5m.FIGURE_ID + '_with_pair_99',
-        overlay_1m_5m.KIND, overlay_1m_5m.draw,
-        working_point_names(overlay_1m_5m.ALL_WORKING_POINTS),
+        'wp_rejection_3m_width_scan_3wp_light_ori_pair_graph', graph.SOURCE_FIGURE_ID,
+        graph.original.KIND, graph.draw, working_point_names(graph.WORKING_POINTS),
+    ),
+    PaperFigure(
+        'wp_rejection_1m_5m_6wp', overlay_1m_5m.original.FIGURE_ID + '_with_pair_99',
+        overlay_1m_5m.original.KIND, overlay_1m_5m.draw,
+        working_point_names(overlay_1m_5m.original.ALL_WORKING_POINTS),
     ),
 )
 
@@ -105,11 +120,8 @@ def export_figure(spec, data_dir, output_dir):
     ):
         raise ValueError(f'Unexpected prepared data metadata: {source}')
 
-    plt.rcdefaults()
-    plt.rcParams['pdf.fonttype'] = 42
-    fig, _ = spec.draw(envelope['payload'])
+    fig, _ = spec.draw(envelope['payload'], entry['output'])
     try:
-        publication_style(fig, entry['output'])
         panels = list(zip(spec.panels, panel_axes(fig, spec), strict=True))
         if not fig.legends:
             raise ValueError(f'{spec.stem}: missing figure legend')
@@ -129,7 +141,10 @@ def export_figure(spec, data_dir, output_dir):
         for name, artists in [*panels, ('legend', tuple(fig.legends))]:
             for artist in (*fig.axes, *fig.legends):
                 artist.set_visible(artist in artists)
-            fig.savefig(folder / f'{name}.pdf', bbox_inches='tight', pad_inches=.06)
+            # Matplotlib's tight bounding box underestimates the rotated math labels.
+            padding = .18 if spec.axes_layout == 'twinned' and name != 'legend' else .06
+            with plt.rc_context({'pdf.fonttype': 42}):
+                fig.savefig(folder / f'{name}.pdf', bbox_inches='tight', pad_inches=padding)
     finally:
         plt.close(fig)
 

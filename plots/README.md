@@ -68,9 +68,9 @@ Run from `plots/` with Python 3.11 or later and the dependencies in
 python scripts/export_paper_panels.py
 ```
 
-The six experimental figures are redrawn from the prepared numerical results.
-The PDFs are written to `figure/paper_panels/`, with one folder per manuscript
-image stem. Each folder contains one PDF per panel and a single `legend.pdf`
+The experimental figures in `figure/refactor/` are redrawn from the prepared
+numerical results. The PDFs are written to `figure/paper_panels/`, with one folder
+per source image stem. Each folder contains one PDF per panel and a single `legend.pdf`
 with all legend rows in their original order. Use `--figure STEM` to export a
 single figure.
 

@@ -16,12 +16,7 @@ from paper_style import publication_style
 from pipeline_common import FIGURE, read_json, sha
 
 
-def render(output_dir=FIGURE / 'refactor'):
-    entry, source = checked_input(original.FIGURE_ID, original.KIND)
-    if sha(source) != entry['sha256']:
-        raise ValueError(f'Prepared data do not match the catalog: {source}')
-    payload = read_json(source)['payload']
-
+def draw(payload, figure_name):
     plt.rcdefaults()
     full, _ = original.draw(payload)
     # Keep the paper figure's scale after filtering the width references.
@@ -30,26 +25,34 @@ def render(output_dir=FIGURE / 'refactor'):
 
     references = [row for row in payload['reference_lines'] if row['parameter_label'] == '122k']
     fig, options = original.draw({**payload, 'reference_lines': references})
+    publication_style(fig, figure_name)
+    for ax, ylim in zip(fig.axes, limits, strict=True):
+        ax.set_ylim(ylim)
+        ax.title.set_fontsize(16)
+        ax.xaxis.label.set_fontsize(14)
+        ax.yaxis.label.set_fontsize(14)
+        ax.tick_params(axis='x', labelsize=11)
+        ax.tick_params(axis='y', labelsize=13)
+
+    model_legend, protocol_legend, width_legend = fig.legends
+    width_legend.remove()
+    for legend, y, fontsize in ((model_legend, .99, 15), (protocol_legend, .925, 14)):
+        handles = legend.legend_handles
+        labels = [text.get_text() for text in legend.get_texts()]
+        legend.remove()
+        fig.legend(handles, labels, loc='upper center', bbox_to_anchor=(.5, y),
+                   ncols=len(labels), frameon=False, fontsize=fontsize,
+                   columnspacing=1.8, handlelength=2.6)
+    return fig, options
+
+
+def render(output_dir=FIGURE / 'refactor'):
+    entry, source = checked_input(original.FIGURE_ID, original.KIND)
+    if sha(source) != entry['sha256']:
+        raise ValueError(f'Prepared data do not match the catalog: {source}')
+    payload = read_json(source)['payload']
+    fig, options = draw(payload, entry['output'])
     try:
-        publication_style(fig, entry['output'])
-        for ax, ylim in zip(fig.axes, limits, strict=True):
-            ax.set_ylim(ylim)
-            ax.title.set_fontsize(16)
-            ax.xaxis.label.set_fontsize(14)
-            ax.yaxis.label.set_fontsize(14)
-            ax.tick_params(axis='x', labelsize=11)
-            ax.tick_params(axis='y', labelsize=13)
-
-        model_legend, protocol_legend, width_legend = fig.legends
-        width_legend.remove()
-        for legend, y, fontsize in ((model_legend, .99, 15), (protocol_legend, .925, 14)):
-            handles = legend.legend_handles
-            labels = [text.get_text() for text in legend.get_texts()]
-            legend.remove()
-            fig.legend(handles, labels, loc='upper center', bbox_to_anchor=(.5, y),
-                       ncols=len(labels), frameon=False, fontsize=fontsize,
-                       columnspacing=1.8, handlelength=2.6)
-
         output_dir.mkdir(parents=True, exist_ok=True)
         stem = output_dir / 'wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_10pct'
         fig.savefig(stem.with_suffix('.png'), **options)
