@@ -90,10 +90,11 @@ def draw(data, recipes=RECIPES, working_points=WORKING_POINTS, *, marker_overrid
             if reference['working_point'] == wp:
                 color, dash = WIDTH_REFERENCE_STYLE[reference['parameter_label']]
                 ax.axhline(reference['mean'], color=color, linestyle=dash, linewidth=1.2, zorder=1)
-        fit = fit_by_wp[wp]['curve']
-        ax.plot([(100 - cell['a_percent']) / 5 + offsets['Parallel'] for cell in fit],
-                [cell['fitted_rejection'] for cell in fit], color=UPSTREAM_FIT_COLOR,
-                linewidth=1.8, alpha=.85, zorder=2)
+        if wp in fit_by_wp:
+            fit = fit_by_wp[wp]['curve']
+            ax.plot([(100 - cell['a_percent']) / 5 + offsets['Parallel'] for cell in fit],
+                    [cell['fitted_rejection'] for cell in fit], color=UPSTREAM_FIT_COLOR,
+                    linewidth=1.8, alpha=.85, zorder=2)
         series(ax, data['upstream'], wp, 'Parallel')
         for model in recipes:
             series(ax, data['disjoint'], wp, model)
@@ -117,7 +118,8 @@ def draw(data, recipes=RECIPES, working_points=WORKING_POINTS, *, marker_overrid
                linestyle=line_styles.get(model, '-'), label=labels[model])
         for model in models
     ]
-    model_handles.append(Line2D([], [], color=UPSTREAM_FIT_COLOR, label='Upstream quadratic fit'))
+    if fit_by_wp:
+        model_handles.append(Line2D([], [], color=UPSTREAM_FIT_COLOR, label='Upstream quadratic fit'))
     protocol_handles = [Line2D([], [], color='#454545', marker='o', label='Disjoint downstream training data')]
     if data['reused']:
         reuse_label = 'Reused upstream training data'

@@ -259,13 +259,13 @@ def draw(data, *, working_points=WORKING_POINTS):
     references = data.get('reference_lines', [])
     references_by_width = {r['parameter_label']: r for r in references}
     styles = {1: '-', 3: '--', 5: ':'}
-    allocations = list(range(100, 49, -5))
+    allocations = data.get('allocations', list(range(100, 49, -5)))
     plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 10, 'axes.unicode_minus': False,
                          'text.color': '#293744', 'axes.labelcolor': '#293744', 'savefig.facecolor': 'white'})
     fig, axes = plt.subplots(len(working_points) // 3, 3, figsize=(18, 13.5))
     for ax, (key, label) in zip(axes.flat, working_points, strict=True):
         bounds = []
-        x = np.arange(11, dtype=float)
+        x = np.arange(len(allocations), dtype=float)
         for size in sizes:
             for model in models_to_draw:
                 style = model_styles[model]
@@ -281,13 +281,15 @@ def draw(data, *, working_points=WORKING_POINTS):
                     artist.set_alpha(.30)
                 finite = np.isfinite(y)
                 bounds.extend((y-sd)[finite]); bounds.extend((y+sd)[finite])
-            fit = next(f for f in fits if f['total_m'] == size and f['working_point'] == key)
-            a = np.array([v['a_percent'] for v in fit['curve']])
-            y = np.array([v['fitted_rejection'] for v in fit['curve']])
-            nominal = (100-a)/5
-            display = nominal+np.interp(nominal, [0, 1, 10], [0, model_styles['Parallel']['offset'], model_styles['Parallel']['offset']])
-            ax.plot(display, y, color=UPSTREAM_FIT_COLOR, linestyle=data.get('curve_linestyle', styles[size]), linewidth=2, alpha=.85, zorder=5)
-            bounds.extend(y)
+            if fits:
+                fit = next(f for f in fits if f['total_m'] == size and f['working_point'] == key)
+                a = np.array([v['a_percent'] for v in fit['curve']])
+                y = np.array([v['fitted_rejection'] for v in fit['curve']])
+                nominal = (100-a)/5
+                offset = model_styles['Parallel']['offset']
+                display = nominal + np.clip(nominal, 0, 1) * offset
+                ax.plot(display, y, color=UPSTREAM_FIT_COLOR, linestyle=data.get('curve_linestyle', styles[size]), linewidth=2, alpha=.85, zorder=5)
+                bounds.extend(y)
         for reference in references:
             if reference['working_point'] == key:
                 colour, dash = WIDTH_REFERENCE_STYLE[reference['parameter_label']]
@@ -297,7 +299,7 @@ def draw(data, *, working_points=WORKING_POINTS):
         ax.set_box_aspect(1)
         ax.set(title=label, xlabel='Upstream/Downstream allocation', ylabel='Rejection')
         ax.set_xticks(x, [f'{a}/{100-a}' for a in allocations], rotation=45, ha='right', fontsize=8.5)
-        ax.set_xlim(-.5, 10.5)
+        ax.set_xlim(-.5, len(allocations) - .5)
         lo, hi = min(bounds), max(bounds); pad = (hi-lo)*.12
         ax.set_ylim(max(0, lo-pad), hi+pad)
         ax.grid(axis='y', color='#E5E9ED', linewidth=.8)
@@ -317,8 +319,9 @@ def draw(data, *, working_points=WORKING_POINTS):
     models = [Line2D([0], [0], color=s['color'], marker=s['marker'], linestyle='-',
                markerfacecolor='white' if m == 'Parallel' else s['color'],
                label=labels[m]) for m in models_to_draw for s in [model_styles[m]]]
-    models.append(Line2D([0], [0], color=UPSTREAM_FIT_COLOR, linewidth=2,
-                  label='Upstream quadratic fit' if len(sizes) != 2 else 'Upstream quadratic fit (1M / 3M)'))
+    if fits:
+        models.append(Line2D([0], [0], color=UPSTREAM_FIT_COLOR, linewidth=2,
+                      label='Upstream quadratic fit' if len(sizes) != 2 else 'Upstream quadratic fit (1M / 3M)'))
     fig.legend(handles=models, loc='upper center', bbox_to_anchor=(.5, .885), ncol=len(models),
                frameon=False, fontsize=10, columnspacing=1.7)
     if references:
