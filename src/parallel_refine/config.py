@@ -547,14 +547,17 @@ def load_study_config(path: str | Path) -> StudyConfig:
             not isinstance(projection_dim, int) or projection_dim <= 0):
         raise ValueError(
             "parallel.model.track_projection_dim must be null or a positive integer")
-    hidden_dims = model.get("task_head_hidden_dims")
-    if (
-            not isinstance(hidden_dims, list)
-            or not hidden_dims
-            or any(not isinstance(width, int) or width <= 0 for width in hidden_dims)):
-        raise ValueError(
-            "parallel.model.task_head_hidden_dims must be a non-empty list of "
-            "positive integers")
+    width_fields = ["task_head_hidden_dims"]
+    if "jet_head_hidden_dims" in model:
+        width_fields.append("jet_head_hidden_dims")
+    for key in width_fields:
+        hidden_dims = model.get(key)
+        if (
+                not isinstance(hidden_dims, list)
+                or not hidden_dims
+                or any(type(width) is not int or width <= 0 for width in hidden_dims)):
+            raise ValueError(
+                f"parallel.model.{key} must be a non-empty list of positive integers")
     training = values["parallel"].get("training", {})
     for key in ("batch_size", "epochs", "checkpoint_interval"):
         _require_positive_int(training, key)
