@@ -178,7 +178,8 @@ def aggregate_path(study, recipe):
             / "rejection_comparison_parallel_seed_mean.json")
 
 
-def build_phase(study, recipe, log_base, *, prefetch_y_cache=False):
+def build_phase(study, recipe, log_base, *, prefetch_y_cache=False,
+                prepare_processed=None):
     graph = recipe in GRAPH_RECIPES
     evaluation = ["scripts/evaluate.py", "--config", str(study.path),
                   "--model", "dnn", "--recipe", recipe]
@@ -208,7 +209,9 @@ def build_phase(study, recipe, log_base, *, prefetch_y_cache=False):
             after=evaluation_ready, gpu=True, command=command)))
         completed.append(name)
 
-    if (recipe == TRAINING_ORDER[0][1] or graph) and tasks:
+    if prepare_processed is None:
+        prepare_processed = recipe == TRAINING_ORDER[0][1] or graph
+    if prepare_processed and tasks:
         command = ["scripts/prepare_data.py", "--config", str(study.path),
                    "--build-processed-caches"]
         for split in (*TRAIN_SPLITS, *EVALUATION_SPLITS):

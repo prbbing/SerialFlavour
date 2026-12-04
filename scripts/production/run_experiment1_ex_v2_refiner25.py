@@ -50,6 +50,8 @@ class Task:
     cache_build: bool = False
     command: list[str] | None = None
     priority: int = 0
+    after_finished: tuple[str, ...] = ()
+    pinned_gpu: str | None = None
 
 
 def read_jet_fields(jets, fields, indices):
@@ -396,13 +398,14 @@ def run_tasks(tasks, gpus):
         while pending or active:
             progressed = False
             for name, task in list(pending.items()):
-                if any(dep not in outcomes for dep in task.after):
+                if any(dep not in outcomes for dep in (*task.after, *task.after_finished)):
                     continue
                 if any(not outcomes[dep] for dep in task.after):
                     print(f"Blocked by failed dependency: {name}", file=sys.stderr, flush=True)
                     outcomes[name] = False
-                elif task.gpu and free_gpus:
-                    gpu = free_gpus.pop(0)
+                elif task.gpu and free_gpus and (task.pinned_gpu is None or task.pinned_gpu in free_gpus):
+                    gpu = task.pinned_gpu if task.pinned_gpu is not None else free_gpus[0]
+                    free_gpus.remove(gpu)
                     active[pool.submit(task.action, gpu)] = (name, gpu)
                 elif not task.gpu and cpu_free:
                     cpu_free = False
