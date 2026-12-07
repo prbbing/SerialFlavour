@@ -66,18 +66,20 @@ def draw(data, *, light_only=True):
     return fig, {'facecolor': 'white'}
 
 
-def render(output_dir=FIGURE / 'refactor'):
+def render(output_dir=FIGURE / 'refactor', *, light_only=True, stem=None, pdf=True):
     entry, source = checked_input(rejection.FIGURE_ID, KIND)
     if sha(source) != entry['sha256']:
         raise ValueError(f'Prepared data do not match the catalog: {source}')
     data = read_json(source)['payload']
-    fig, _ = draw(data)
+    fig, _ = draw(data, light_only=light_only)
     try:
         output_dir.mkdir(parents=True, exist_ok=True)
-        stem = output_dir / 'rejection_3m_75_25_four_refiners_light'
+        name = 'light' if light_only else '1x4'
+        stem = output_dir / (stem or f'rejection_3m_75_25_four_refiners_{name}')
         fig.savefig(stem.with_suffix('.png'), dpi=300, facecolor='white')
-        with matplotlib.rc_context({'pdf.fonttype': 42}):
-            fig.savefig(stem.with_suffix('.pdf'), facecolor='white')
+        if pdf:
+            with matplotlib.rc_context({'pdf.fonttype': 42}):
+                fig.savefig(stem.with_suffix('.pdf'), facecolor='white')
     finally:
         plt.close(fig)
 

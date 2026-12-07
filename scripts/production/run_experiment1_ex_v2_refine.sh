@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # 完整流程运行示例（在 GPU 服务器的仓库根目录执行）：
 #
-# cd /data/yuyang/SerialFlavour
-#
 # 1. 检查 3M 全部非零 B allocation 的完整流程，不启动任务：
 # TOTAL_M=3 GPU_POOL="0 1 2 3" bash scripts/production/run_experiment1_ex_v2_refine.sh --stage all --dry-run
 #

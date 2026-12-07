@@ -16,7 +16,7 @@ import time
 from run_experiment1_ex_recipe_queue import discover_external_parallels, pid_state
 
 from run_experiment1_ex_v2_graph107_comparison import (
-    DATA_MOUNT, MIN_FREE_GIB, prune_allocation, run_cache_with_retries,
+    MIN_FREE_GIB, cache_filesystem, prune_allocation, run_cache_with_retries,
 )
 from run_experiment1_ex_v2_refine import preflight
 from run_experiment1_ex_v2_refiner25 import (
@@ -132,10 +132,11 @@ class RecipeQueue:
     def admit(self, study, label, prepare_a, log):
         if self.disk_stop:
             raise RuntimeError(f"Deferred {label} after the disk stop")
-        free = shutil.disk_usage(DATA_MOUNT).free / 2**30
+        space_path = cache_filesystem(self.cache_root)
+        free = shutil.disk_usage(space_path).free / 2**30
         if free <= MIN_FREE_GIB:
             self.disk_stop = True
-            raise RuntimeError(f"Stopped before {label}: {free:.1f} GiB free on {DATA_MOUNT}")
+            raise RuntimeError(f"Stopped before {label}: {free:.1f} GiB free on {space_path}")
         self.admitted.add(study.study_name)
         print(f"Admitted {label}", flush=True)
         if prepare_a:

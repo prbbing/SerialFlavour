@@ -8,6 +8,7 @@ from dataclasses import replace
 from functools import partial
 import json
 import os
+import posixpath
 from pathlib import Path
 import shlex
 import shutil
@@ -79,7 +80,7 @@ def processed_directory(parent):
 def derived_config(parent, percent, sample_file, target, index_hash, event_hash):
     raw = json.loads(PARENT.read_text(encoding="utf-8"))
     name = f"{SCAN}_r{percent:03d}"
-    split_root = Path(parent.data["split_dir"]).parent / SPLIT_SCAN
+    split_root = posixpath.join(posixpath.dirname(parent.data["split_dir"]), SPLIT_SCAN)
     recipes = list(CONFIG_RECIPES)
     experiment = raw["experiment"]
     experiment["name"] = name
@@ -95,8 +96,9 @@ def derived_config(parent, percent, sample_file, target, index_hash, event_hash)
     overrides = raw["overrides"]
     overrides["refiners"] = {"recipes": recipes}
     data = overrides["data"]
-    data["split_dir"] = str(split_root / f"r{percent:03d}")
-    data["processed_cache_dir"] = str(processed_directory(parent))
+    data["split_dir"] = posixpath.join(split_root, f"r{percent:03d}")
+    data["processed_cache_dir"] = posixpath.join(
+        parent.data["processed_cache_dir"], ".supplementary-refine", SCAN)
     data["sizes"]["b_train"] = target
     data["refiner_train_selection"] = {
         "parent_split_dir": parent.data["split_dir"],
@@ -134,6 +136,10 @@ def prepare_scan(parent):
     if _hash(events) != source.summary["event_sha256"]["a_train"]:
         raise ValueError("Parent a_train event hash differs from the dataset")
 
+    # Generate the same checked-in study definitions in every storage location.
+    declared_parent = load_study_config(parent.path, relocate_paths=False)
+    declared_scan = posixpath.join(
+        posixpath.dirname(declared_parent.data["split_dir"]), SPLIT_SCAN)
     targets = [len(source.a_train) * percent // 100 for percent in PERCENTS]
     masks = nested_event_masks(counts, targets, SAMPLE_SEED)
     for percent, target, mask in zip(PERCENTS, targets, masks, strict=True):
@@ -143,7 +149,8 @@ def prepare_scan(parent):
             raise RuntimeError(f"Unexpected train size for {percent}%: {len(indices)}")
         sample_file = seed_dir / f"r{percent:03d}.npz"
         path, raw = derived_config(
-            parent, percent, sample_file, target, _hash(indices), _hash(selected_events))
+            declared_parent, percent, posixpath.join(declared_scan, sample_file.name),
+            target, _hash(indices), _hash(selected_events))
         if path.exists() and json.loads(path.read_text(encoding="utf-8")) != raw:
             raise ValueError(f"Existing scan config differs: {path}")
         if not sample_file.exists():
@@ -244,10 +251,10 @@ def prune_processed_train(directory, study):
             path.unlink()
 
 
-def run_scan(parent, studies, gpu_ids, log_root):
+def run_scan(parent, studies, gpu_ids, log_root, *, training_order=TRAINING_ORDER):
     directory = processed_directory(parent)
-    for label, recipe in TRAINING_ORDER:
-        last_recipe = recipe == TRAINING_ORDER[-1][1]
+    for label, recipe in training_order:
+        last_recipe = recipe == training_order[-1][1]
         print(f"Starting {label} ({recipe})", flush=True)
         for study in studies:
             percent = study.experiment_markers["variables"]["refiner_train_reuse_percent"]
@@ -271,6 +278,8 @@ def run_scan(parent, studies, gpu_ids, log_root):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gpus", nargs="+", default=None, help="Physical GPU IDs.")
+    parser.add_argument("--recipe", action="append", choices=CONFIG_RECIPES,
+                        help="Select one recipe. Repeat to train several in the given order.")
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
@@ -278,10 +287,17 @@ def main(argv=None):
     if any(not gpu.isdecimal() for gpu in gpu_ids) or len(set(gpu_ids)) != len(gpu_ids):
         parser.error("--gpus requires distinct numeric device IDs")
 
+    labels = {recipe: label for label, recipe in TRAINING_ORDER}
+    training_order = TRAINING_ORDER
+    if args.recipe:
+        if len(set(args.recipe)) != len(args.recipe):
+            parser.error("--recipe requires distinct recipes")
+        training_order = tuple((labels.get(recipe, recipe), recipe) for recipe in args.recipe)
+
     parent = load_study_config(PARENT)
     if args.dry_run:
         train_size = parent.data["sizes"]["a_train"]
-        for label, recipe in TRAINING_ORDER:
+        for label, recipe in training_order:
             for percent in PERCENTS:
                 print(f"{label} ({recipe}) | {percent:3}% | {train_size * percent // 100:,} jets")
         return 0
@@ -300,7 +316,7 @@ def main(argv=None):
             preflight(study, study.seeds, "train")
         if not args.prepare_only:
             print(f"Launcher: {shlex.join([sys.executable, *sys.argv])}", flush=True)
-            run_scan(parent, studies, gpu_ids, log_root)
+            run_scan(parent, studies, gpu_ids, log_root, training_order=training_order)
     return 0
 
 

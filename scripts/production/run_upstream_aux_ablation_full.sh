@@ -19,7 +19,7 @@ node_rank=${NODE_RANK:-0}
 workers=${PREPARE_WORKERS:-8}
 retries=${RETRIES:-1}
 min_free_gb=${MIN_FREE_GB:-200}
-space_path=${SPACE_PATH:-/data}
+space_path=${SPACE_PATH:-${SERIALFLAVOUR_RUN_ROOT:-/data}}
 log_base=${LOG_BASE:-logs/parallel_refine/upstream_aux_ablation/full}
 node_log="$log_base/node${node_rank}"
 visible_gpus=${CUDA_VISIBLE_DEVICES:-}
@@ -43,7 +43,7 @@ RETRIES=1             Additional retries per stage; partial outputs are rebuilt.
 REFINE_GPUS=GPUs-1    Queue compatibility option; no downstream jobs in this run.
 LOG_BASE=logs/parallel_refine/upstream_aux_ablation/full
 MIN_FREE_GB=200       Minimum free GiB before preparation and queue launch.
-SPACE_PATH=/data      Filesystem on which to check available space.
+SPACE_PATH            Filesystem to check (defaults to SERIALFLAVOUR_RUN_ROOT or /data).
 
 --dry-run            Validate all configs and print this shard's commands.
                      Does not create logs, caches, manifests or train models.

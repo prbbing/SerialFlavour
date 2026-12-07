@@ -50,17 +50,33 @@ def checked_input(figure_id, kind, data_dir=PREPARED):
     return entry, source
 
 
-def render_one(figure_id, kind, draw, data_dir=PREPARED, output_dir=FIGURE, copy_to=None):
+def read_prepared_payload(figure_id, kind, data_dir=PREPARED):
+    entry, source = checked_input(figure_id, kind, data_dir)
+    if sha(source) != entry['sha256']:
+        raise ValueError(f'Prepared data do not match the catalog: {source}')
+    envelope = read_json(source)
+    if (envelope['schema_version'], envelope['kind'], envelope['figure']) != (
+        1, kind, entry['output']
+    ):
+        raise ValueError(f'Unexpected prepared data metadata: {source}')
+    return envelope
+
+
+def render_one(figure_id, kind, draw, data_dir=PREPARED, output_dir=FIGURE, copy_to=None,
+               *, filename=None):
     data_dir, output_dir = Path(data_dir).resolve(), Path(output_dir).resolve()
     if output_dir == data_dir or output_dir.is_relative_to(data_dir):
         raise ValueError('Keep generated images outside the prepared input directory.')
     entry, source = checked_input(figure_id, kind, data_dir)
+    input_sha = sha(source)
+    if input_sha != entry['sha256']:
+        raise ValueError(f'Prepared data do not match the catalog: {source}')
     if kind != 'pipeline':
         envelope = read_json(source)
         if envelope['schema_version'] != 1 or envelope['kind'] != kind or envelope['figure'] != entry['output']:
             raise ValueError(f'Prepared data disagrees with this script: {source}')
     output_dir.mkdir(parents=True, exist_ok=True)
-    destination = checked_child(output_dir, entry['output'])
+    destination = checked_child(output_dir, filename or entry['output'])
     removed = []
     if kind == 'pipeline':
         draw(source.read_text(encoding='utf-8'), output_dir)
@@ -76,7 +92,7 @@ def render_one(figure_id, kind, draw, data_dir=PREPARED, output_dir=FIGURE, copy
             fig.savefig(destination, **options)
         finally:
             plt.close(fig)
-    report = dict(file=entry['output'], input=entry['data_file'], input_sha256=sha(source),
+    report = dict(file=destination.name, input=entry['data_file'], input_sha256=input_sha,
                   output_sha256=sha(destination), removed_for_caption=removed)
     reports = DATA/'render_reports' if output_dir == FIGURE.resolve() else output_dir/'render_reports'
     write_json(reports/(figure_id+'.json'), report)

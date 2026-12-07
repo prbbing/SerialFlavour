@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
@@ -342,7 +343,20 @@ def _require_increasing_numeric_list(mapping: dict[str, Any], key: str) -> None:
         raise ValueError(f"{key} must be a strictly increasing numeric list")
 
 
-def load_study_config(path: str | Path) -> StudyConfig:
+def runtime_path(path: str) -> str:
+    """Resolve the published configurations' storage paths at run time."""
+    jetset = os.environ.get("SERIALFLAVOUR_JETSET")
+    if jetset and path == "/data/yuyang/opendata/gn2_tt/mc-flavtag-ttbar-medium.h5":
+        return Path(jetset).expanduser().resolve().as_posix()
+    run_root = os.environ.get("SERIALFLAVOUR_RUN_ROOT")
+    prefix = "/data/yuyang/SerialFlavour/"
+    if run_root and path.startswith(prefix):
+        relative = path.removeprefix(prefix)
+        return (Path(run_root).expanduser().resolve() / relative).as_posix()
+    return path
+
+
+def load_study_config(path: str | Path, *, relocate_paths: bool = True) -> StudyConfig:
     source = Path(path).resolve()
     raw = json.loads(source.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
@@ -772,6 +786,17 @@ def load_study_config(path: str | Path) -> StudyConfig:
             if configured_loss is not None and configured_loss != loss:
                 raise ValueError(f"refiners.{kind}.loss must match the upstream jet objective")
             values["refiners"][kind]["loss"] = loss
+    if relocate_paths:
+        for section, keys in (
+            (experiment, ("output_root",)),
+            (values["data"], ("train_file", "split_dir", "processed_cache_dir",
+                              "y_test_reference_split_dir")),
+            (values["data"].get("refiner_train_selection", {}), ("parent_split_dir", "file")),
+            (values["feature_cache"], ("root", "graph_root")),
+        ):
+            for key in keys:
+                if isinstance(section, dict) and isinstance(section.get(key), str):
+                    section[key] = runtime_path(section[key])
     return StudyConfig(source, values, tuple(runs))
 
 

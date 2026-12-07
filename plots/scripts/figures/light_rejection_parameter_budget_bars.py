@@ -1,5 +1,6 @@
 """Plot 3M light-jet rejection for models with similar parameter budgets."""
 
+import argparse
 import json
 from pathlib import Path
 from statistics import mean, stdev
@@ -13,9 +14,7 @@ from matplotlib.ticker import MaxNLocator
 
 
 ROOT = Path(__file__).resolve().parents[3]
-RESULTS = ROOT / "local/results"
-E1 = RESULTS / "parallel_refine_e1_ex_v2"
-E2 = RESULTS / "parallel_refine_e2_v2"
+PREPARED_GROUPS = ROOT / "plots/data/prepared/light_rejection_3m_parameter_budget_bars.json"
 STEM = "light_rejection_3m_parameter_budget_bars"
 BASE = "experiment1_ex_v2_p122k_n3m_a075_b025"
 WORKING_POINTS = (
@@ -31,8 +30,8 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def refiner_results(study, recipe, model):
-    path = E1 / study / "evaluation" / recipe / "rejection_comparison_parallel_seed_mean.json"
+def refiner_results(results, study, recipe, model):
+    path = results / study / "evaluation" / recipe / "rejection_comparison_parallel_seed_mean.json"
     curves = read(path)["curves"]
     values = []
     for _, signal, efficiency, _ in WORKING_POINTS:
@@ -54,9 +53,9 @@ def width_results(width, wp_summary, b85_summary):
     return [(mean(values), stdev(values)) for values in samples]
 
 
-def jet_head_results(width, test_identity):
+def jet_head_results(results, width, test_identity):
     study = f"experiment2_jet_head_v2_p{width}k_n3m_a100_b000"
-    summary = read(E2 / study / "analysis/upstream_rejection_summary.json")
+    summary = read(results / study / "analysis/upstream_rejection_summary.json")
     identity = summary["test_identity"]
     if (identity["sample_array_sha256"]["source_index"], identity["split_index_sha256"],
             summary["n_jets"]) != tuple(test_identity[:3]):
@@ -65,9 +64,18 @@ def jet_head_results(width, test_identity):
             for key, *_ in WORKING_POINTS]
 
 
-def load_groups():
-    wp_summary = read(E2 / "analysis/width_scan_wp_summary.json")
-    b85_summary = read(E2 / "analysis/width_scan_b85.json")
+def load_groups(results_dir=None):
+    if results_dir is None:
+        prepared = read(PREPARED_GROUPS)
+        if prepared["schema_version"] != 1 or prepared["working_points"] != [
+                key for key, *_ in WORKING_POINTS]:
+            raise ValueError("Unexpected prepared parameter-budget schema")
+        return prepared["groups"]
+
+    e1 = results_dir / "parallel_refine_e1_ex_v2"
+    e2 = results_dir / "parallel_refine_e2_v2"
+    wp_summary = read(e2 / "analysis/width_scan_wp_summary.json")
+    b85_summary = read(e2 / "analysis/width_scan_b85.json")
     identity, = wp_summary["shared_test_identities"]
     if b85_summary["test_identity_hashes"] != [identity[0]]:
         raise ValueError("Y-test mismatch between the width-scan summaries")
@@ -78,20 +86,20 @@ def load_groups():
         ("DNN-graph-107", BASE + "_graph107_comparison_v1", "DNN-graph-107", "163k", 164, 163),
     )
     groups = [("122k baseline", [
-        ("75/25", 0, refiner_results(BASE, "F1_embed", "parallel")),
+        ("75/25", 0, refiner_results(e1, BASE, "F1_embed", "parallel")),
         ("100/0", 0, wider[122]),
     ])]
     for label, study, recipe, budget, width, jet_width in refiner_groups:
         groups.append((label, [
-            (budget, 1, refiner_results(study, recipe, "dnn")),
+            (budget, 1, refiner_results(e1, study, recipe, "dnn")),
             (f"{width}k", 2, wider[width]),
-            (f"{jet_width}k", 3, jet_head_results(jet_width, identity)),
+            (f"{jet_width}k", 3, jet_head_results(e2, jet_width, identity)),
         ]))
     return groups
 
 
-def make_figure():
-    groups = load_groups()
+def make_figure(results_dir=None):
+    groups = load_groups(results_dir)
     plt.rcParams.update({"font.size": 11, "pdf.fonttype": 42, "axes.spines.top": False,
                          "axes.spines.right": False})
     figure, axes = plt.subplots(3, 1, figsize=(11, 9), sharex=True)
@@ -141,7 +149,19 @@ def make_figure():
     return figure
 
 
+def render(output_dir=ROOT / "plots/figure", *, results_dir=None):
+    output_dir.mkdir(parents=True, exist_ok=True)
+    figure = make_figure(results_dir)
+    try:
+        for extension in ("png", "pdf"):
+            figure.savefig(output_dir / f"{STEM}.{extension}", dpi=300)
+    finally:
+        plt.close(figure)
+
+
 if __name__ == "__main__":
-    figure = make_figure()
-    for extension in ("png", "pdf"):
-        figure.savefig(ROOT / "plots/figure" / f"{STEM}.{extension}", dpi=300)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "plots/figure")
+    parser.add_argument("--results-dir", type=Path, help="Read existing evaluation summaries.")
+    args = parser.parse_args()
+    render(args.output_dir, results_dir=args.results_dir)

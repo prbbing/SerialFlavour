@@ -22,12 +22,19 @@ from run_experiment1_ex_v2_refiner25 import (
 from run_experiment1_ex_v2_reuse_scan import (
     PARENT, SCAN, aggregate_path, build_phase, prune_processed_train,
 )
-from src.parallel_refine.config import GRAPH_107_RECIPE, load_study_config
+from src.parallel_refine.config import GRAPH_107_RECIPE, load_study_config, runtime_path
 
 
 PERCENTS = range(5, 51, 5)
-DATA_MOUNT = Path("/data")
 MIN_FREE_GIB = 200
+
+
+def cache_filesystem(directory):
+    """Find the mount even before the private cache directory is created."""
+    directory = Path(directory).resolve()
+    while not directory.exists() and directory != directory.parent:
+        directory = directory.parent
+    return directory
 
 
 def campaign_name(total_m):
@@ -104,6 +111,7 @@ def run_campaign(plans, directory, log_root, gpus, retries):
     """Return None when the disk threshold stops the queue between allocations."""
     completed = 0
     failed = []
+    space_path = cache_filesystem(directory)
     for group, items in plans.items():
         print(f"Starting {group}", flush=True)
         group_completed = 0
@@ -115,10 +123,10 @@ def run_campaign(plans, directory, log_root, gpus, retries):
                 write_extension_config(path, raw)
                 study = load_study_config(path)
                 if not aggregate_path(study, GRAPH_107_RECIPE).is_file():
-                    free_bytes = shutil.disk_usage(DATA_MOUNT).free
+                    free_bytes = shutil.disk_usage(space_path).free
                     if free_bytes <= MIN_FREE_GIB * 2**30:
                         print(f"Stopped before {allocation}: {free_bytes / 2**30:.2f} GiB free on "
-                              f"{DATA_MOUNT}; requires more than {MIN_FREE_GIB} GiB. "
+                              f"{space_path}; requires more than {MIN_FREE_GIB} GiB. "
                               f"Completed: {completed + group_completed}; failed: {len(failed)}.",
                               flush=True)
                         return None
@@ -188,12 +196,12 @@ def main(argv=None):
     campaigns = []
     for total_m in args.total_m:
         baseline = PARENT.with_name(f"experiment1_ex_v2_p122k_n{total_m}m_a100_b000.json")
-        parent = load_study_config(baseline)
+        parent = load_study_config(baseline, relocate_paths=False)
         campaign = campaign_name(total_m)
         cache_path = posixpath.join(parent.data["processed_cache_dir"], ".supplementary-refine", campaign)
         groups = ("disjoint", "reused") if total_m == 3 else ("disjoint",)
         plans = {group: list(plans_for(group, cache_path, total_m)) for group in groups}
-        campaigns.append((campaign, plans, cache_path))
+        campaigns.append((campaign, plans, runtime_path(cache_path)))
         print(f"{total_m}M 100/0: frozen Transformer baseline; zero downstream training jets.", flush=True)
         for group, items in plans.items():
             for percent, path, raw in items:

@@ -10,26 +10,56 @@ SerialFlavour studies post-hoc refinement of multi-task jet flavour tagging on A
 2. **Freeze the Transformer and train the refiners.** The selected upstream checkpoint produces fixed inputs for downstream training. The tabular refiners use the pooled jet embedding, with optional features derived from track-origin and track-pair predictions. The graph refiner uses frozen track embeddings as nodes and predicted pair probabilities as edge weights. All refiners train on jet-flavour labels.
 3. **Evaluate both stages on held-out jets.** The standard allocation scan uses disjoint upstream and downstream training partitions. The Transformer and refiners are evaluated on the same held-out Y-test sample within each configuration, comparing background rejection at fixed tagging efficiencies.
 
+## Reproduce the bundled figures
+
+Install the plotting dependencies, verify the prepared inputs, and render to a
+separate directory. The bundled data contain the numerical results needed for
+this step.
+
+```bash
+python -m pip install numpy pandas matplotlib
+python plots/scripts/reproduce_figures.py --check
+python plots/scripts/reproduce_figures.py --output-dir rendered
+```
+
+The [plotting guide](plots/README.md) maps the figures and their source data to
+the experiments, model recipes, and renderers.
+
 ## Run a training experiment
 
 Install the dependencies with Python 3.11 or later from the repository root.
-
-```sh
-python -m pip install -r requirements.txt
-```
-
-The [3M-jet, 75/25 configuration](configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025.json) is an end-to-end example. Download `mc-flavtag-ttbar-medium.h5` from the [CERN Open Data record for ATLAS JetSet](https://opendata.cern.ch/record/atlas-93940).
-
-1. Copy the example JSON to `local_3m_75_25.json` in the same directory so that the relative component references still resolve.
-2. In that copy, set `experiment.output_root` to a writable results directory. Under `overrides.data`, set `train_file` to the HDF5 path and set `split_dir` and `processed_cache_dir` to writable cache paths. Add `overrides.feature_cache.root` and `overrides.feature_cache.graph_root` for the frozen tabular and graph caches.
-3. Set `GPU_SLOTS` in the [experiment launcher](scripts/run_parallel_refine_experiment.sh) to match the available CUDA devices. Then run from the repository root in Bash.
+Use Bash and a CUDA-enabled PyTorch environment for the GPU launchers. Download
+`mc-flavtag-ttbar-medium.h5` from the [CERN Open Data record for ATLAS JetSet](https://opendata.cern.ch/record/atlas-93940).
 
 ```bash
-PARALLEL_REFINE_CONFIG=configs/parallel_refine/experiments/experiment1_ex_v2/local_3m_75_25.json \
-  bash scripts/run_parallel_refine_experiment.sh
+python -m pip install -r requirements.txt
+export SERIALFLAVOUR_JETSET=/absolute/path/to/mc-flavtag-ttbar-medium.h5
+export SERIALFLAVOUR_RUN_ROOT=/absolute/path/to/serialflavour-runs
+mkdir -p "$SERIALFLAVOUR_RUN_ROOT"
+
+# List the configuration, resolved paths, seeds, recipes and GPU slots.
+GPU_SLOTS="0 1 1 2 2" bash scripts/run_parallel_refine_experiment.sh --dry-run
+
+# Choose GPU slots for your machine, then run the same command without --dry-run.
+GPU_SLOTS="0 1 1 2 2" bash scripts/run_parallel_refine_experiment.sh
 ```
 
-The launcher prepares the data, trains the Transformer and configured refiners, and evaluates and aggregates rejection curves on the held-out Y-test sample. The example allocates 1,575,000 jets to A-train and 525,000 to B-train, with a shared 300,000-jet validation sample and 600,000 jets for Y-test. The [training-data reuse comparison](configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_refiner25.json) is a separate protocol that trains the refiner on upstream training events.
+The [3M-jet, 75/25 configuration](configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025.json)
+is the default. Select another experiment with `PARALLEL_REFINE_CONFIG`.
+`GPU_SLOTS` is a space-separated list of physical devices, repeated across seed
+assignments as needed. The [production launchers](scripts/production/) have
+their own `GPU_POOL` or `--gpus` controls and support dry runs. The published
+JSON files retain the run parameters and the original experiment identities.
+`SERIALFLAVOUR_JETSET` and `SERIALFLAVOUR_RUN_ROOT` resolve the original storage
+paths at launch time, including split references, selection files, cache roots
+and outputs. Reuse the same environment variables across stages of a campaign.
+
+The end-to-end launcher prepares the data, trains the Transformer and
+configured refiners, and evaluates them on the held-out Y-test sample. The
+example has 1,575,000 A-train jets, 525,000 B-train jets, 300,000 shared
+validation jets, and 600,000 Y-test jets. The fixed 100/0 and
+allocation-matched reuse studies have separate launchers in the
+[experiment-to-figure map](plots/README.md#figure-inputs-and-experiment-families).
 
 ## Experiment configurations
 
@@ -51,7 +81,7 @@ The refiners shown in the current paper figures use these [recipe IDs](src/paral
 | DNN-ori-pair | `F3_embed_aux` |
 | DNN-graph | `DNN-graph-107` |
 
-The [paper figure notebook](plots/paper_figures.ipynb) displays the current Figures 1–7 in manuscript order. The [plotting guide](plots/README.md) maps each figure to its PNG and gives the commands for redrawing the figures and exporting separate vector panels and legends.
+The [figure notebook](plots/paper_figures.ipynb) displays a selection of seven bundled figures. Use the batch rendering command above for the full figure collection and its vector panels and legends.
 
 ## Repository layout and outputs
 

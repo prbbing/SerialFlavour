@@ -2,10 +2,16 @@
 
 from math import isfinite
 
+from pathlib import Path
+import sys
+
 import matplotlib
 
-import wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_10pct as reference
-from wp_rejection_3m_width_scan_6wp_100_0_to_5_95 import prepare_data as prepare_disjoint
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from figure_runtime import read_prepared_payload
+from refactor import wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_10pct as reference
+from refactor.wp_rejection_3m_width_scan_6wp_100_0_to_5_95 import prepare_data as prepare_disjoint
 from figures.overlay_1m_5m import _select_wp
 from figures.overlay_3m_width_scan_training_reuse_light_100_0 import AGGREGATE, RESULTS, SCAN
 from pipeline_common import FIGURE, SEEDS, read_json
@@ -51,8 +57,8 @@ def prepare_data():
     return payload
 
 
-def render(*, step=5, stem=STEM):
-    payload = prepare_data()
+def render(output_dir=FIGURE, *, step=5, stem=STEM):
+    payload = read_prepared_payload(STEM, 'overlay')['payload']
     for series, percent in (('upstream', 'a_percent'), ('disjoint', 'a_percent'),
                             ('reused', 'reuse_percent')):
         payload[series] = [row for row in payload[series] if row[percent] % step == 0]
@@ -64,7 +70,7 @@ def render(*, step=5, stem=STEM):
             ax.grid(axis='y', linewidth=0.5)
         for label in fig.legends[0].get_texts():
             label.set_fontsize(16)
-        destination = FIGURE / f'{stem}.png'
+        destination = output_dir / f'{stem}.png'
         fig.savefig(destination, **options)
         with matplotlib.rc_context({'pdf.fonttype': 42}):
             fig.savefig(destination.with_suffix('.pdf'))

@@ -3,20 +3,45 @@
 #
 # Usage:
 #   1. Activate the SerialFlavour/GN2 environment.
-#   2. Change only CONFIG below to select an experiment JSON, or set the
-#      PARALLEL_REFINE_CONFIG environment variable for one invocation.
-#   3. Run: bash scripts/run_parallel_refine_experiment.sh
+#   2. Set SERIALFLAVOUR_JETSET, SERIALFLAVOUR_RUN_ROOT and GPU_SLOTS.
+#   3. Optionally set PARALLEL_REFINE_CONFIG to choose an experiment.
+#   4. Run: bash scripts/run_parallel_refine_experiment.sh [--dry-run]
 
 set -euo pipefail
 
-# ---------------------------------------------------------------------------
-# EDIT THIS LINE TO SELECT THE EXPERIMENT
-# ---------------------------------------------------------------------------
+case "${1:-}" in
+    ""|--dry-run)
+        if (($# > 1)); then
+            printf '%s\n' "Usage: $0 [--dry-run]" >&2
+            exit 2
+        fi
+        ;;
+    -h|--help)
+        printf '%s\n' "Usage: $0 [--dry-run]"
+        exit 0
+        ;;
+    *)
+        printf '%s\n' "Usage: $0 [--dry-run]" >&2
+        exit 2
+        ;;
+esac
+dry_run=${1:-}
+python_bin=${PYTHON:-python}
 CONFIG="${PARALLEL_REFINE_CONFIG:-configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025.json}"
 
 # Physical GPU allocation slots. Seeds are assigned to these entries in order;
 # if a config contains more seeds than slots, the list is reused cyclically.
-GPU_SLOTS=(0 1 1 2 2)
+read -r -a gpu_slots <<< "${GPU_SLOTS:-0 1 1 2 2}"
+if ((${#gpu_slots[@]} == 0)); then
+    printf '%s\n' 'GPU_SLOTS must contain numeric GPU IDs.' >&2
+    exit 2
+fi
+for gpu in "${gpu_slots[@]}"; do
+    if [[ ! $gpu =~ ^[0-9]+$ ]]; then
+        printf '%s\n' "Invalid GPU ID in GPU_SLOTS: $gpu" >&2
+        exit 2
+    fi
+done
 # A fixed Parallel seed may train at most this many downstream seeds at once.
 # The refiner scheduler below interleaves those jobs across Parallel seeds.
 MAX_REFINER_JOBS_PER_PARALLEL_SEED=5
@@ -28,8 +53,8 @@ if [[ ! -f "$CONFIG" ]]; then
     exit 1
 fi
 
-mapfile -t CONFIG_METADATA < <(
-    python - "$CONFIG" <<'PY'
+config_metadata=$(
+    "$python_bin" - "$CONFIG" <<'PY'
 import sys
 
 from src.parallel_refine.config import load_study_config, recipe_model_kind
@@ -43,8 +68,11 @@ print(" ".join(
     for recipe in study.refiners["recipes"]
 ))
 print(" ".join(str(seed) for seed in study.downstream_seeds))
+print(study.data["train_file"])
+print(study.output_directory)
 PY
 )
+mapfile -t CONFIG_METADATA <<< "$config_metadata"
 
 EXPERIMENT_NAME="${CONFIG_METADATA[0]}"
 B_TRAIN="${CONFIG_METADATA[1]}"
@@ -53,14 +81,13 @@ read -r -a RECIPE_SPECS <<< "${CONFIG_METADATA[3]}"
 read -r -a DOWNSTREAM_SEEDS <<< "${CONFIG_METADATA[4]}"
 
 LOG_DIR="logs/parallel_refine/${EXPERIMENT_NAME}"
-mkdir -p "$LOG_DIR"
 
 PIDS=()
 JOB_NAMES=()
 
 gpu_for_index() {
     local index="$1"
-    echo "${GPU_SLOTS[$((index % ${#GPU_SLOTS[@]}))]}"
+    echo "${gpu_slots[$((index % ${#gpu_slots[@]}))]}"
 }
 
 validate_refiner_parallel_seed_capacity() {
@@ -108,10 +135,18 @@ echo "MAX_CONCURRENT_REFINER_JOBS_PER_PARALLEL_SEED: $MAX_REFINER_JOBS_PER_PARAL
 echo "B_TRAIN: $B_TRAIN"
 echo "RECIPES: ${RECIPE_SPECS[*]}"
 echo "LOG_DIR: $LOG_DIR"
+echo "JETSET: ${CONFIG_METADATA[5]}"
+echo "OUTPUT: ${CONFIG_METADATA[6]}"
+echo "GPU_SLOTS: ${gpu_slots[*]}"
+if [[ $dry_run == --dry-run ]]; then
+    validate_refiner_parallel_seed_capacity
+    exit 0
+fi
+mkdir -p "$LOG_DIR"
 
 echo "STAGE 1: prepare event-disjoint splits and processed caches"
 PREPARE_ARGS=(
-    python scripts/prepare_data.py
+    "$python_bin" scripts/prepare_data.py
     --config "$CONFIG"
     --build-processed-caches
     --processed-split a_train
@@ -129,7 +164,7 @@ for index in "${!SEEDS[@]}"; do
     gpu="$(gpu_for_index "$index")"
     launch_job "$gpu" "parallel_seed${seed}" \
         "$LOG_DIR/parallel_seed${seed}_gpu${gpu}.log" \
-        python scripts/train_parallel.py --config "$CONFIG" \
+        "$python_bin" scripts/train_parallel.py --config "$CONFIG" \
         --seed "$seed" --skip-complete
 done
 wait_for_jobs
@@ -141,7 +176,7 @@ if ((B_TRAIN > 0)); then
         gpu="$(gpu_for_index "$index")"
         launch_job "$gpu" "b_cache_seed${seed}" \
             "$LOG_DIR/b_cache_seed${seed}_gpu${gpu}.log" \
-            python scripts/generate_cache.py --config "$CONFIG" \
+            "$python_bin" scripts/generate_cache.py --config "$CONFIG" \
             --seed "$seed" --split b_train --split b_val
     done
     wait_for_jobs
@@ -160,14 +195,14 @@ if ((B_TRAIN > 0)); then
                     graph_dnn)
                         launch_job "$gpu" "graph_parallel${seed}_dnn${downstream_seed}_${recipe}" \
                             "$LOG_DIR/graph_parallel${seed}_dnn${downstream_seed}_${recipe}_gpu${gpu}.log" \
-                            python scripts/train_graph_refiner.py --config "$CONFIG" \
+                            "$python_bin" scripts/train_graph_refiner.py --config "$CONFIG" \
                             --seed "$seed" --downstream-seed "$downstream_seed" \
                             --recipe "$recipe" --skip-complete
                         ;;
                     dnn)
                         launch_job "$gpu" "dnn_parallel${seed}_dnn${downstream_seed}_${recipe}" \
                             "$LOG_DIR/dnn_parallel${seed}_dnn${downstream_seed}_${recipe}_gpu${gpu}.log" \
-                            python scripts/train_dnn.py --config "$CONFIG" \
+                            "$python_bin" scripts/train_dnn.py --config "$CONFIG" \
                             --seed "$seed" --downstream-seed "$downstream_seed" \
                             --recipe "$recipe" --skip-complete
                         ;;
@@ -190,7 +225,7 @@ for index in "${!SEEDS[@]}"; do
     gpu="$(gpu_for_index "$index")"
     launch_job "$gpu" "y_cache_seed${seed}" \
         "$LOG_DIR/y_cache_seed${seed}_gpu${gpu}.log" \
-        python scripts/generate_cache.py --config "$CONFIG" \
+        "$python_bin" scripts/generate_cache.py --config "$CONFIG" \
         --seed "$seed" --split y_test
 done
 wait_for_jobs
@@ -207,14 +242,14 @@ for index in "${!SEEDS[@]}"; do
     gpu="$(gpu_for_index "$index")"
     launch_job "$gpu" "y_evaluate_seed${seed}" \
         "$LOG_DIR/y_evaluate_seed${seed}_gpu${gpu}.log" \
-        python scripts/evaluate.py --config "$CONFIG" \
+        "$python_bin" scripts/evaluate.py --config "$CONFIG" \
         --seed "$seed" --model "$EVALUATION_MODEL"
 done
 wait_for_jobs
 
 if ((B_TRAIN > 0)); then
     echo "STAGE 7: aggregate rejection curves across completed Parallel seeds"
-    python scripts/evaluate.py --config "$CONFIG" --model parallel_dnn \
+    "$python_bin" scripts/evaluate.py --config "$CONFIG" --model parallel_dnn \
         --aggregate-parallel-seeds
 fi
 

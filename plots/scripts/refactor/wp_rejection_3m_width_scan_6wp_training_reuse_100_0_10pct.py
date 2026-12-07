@@ -3,8 +3,12 @@
 from argparse import ArgumentParser
 from math import isfinite
 
-import wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_10pct as light
-from figure_runtime import checked_input
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from refactor import wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_10pct as light
+from figure_runtime import checked_input, read_prepared_payload
 from figures import overlay_3m_width_scan_six_working_points as scan
 from figures.overlay_3m_width_scan_training_reuse_light_100_0 import AGGREGATE, RESULTS, SCAN
 from pipeline_common import FIGURE, SEEDS, read_json, sha
@@ -86,7 +90,8 @@ def draw(payload, *, stem=STEM, recipes=(MODEL,)):
 def render(output_dir=FIGURE / 'refactor', *, include_embed=False):
     stem = f'{STEM}_with_embed' if include_embed else STEM
     recipes = (EMBED, MODEL) if include_embed else (MODEL,)
-    fig, options = draw(prepare_data(include_embed=include_embed), stem=stem, recipes=recipes)
+    payload = read_prepared_payload(stem, 'overlay')['payload']
+    fig, options = draw(payload, stem=stem, recipes=recipes)
     try:
         output_dir.mkdir(parents=True, exist_ok=True)
         destination = output_dir / stem

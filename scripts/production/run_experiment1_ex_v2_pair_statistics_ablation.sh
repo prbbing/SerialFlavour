@@ -30,7 +30,7 @@ DNN-pair-99 on allocations. Use --dry-run to print the full plan.
 TOTAL_M (default: 1 3 5), --allocation and --config select allocation runs.
 --stage all|train|evaluate selects full, training-only or evaluation-only runs.
 Set GPU_POOL (default: 0) and PYTHON (default: python) for the training environment.
-LOSS_OUTPUT_ROOT selects the Experiment 3 results root (default: parallel_refine_e3).
+Set LOSS_OUTPUT_ROOT to override the Experiment 3 results root from the config.
 EOF
             exit 0 ;;
         *) shared_args+=("$1"); shift ;;
@@ -43,7 +43,10 @@ esac
 
 loss_configs=()
 loss_dir=configs/parallel_refine/experiments/experiment3
-loss_output_root=${LOSS_OUTPUT_ROOT:-/data/yuyang/SerialFlavour/results/parallel_refine_e3}
+loss_output_args=()
+if [[ -n ${LOSS_OUTPUT_ROOT:-} ]]; then
+    loss_output_args=(--output-root "$LOSS_OUTPUT_ROOT")
+fi
 for origin in 0p2 0p5 1p0 1p5; do
     for pair in 0p2 0p5 1p0 1p5; do
         loss_configs+=(--config "$loss_dir/experiment3_p122k_n3m_a075_b025_origin${origin}_pair${pair}.json")
@@ -68,7 +71,7 @@ if [[ $stage != evaluate ]]; then
     run_phase 'F3_embed_aux_104: allocation training' --stage train "${f3_args[@]}" "${allocation_args[@]}"
 fi
 run_phase 'F3_embed_aux_104: Experiment 3 loss grid' --stage "$stage" "${f3_args[@]}" \
-    --output-root "$loss_output_root" "${loss_configs[@]}"
+    "${loss_output_args[@]}" "${loss_configs[@]}"
 if [[ $stage == evaluate || ( $stage == all && $prepare_only == false ) ]]; then
     run_phase 'F3_embed_aux_104: allocation evaluation' --stage evaluate "${f3_args[@]}" "${allocation_args[@]}"
 fi

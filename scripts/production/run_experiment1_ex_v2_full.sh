@@ -20,7 +20,7 @@ REFINE_GPUS=GPUs-1    Refinement concurrency while upstream work remains queued.
 LOG_BASE=...         Default: logs/parallel_refine/experiment1_ex_v2/full at 3M;
                      logs/parallel_refine/experiment1_ex_v2/n${TOTAL_M}m/full otherwise.
 MIN_FREE_GB=200       Minimum free GiB before preparation and queue launch.
-SPACE_PATH=/data      Filesystem on which to check available space.
+SPACE_PATH            Filesystem to check (defaults to SERIALFLAVOUR_RUN_ROOT or /data).
 
 --dry-run            Validate all configs and print this shard's commands.
                      Does not create logs, caches, manifests or train models.
@@ -64,7 +64,7 @@ workers=${PREPARE_WORKERS:-8}
 retries=${RETRIES:-1}
 patience=${PATIENCE:-100}
 min_free_gb=${MIN_FREE_GB:-200}
-space_path=${SPACE_PATH:-/data}
+space_path=${SPACE_PATH:-${SERIALFLAVOUR_RUN_ROOT:-/data}}
 default_log_base=logs/parallel_refine/experiment1_ex_v2/full
 if [[ "$total_m" != 3 ]]; then
     default_log_base="logs/parallel_refine/experiment1_ex_v2/n${total_m}m/full"

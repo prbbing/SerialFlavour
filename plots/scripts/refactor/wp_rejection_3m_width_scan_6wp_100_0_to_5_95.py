@@ -1,10 +1,15 @@
 """Render the six-working-point 3M disjoint allocation scan through 5/95."""
 
+from pathlib import Path
+import sys
+
 import matplotlib
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 
-from overlay_3m_width_scan_122k_only import draw, original, plt
-from figure_runtime import checked_input
+from refactor.overlay_3m_width_scan_122k_only import draw, original, plt
+from figure_runtime import checked_input, read_prepared_payload
 from pipeline_common import FIGURE, read_json, sha
 
 
@@ -63,8 +68,9 @@ def prepare_data():
     return payload, entry['output']
 
 
-def render(*, step=5, stem=STEM):
-    payload, figure_name = prepare_data()
+def render(output_dir=FIGURE, *, step=5, stem=STEM):
+    prepared = read_prepared_payload(STEM, 'overlay')
+    payload, figure_name = prepared['payload'], prepared['source_layout']
     allocations = [a for a in ALLOCATIONS if a % step == 0]
     payload['allocations'] = allocations
     fig, options = draw(payload, figure_name)
@@ -82,7 +88,7 @@ def render(*, step=5, stem=STEM):
             ax.tick_params(axis='x', which='minor', length=2)
             ax.set_xlim(-.5, major[-1] + .5)
 
-        destination = FIGURE / f'{stem}.png'
+        destination = output_dir / f'{stem}.png'
         destination.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(destination, **options)
         with matplotlib.rc_context({'pdf.fonttype': 42}):

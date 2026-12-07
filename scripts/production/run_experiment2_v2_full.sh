@@ -18,7 +18,7 @@ PATIENCE=100          Upstream early-stopping patience, matching the current run
 REFINE_GPUS=GPUs-1    Refinement concurrency while upstream work remains queued.
 LOG_BASE=logs/parallel_refine/experiment2_v2/full
 MIN_FREE_GB=200       Minimum free GiB before preparation and queue launch.
-SPACE_PATH=/data      Filesystem on which to check available space.
+SPACE_PATH            Filesystem to check (defaults to SERIALFLAVOUR_RUN_ROOT or /data).
 
 --dry-run            Validate all configs and print this shard's commands.
                      Does not create logs, caches, manifests or train models.
@@ -59,7 +59,7 @@ workers=${PREPARE_WORKERS:-8}
 retries=${RETRIES:-1}
 patience=${PATIENCE:-100}
 min_free_gb=${MIN_FREE_GB:-200}
-space_path=${SPACE_PATH:-/data}
+space_path=${SPACE_PATH:-${SERIALFLAVOUR_RUN_ROOT:-/data}}
 log_base=${LOG_BASE:-logs/parallel_refine/experiment2_v2/full}
 node_log="$log_base/node${node_rank}"
 visible_gpus=${CUDA_VISIBLE_DEVICES:-}

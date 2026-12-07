@@ -1,0 +1,10 @@
+{
+  "transformer": {
+    "path": "parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_transformer_timing/timing/summary.json",
+    "sha256": "0df899e399b67252372709c5a78410bdefe9837f5902b96ba16d7a3a99892954"
+  },
+  "refiner": {
+    "path": "parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_refiner_timing/timing/summary.json",
+    "sha256": "73c746d51a6d7ddb342d262376a46570bb30727420150f8b507580eb33277ad2"
+  }
+}

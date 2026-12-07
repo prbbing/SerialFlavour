@@ -116,8 +116,8 @@ loss/class weights、scheduler 信息及代码版本。本次未审计历史运�
 每个配置使用独立的 v2 实验名和 split 目录：
 
 ```text
-结果：/data/yuyang/SerialFlavour/results/parallel_refine/<experiment.name>/
-划分：/data/yuyang/SerialFlavour/parallel_refine/cache/splits/experiment1_ex_v2_n<N>m_a<AAA>_b<BBB>/
+结果：$SERIALFLAVOUR_RUN_ROOT/results/parallel_refine/<experiment.name>/
+划分：$SERIALFLAVOUR_RUN_ROOT/parallel_refine/cache/splits/experiment1_ex_v2_n<N>m_a<AAA>_b<BBB>/
 ```
 
 同一总数据量的 `comparison_group` 为
@@ -128,6 +128,17 @@ Markers 记录模型参数量、总数据量、训练池大小、A/B 比例和�
 需在准备阶段生成并根据缓存标识复用，不假设不同配置使用同一份 A-train。
 
 ## GPU 生产训练脚本
+
+按[根目录运行说明](../../../../README.md#run-a-training-experiment)设置
+`SERIALFLAVOUR_JETSET` 和 `SERIALFLAVOUR_RUN_ROOT`。训练、缓存、评估和汇总
+各阶段使用同一组路径。不同协议的入口如下。
+
+| 协议 | 入口与前置条件 |
+| --- | --- |
+| 基础 disjoint 分配 | `run_experiment1_ex_v2_full.sh`，覆盖 100/0 至 50/50 |
+| 延伸至 5/95 | `run_experiment1_ex_v2_disjoint_3m_extension.py` 或 `run_experiment1_ex_v2_disjoint_1m_5m_extension.py`，先完成对应数据量的 50/50 split |
+| 按分配复用 A-train | `run_experiment1_ex_v2_refiner25.py --allocation-sweep`，使用各分配已有的 Transformer checkpoint。按 `--stage prepare`、`train`、`evaluate` 顺序运行 |
+| 固定 100/0 复用 A-train | `run_experiment1_ex_v2_reuse_scan.py`，使用已准备的 3M 100/0 split 和 checkpoint。使用 `--recipe F1_embed` 重建包含 DNN-embed 的复用曲线所需结果 |
 
 入口为 `scripts/production/run_experiment1_ex_v2_full.sh`，通过
 `TOTAL_M=1|3|5` 每次选择一个总数据量，默认仍为 3M。
