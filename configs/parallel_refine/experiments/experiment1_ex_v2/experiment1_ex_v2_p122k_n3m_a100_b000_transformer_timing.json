@@ -1,0 +1,45 @@
+{
+  "components": {
+    "data": "../../data/experiment1_ex_n3m.json",
+    "parallel": "../../parallel/experiment1_p122k.json",
+    "refiner": "../../refiner/dnn_default.json"
+  },
+  "config_kind": "experiment",
+  "experiment": {
+    "name": "experiment1_ex_v2_p122k_n3m_a100_b000_transformer_timing",
+    "output_root": "/data/yuyang/SerialFlavour/results/parallel_refine/experiment1_ex_v2_p122k_n3m_transformer_timing",
+    "markers": {
+      "label": "3M 100/0 standard Transformer training time",
+      "tags": [
+        "experiment-1-ex-v2",
+        "training-timing",
+        "transformer-only"
+      ]
+    }
+  },
+  "overrides": {
+    "data": {
+      "split_dir": "/data/yuyang/SerialFlavour/parallel_refine/cache/splits/experiment1_ex_v2_n3m_a100_b000",
+      "sizes": {
+        "a_train": 2100000,
+        "b_train": 0
+      }
+    },
+    "parallel": {
+      "seeds": [
+        {
+          "seed": 1,
+          "output_name": "parallel_seed1"
+        },
+        {
+          "seed": 2,
+          "output_name": "parallel_seed2"
+        },
+        {
+          "seed": 3,
+          "output_name": "parallel_seed3"
+        }
+      ]
+    }
+  }
+}

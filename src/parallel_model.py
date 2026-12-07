@@ -25,7 +25,8 @@ class ParallelOriginVertexJetTransformer(nn.Module):
     def __init__(
             self, track_in_dim, jet_in_dim, d_model, n_heads, n_layers, d_ffn,
             dropout, n_origin_classes, n_jet_classes,
-            track_projection_dim=None, task_head_hidden_dims=(16,)):
+            track_projection_dim=None, task_head_hidden_dims=(16,),
+            jet_head_hidden_dims=None):
         super().__init__()
         self.n_origin_classes = n_origin_classes
 
@@ -54,8 +55,10 @@ class ParallelOriginVertexJetTransformer(nn.Module):
         self.pool_attn = nn.Linear(task_dim, 1)
 
         hidden_dims = tuple(task_head_hidden_dims)
+        jet_hidden_dims = (hidden_dims if jet_head_hidden_dims is None
+                           else jet_head_hidden_dims)
         self.jet_head = _make_task_head(
-            task_dim, hidden_dims, n_jet_classes)
+            task_dim, jet_hidden_dims, n_jet_classes)
         self.origin_head = _make_task_head(
             2 * task_dim, hidden_dims, n_origin_classes)
         self.pair_head = _make_task_head(
@@ -77,7 +80,7 @@ class ParallelOriginVertexJetTransformer(nn.Module):
         return track_embedding, pooled, attention
 
     def task_logits(self, track_embedding, pooled):
-        """Apply structurally identical MLP heads to task-specific inputs."""
+        """Apply the three MLP heads to their task-specific inputs."""
         batch, tracks, dimension = track_embedding.shape
         pooled_tracks = pooled.unsqueeze(1).expand(-1, tracks, -1)
         origin_logits = self.origin_head(torch.cat(
@@ -122,4 +125,5 @@ def build_parallel_origin_vertex_jet(config):
         n_jet_classes=config.n_jet_classes,
         track_projection_dim=config.track_projection_dim,
         task_head_hidden_dims=config.task_head_hidden_dims,
+        jet_head_hidden_dims=getattr(config, "jet_head_hidden_dims", None),
     )

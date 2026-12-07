@@ -1,0 +1,7 @@
+{
+  "file": "rejection_aux_weights_ori_ver.png",
+  "input": "parallel_f3_absolute_rejection_sorted_by_upstream.json",
+  "input_sha256": "5b7eab766a959f8b17dbe0bebecdc95d9e58d363a9cf631056a4483b1a74a619",
+  "output_sha256": "67aa6944d5586e8a2b175f4093cf384fcb026d39868a62ebbb2393e5480d43f6",
+  "removed_for_caption": []
+}

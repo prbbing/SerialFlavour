@@ -1,0 +1,66 @@
+{
+  "components": {
+    "data": "../../data/experiment1_ex_n3m.json",
+    "parallel": "../../parallel/experiment1_p122k.json",
+    "refiner": "../../refiner/dnn_default.json"
+  },
+  "config_kind": "experiment",
+  "experiment": {
+    "markers": {
+      "comparison_group": "experiment1_ex_v2_p122k_n3m_graph107_comparison_v1",
+      "label": "3M DNN-graph-107 | reused | 70/30",
+      "tags": [
+        "experiment-1-ex-v2",
+        "upstream-train-reuse"
+      ],
+      "variables": {
+        "a_fraction_percent": 100,
+        "a_train_jets": 2100000,
+        "b_fraction_percent": 0,
+        "b_train_jets": 630000,
+        "dnn_enabled": true,
+        "lambda_jet": 1.0,
+        "lambda_origin": 0.5,
+        "lambda_pair": 1.5,
+        "parallel_parameters": 122077,
+        "refiner_recipes": "DNN-graph-107",
+        "refiner_train_reuse_percent": 30,
+        "test_jets": 600000,
+        "total_dataset_jets": 3000000,
+        "train_pool_jets": 2100000,
+        "validation_jets": 300000
+      }
+    },
+    "name": "experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r030_graph107_comparison_v1",
+    "output_root": "/data/yuyang/SerialFlavour/results/parallel_refine",
+    "upstream_experiment_name": "experiment1_ex_v2_p122k_n3m_a100_b000"
+  },
+  "overrides": {
+    "data": {
+      "processed_cache_dir": "/data/yuyang/SerialFlavour/parallel_refine/cache/processed/.supplementary-refine/experiment1_ex_v2_p122k_n3m_graph107_comparison_v1/experiment1_ex_v2_p122k_n3m_a100_b000",
+      "refiner_train_selection": {
+        "event_sha256": "38b1dc7bb43f19f665ab3872ffa5ecf357644296ef296d48313a6a9d88e1c822",
+        "file": "/data/yuyang/SerialFlavour/parallel_refine/cache/splits/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v1/r030.npz",
+        "jet_index_sha256": "2b6933443f089e8bab0171f24f8f167a277cbfdf1bc498ba01e3185c81f0166e",
+        "parent_split_dir": "/data/yuyang/SerialFlavour/parallel_refine/cache/splits/experiment1_ex_v2_n3m_a100_b000"
+      },
+      "sizes": {
+        "a_train": 2100000,
+        "b_train": 630000
+      },
+      "split_dir": "/data/yuyang/SerialFlavour/parallel_refine/cache/splits/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v1/r030"
+    },
+    "parallel": {
+      "loss_weights": {
+        "jet": 1.0,
+        "origin": 0.5,
+        "pair": 1.5
+      }
+    },
+    "refiners": {
+      "recipes": [
+        "DNN-graph-107"
+      ]
+    }
+  }
+}
