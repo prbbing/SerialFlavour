@@ -6,11 +6,11 @@ set -euo pipefail
 # Run configuration: the three new ablations (five seeds each).
 # The full auxiliary-task baseline is used for validation only, not scheduled.
 all_configs=(
-    configs/parallel_refine/experiments/upstream_aux_ablation/upstream_aux_ablation_p122k_n3m_a100_b000_jet_only.json
-    configs/parallel_refine/experiments/upstream_aux_ablation/upstream_aux_ablation_p122k_n3m_a100_b000_jet_origin.json
-    configs/parallel_refine/experiments/upstream_aux_ablation/upstream_aux_ablation_p122k_n3m_a100_b000_jet_vertex.json
+    configs/parallel_refine/experiments/multitask_training/upstream_aux_ablation_p122k_n3m_a100_b000_jet_only.json
+    configs/parallel_refine/experiments/multitask_training/upstream_aux_ablation_p122k_n3m_a100_b000_jet_origin.json
+    configs/parallel_refine/experiments/multitask_training/upstream_aux_ablation_p122k_n3m_a100_b000_jet_vertex.json
 )
-baseline_config=configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000.json
+baseline_config=configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a100_b000.json
 
 # Runtime settings. Environment variables override these defaults.
 python_bin=${PYTHON:-python}

@@ -25,11 +25,12 @@ from scripts.production.run_experiment1_ex_v2_refiner25 import Task, run_tasks
 from scripts.production.run_experiment1_ex_v2_refiner_timing import (
     SAMPLE_SECONDS, THREAD_ENV, execute, gpu_jobs, gpu_rows)
 from src.parallel_refine.config import (
+    EXPERIMENT_CONFIG_DIR,
     load_study_config, write_experiment_manifest, write_json_atomic)
 
 
 ALLOCATIONS = ("a075_b025", "a100_b000")
-CONFIG_DIR = ROOT / "configs/parallel_refine/experiments/experiment1_ex_v2"
+CONFIG_DIR = EXPERIMENT_CONFIG_DIR / "training_time"
 
 
 def prepare_command(study):

@@ -15,6 +15,7 @@ import numpy as np
 import torch
 
 from src.parallel_refine.cache import load_frozen_cache
+from src.refiner_names import canonical_refiner_name
 from src.parallel_refine.config import (
     GRAPH_RECIPES, graph_context_recipe, load_study_config,
     write_experiment_manifest, write_json_atomic)
@@ -105,7 +106,7 @@ def main(argv=None):
     parser.add_argument(
         "--downstream-seed", type=int, action="append",
         help="Evaluate only this refiner initialization seed; repeat as needed.")
-    parser.add_argument("--recipe", action="append")
+    parser.add_argument("--recipe", type=canonical_refiner_name, action="append")
     parser.add_argument(
         "--model",
         choices=("parallel", "dnn", "parallel_dnn"),
@@ -182,7 +183,7 @@ def main(argv=None):
                             f"missing locked graph refiner: {checkpoint}")
                     dnn, description = load_graph_refiner(model_directory, device)
                     if (
-                            description["recipe"] != recipe
+                            canonical_refiner_name(description["recipe"]) != recipe
                             or not np.array_equal(
                                 columns, np.asarray(
                                     description["context_columns"],
@@ -230,7 +231,7 @@ def main(argv=None):
                 if not checkpoint.is_file():
                     raise FileNotFoundError(f"missing locked DNN: {checkpoint}")
                 dnn, description = load_dnn(model_directory, device)
-                if description["recipe"] != recipe or not np.array_equal(
+                if canonical_refiner_name(description["recipe"]) != recipe or not np.array_equal(
                         columns, np.asarray(
                             description["columns"], dtype=np.int64)):
                     raise ValueError("DNN model/cache feature schema mismatch")

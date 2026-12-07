@@ -16,8 +16,8 @@ from pipeline_common import FIGURE, read_json, sha
 
 SOURCE_FIGURE_ID = original.FIGURE_ID + '_with_pair_99_and_graph_107'
 WORKING_POINTS = original.WORKING_POINTS[:3]
-GRAPH = 'DNN-graph-107'
-MODELS = ('Parallel', 'F3', GRAPH)
+GRAPH = 'DNN-graph'
+MODELS = ('Parallel', 'DNN-ori-pair', GRAPH)
 
 
 def draw(payload, figure_name):
@@ -26,7 +26,7 @@ def draw(payload, figure_name):
     graph_rows = [r for r in rows if r['source_model'] == GRAPH]
     expected = {(wp, a) for wp in keys for a in range(50, 100, 5)}
     if len(graph_rows) != len(expected) or {(r['working_point'], r['a_percent']) for r in graph_rows} != expected:
-        raise ValueError('Expected DNN-graph-107 results for all ten allocations at all three working points')
+        raise ValueError('Expected DNN-graph results for all ten allocations at all three working points')
 
     references = [r for r in payload['reference_lines'] if r['working_point'] in keys]
     plot_data = {**payload, 'rows': rows, 'reference_lines': references, 'models': MODELS}

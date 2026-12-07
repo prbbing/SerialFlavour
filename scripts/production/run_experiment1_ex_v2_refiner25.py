@@ -24,16 +24,16 @@ if str(ROOT) not in sys.path:
 
 from src.parallel_refine.cache_workspace import PRIVATE_CACHE_ENV, cache_workspace
 from src.parallel_refine.config import (
-    GRAPH_RECIPES, active_parallel_config, load_study_config,
+    EXPERIMENT_CONFIG_DIR, GRAPH_RECIPES, active_parallel_config, load_study_config,
     write_experiment_manifest,
 )
 
 
-CONFIG = (ROOT / "configs/parallel_refine/experiments/experiment1_ex_v2"
+CONFIG = (EXPERIMENT_CONFIG_DIR / "upstream_data_reuse"
           / "experiment1_ex_v2_p122k_n3m_a100_b000_refiner25.json")
 TRAIN_SPLITS = ("b_train", "b_val")
 EVALUATION_SPLITS = ("y_test",)
-SWEEP_RECIPES = ("F3_embed_aux", "FG1_48d", "F1_embed", "F2_origin", "F2_vertex")
+SWEEP_RECIPES = ("DNN-ori-pair", "DNN-graph-104", "DNN-embed", "DNN-origin", "DNN-pair-no-statistics")
 
 
 def sweep_configs():

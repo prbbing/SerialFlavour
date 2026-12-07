@@ -16,29 +16,32 @@ import sys
 from tempfile import TemporaryDirectory
 
 from run_experiment1_ex_v2_refiner25 import (
-    CONFIG, EVALUATION_SPLITS, ROOT, TRAIN_SPLITS, Task,
+    EVALUATION_SPLITS, ROOT, TRAIN_SPLITS, Task,
     cache_task, preflight, prepare_split, prune_feature_caches, read_jet_fields,
     run_command, run_tasks, training_tasks,
 )
 from run_experiment1_ex_v2_refine import stage_complete
+from src.refiner_names import canonical_refiner_name, refiner_output_id
 from src.parallel_refine.config import (
-    GRAPH_107_RECIPE, GRAPH_RECIPES, active_parallel_config, load_study_config,
+    EXPERIMENT_CONFIG_DIR, GRAPH_107_RECIPE, GRAPH_RECIPES,
+    active_parallel_config, allocation_config_path, load_study_config,
 )
 
 
-PARENT = CONFIG.with_name("experiment1_ex_v2_p122k_n3m_a100_b000.json")
+PARENT = allocation_config_path(3, 100)
+REUSE_CONFIG_DIR = EXPERIMENT_CONFIG_DIR / "upstream_data_reuse"
 PERCENTS = tuple(range(5, 101, 5))
 # Preserve the published configuration identities and their cached features.
 CONFIG_RECIPES = (
-    "F1_embed", "F3_embed_aux_104", "FG1_48d", "F2_origin", "F2_vertex",
-    "DNN-pair-99", "F3_embed_aux", GRAPH_107_RECIPE,
+    "DNN-embed", "DNN-ori-pair-104", "DNN-graph-104", "DNN-origin", "DNN-pair-no-statistics",
+    "DNN-pair", "DNN-ori-pair", GRAPH_107_RECIPE,
 )
 TRAINING_ORDER = (
-    ("DNN-ori-pair (107)", "F3_embed_aux"),
-    ("DNN-origin", "F2_origin"),
-    ("DNN-pair-99", "DNN-pair-99"),
-    ("DNN-graph-107", GRAPH_107_RECIPE),
-    ("DNN-graph", "FG1_48d"),
+    ("DNN-ori-pair (107)", "DNN-ori-pair"),
+    ("DNN-origin", "DNN-origin"),
+    ("DNN-pair", "DNN-pair"),
+    ("DNN-graph", GRAPH_107_RECIPE),
+    ("DNN-graph-104", "DNN-graph-104"),
 )
 SCAN = f"{PARENT.stem}_reuse_scan_v2"
 # Keep the established sample and split identities when the recipe list changes.
@@ -106,7 +109,7 @@ def derived_config(parent, percent, sample_file, target, index_hash, event_hash)
         "jet_index_sha256": index_hash,
         "event_sha256": event_hash,
     }
-    return PARENT.with_name(f"{name}.json"), raw
+    return REUSE_CONFIG_DIR / f"{name}.json", raw
 
 
 def prepare_scan(parent):
@@ -181,7 +184,7 @@ def prepare_scan(parent):
 
 
 def aggregate_path(study, recipe):
-    return (study.evaluation_results_directory / recipe
+    return (study.evaluation_results_directory / refiner_output_id(recipe)
             / "rejection_comparison_parallel_seed_mean.json")
 
 
@@ -278,7 +281,7 @@ def run_scan(parent, studies, gpu_ids, log_root, *, training_order=TRAINING_ORDE
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gpus", nargs="+", default=None, help="Physical GPU IDs.")
-    parser.add_argument("--recipe", action="append", choices=CONFIG_RECIPES,
+    parser.add_argument("--recipe", type=canonical_refiner_name, action="append", choices=CONFIG_RECIPES,
                         help="Select one recipe. Repeat to train several in the given order.")
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
@@ -299,7 +302,7 @@ def main(argv=None):
         train_size = parent.data["sizes"]["a_train"]
         for label, recipe in training_order:
             for percent in PERCENTS:
-                print(f"{label} ({recipe}) | {percent:3}% | {train_size * percent // 100:,} jets")
+                print(f"{label} | {percent:3}% | {train_size * percent // 100:,} jets")
         return 0
 
     import fcntl

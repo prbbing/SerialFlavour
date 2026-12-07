@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Complete the F3_embed_aux_104 allocation and loss-weight studies before DNN-pair-99.
+# Complete the DNN-ori-pair-104 allocation and loss-weight studies before DNN-pair.
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
@@ -24,9 +24,9 @@ while (($#)); do
         --help|-h)
             cat <<'EOF'
 Usage: run_experiment1_ex_v2_pair_statistics_ablation.sh [runner options]
-Default order: train F3_embed_aux_104 on allocations, train and evaluate it on
+Default order: train DNN-ori-pair-104 on allocations, train and evaluate it on
 the Experiment 3 loss grid, evaluate it on allocations, then train and evaluate
-DNN-pair-99 on allocations. Use --dry-run to print the full plan.
+DNN-pair on allocations. Use --dry-run to print the full plan.
 TOTAL_M (default: 1 3 5), --allocation and --config select allocation runs.
 --stage all|train|evaluate selects full, training-only or evaluation-only runs.
 Set GPU_POOL (default: 0) and PYTHON (default: python) for the training environment.
@@ -42,7 +42,7 @@ case "$stage" in
 esac
 
 loss_configs=()
-loss_dir=configs/parallel_refine/experiments/experiment3
+loss_dir=configs/parallel_refine/experiments/loss_grid_scan
 loss_output_args=()
 if [[ -n ${LOSS_OUTPUT_ROOT:-} ]]; then
     loss_output_args=(--output-root "$LOSS_OUTPUT_ROOT")
@@ -66,21 +66,21 @@ run_phase() {
 }
 
 allocation_args=(--total-m "${total_m[@]}" "${allocation_args[@]}")
-f3_args=(--recipe F3_embed_aux_104 --suffix "${suffix}_f3_104")
+f3_args=(--recipe DNN-ori-pair-104 --suffix "${suffix}_f3_104")
 if [[ $stage != evaluate ]]; then
-    run_phase 'F3_embed_aux_104: allocation training' --stage train "${f3_args[@]}" "${allocation_args[@]}"
+    run_phase 'DNN-ori-pair-104: allocation training' --stage train "${f3_args[@]}" "${allocation_args[@]}"
 fi
-run_phase 'F3_embed_aux_104: Experiment 3 loss grid' --stage "$stage" "${f3_args[@]}" \
+run_phase 'DNN-ori-pair-104: Experiment 3 loss grid' --stage "$stage" "${f3_args[@]}" \
     "${loss_output_args[@]}" "${loss_configs[@]}"
 if [[ $stage == evaluate || ( $stage == all && $prepare_only == false ) ]]; then
-    run_phase 'F3_embed_aux_104: allocation evaluation' --stage evaluate "${f3_args[@]}" "${allocation_args[@]}"
+    run_phase 'DNN-ori-pair-104: allocation evaluation' --stage evaluate "${f3_args[@]}" "${allocation_args[@]}"
 fi
 
 if ((${#failed_phases[@]} == 0)); then
-    run_phase 'DNN-pair-99: allocations' --stage "$stage" --recipe DNN-pair-99 \
+    run_phase 'DNN-pair: allocations' --stage "$stage" --recipe DNN-pair \
         --suffix "${suffix}_pair_99" "${allocation_args[@]}"
 else
-    printf '%s\n' 'DNN-pair-99 is pending successful completion of the F3_embed_aux_104 phases.' >&2
+    printf '%s\n' 'DNN-pair is pending successful completion of the DNN-ori-pair-104 phases.' >&2
 fi
 if ((${#failed_phases[@]})); then
     printf 'Failed phase: %s\n' "${failed_phases[@]}" >&2

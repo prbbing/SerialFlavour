@@ -13,7 +13,7 @@ import pytest
 from src.lr_scheduler import (
     create_lr_scheduler, resolve_lr_scheduler, step_lr_scheduler)
 from src.parallel_refine.config import (
-    load_study_config, parallel_values, write_experiment_manifest)
+    allocation_config_path, load_study_config, parallel_values, write_experiment_manifest)
 
 def test_plateau_patience_floor_and_epoch_lr():
     parameter = torch.nn.Parameter(torch.ones(1))
@@ -68,15 +68,15 @@ def test_all_runtime_experiments_resolve_scheduler_defaults():
 
 @pytest.mark.parametrize("stage", ["parallel", "dnn", "graph"])
 def test_study_rejects_invalid_scheduler_before_training(tmp_path, stage):
-    original = Path("configs/parallel_refine/Archived/experiments/default.json").resolve()
+    original = allocation_config_path(3, 75)
     source = json.loads(original.read_text())
     source["components"] = {
         kind: str((original.parent / ref).resolve())
         for kind, ref in source["components"].items()}
     if stage == "parallel":
-        source["overrides"] = {"parallel": {"training": {"lr_scheduler": {"patience": -1}}}}
+        source["overrides"]["parallel"]["training"] = {"lr_scheduler": {"patience": -1}}
     else:
-        source["overrides"] = {"refiners": {stage: {"lr_scheduler": {"patience": -1}}}}
+        source["overrides"].setdefault("refiners", {})[stage] = {"lr_scheduler": {"patience": -1}}
     path = tmp_path / "invalid.json"
     path.write_text(json.dumps(source))
     with pytest.raises(ValueError, match="lr_scheduler.patience"):
@@ -84,7 +84,7 @@ def test_study_rejects_invalid_scheduler_before_training(tmp_path, stage):
 
 
 def test_scheduler_change_cannot_reuse_an_existing_experiment_identity(tmp_path):
-    original = Path("configs/parallel_refine/Archived/experiments/default_lr_decay.json").resolve()
+    original = allocation_config_path(3, 75)
     source = json.loads(original.read_text())
     source["components"] = {
         kind: str((original.parent / ref).resolve())
@@ -93,7 +93,7 @@ def test_scheduler_change_cannot_reuse_an_existing_experiment_identity(tmp_path)
     path = tmp_path / "experiment.json"
     path.write_text(json.dumps(source))
     write_experiment_manifest(load_study_config(path))
-    source["overrides"] = {"refiners": {"dnn": {"lr_scheduler": {"patience": 3}}}}
+    source["overrides"].setdefault("refiners", {})["dnn"] = {"lr_scheduler": {"patience": 3}}
     path.write_text(json.dumps(source))
     with pytest.raises(ValueError):
         write_experiment_manifest(load_study_config(path))
@@ -163,7 +163,7 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
 def test_parallel_trainer_monitors_jet_loss_and_preserves_best_checkpoint(tmp_path, monkeypatch):
     from scripts import train_parallel as module
     from src.parallel_refine.config import active_parallel_config
-    study = load_study_config("configs/parallel_refine/Archived/experiments/default_lr_decay.json")
+    study = load_study_config(allocation_config_path(3, 75))
     run = study.seeds[0]
     config = active_parallel_config(study, run)
     config.gpu_ids, config.torch_compile, config.tensorboard_enabled = [-1], False, False

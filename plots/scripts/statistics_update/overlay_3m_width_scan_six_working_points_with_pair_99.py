@@ -1,4 +1,4 @@
-"""Add DNN-pair-99 to the paper's six-panel 3M allocation figure."""
+"""Add DNN-pair to the paper's six-panel 3M allocation figure."""
 from _figure_cli import run_cli
 from _pair_99_data import add_pair_99
 from figure_runtime import checked_input

@@ -103,47 +103,47 @@ done
 case "$total_m" in
     1)
         all_configs=(
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n1m_a100_b000.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n1m_a095_b005.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n1m_a090_b010.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n1m_a085_b015.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n1m_a080_b020.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n1m_a075_b025.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n1m_a070_b030.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n1m_a065_b035.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n1m_a060_b040.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n1m_a055_b045.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n1m_a050_b050.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a100_b000.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a095_b005.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a090_b010.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a085_b015.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a080_b020.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a075_b025.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a070_b030.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a065_b035.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a060_b040.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a055_b045.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a050_b050.json
         )
         ;;
     3)
         all_configs=(
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a090_b010.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a085_b015.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a080_b020.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a070_b030.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a065_b035.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a060_b040.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a055_b045.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a050_b050.json
+            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a100_b000.json
+            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a095_b005.json
+            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a090_b010.json
+            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a085_b015.json
+            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a080_b020.json
+            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a075_b025.json
+            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a070_b030.json
+            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a065_b035.json
+            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a060_b040.json
+            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a055_b045.json
+            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a050_b050.json
         )
         ;;
     5)
         all_configs=(
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n5m_a100_b000.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n5m_a095_b005.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n5m_a090_b010.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n5m_a085_b015.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n5m_a080_b020.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n5m_a075_b025.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n5m_a070_b030.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n5m_a065_b035.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n5m_a060_b040.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n5m_a055_b045.json
-            configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n5m_a050_b050.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a100_b000.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a095_b005.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a090_b010.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a085_b015.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a080_b020.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a075_b025.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a070_b030.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a065_b035.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a060_b040.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a055_b045.json
+            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a050_b050.json
         )
         ;;
 esac

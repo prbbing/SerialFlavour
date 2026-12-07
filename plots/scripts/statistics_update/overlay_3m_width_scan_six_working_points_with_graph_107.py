@@ -1,4 +1,4 @@
-"""Add DNN-graph-107 to the six-working-point 3M allocation scan."""
+"""Add DNN-graph to the six-working-point 3M allocation scan."""
 from _figure_cli import run_cli
 from _graph_107_data import GRAPH, disjoint_rows
 from figure_runtime import checked_input
@@ -16,7 +16,7 @@ def prepare_data():
     data['rows'].extend(graph_rows)
     data['models'].append(GRAPH)
     data['model_styles'][GRAPH] = {'marker': 'D', 'offset': .34}
-    data['caption'] += (' DNN-graph-107 uses the disjoint B allocation. Its points show absolute '
+    data['caption'] += (' DNN-graph uses the disjoint B allocation. Its points show absolute '
                         'rejection from the graph evaluation, with the paired upstream recorded separately.')
     return data, [source, *sources]
 

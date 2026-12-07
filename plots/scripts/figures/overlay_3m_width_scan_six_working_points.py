@@ -4,6 +4,7 @@ import sys
 
 # Allow `python /absolute/path/to/this_script.py` from any working directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline_common import model_name, refiner_output_id
 from pipeline_common import REPO, DATA, SEEDS, OVERLAY_3M_WIDTHS, read_json
 from pipeline_common import MODEL_COLORS, UPSTREAM_FIT_COLOR, WIDTH_REFERENCE_STYLE
 from figure_runtime import run_cli
@@ -35,7 +36,7 @@ WP_SPECS = {
     'b_c_85': ('b-jet', 'c-jet', .85),
     'c_b_30': ('c-jet', 'b-jet', .30),
 }
-OVERLAY_3M_REFINERS = ('F1', 'F2_origin', 'F2_vertex', 'F3')
+OVERLAY_3M_REFINERS = ('DNN-embed', 'DNN-origin', 'DNN-pair-no-statistics', 'DNN-ori-pair')
 
 
 def _select_working_point(summary, key):
@@ -51,11 +52,11 @@ def _prepare_input_refiners(parent):
     """Use completed five-upstream groups; leave unavailable allocations blank."""
     rows, sources, coverage, pending, baseline_audit = [], [], {}, [], []
     paired_upstream = {}
-    for model in ('F2_origin', 'F2_vertex'):
+    for model in ('DNN-origin', 'DNN-pair-no-statistics'):
         coverage[model] = []
         for a in range(95, 49, -5):
             folder = E1V2/f'experiment1_ex_v2_p122k_n3m_a{a:03d}_b{100-a:03d}_refine_inputs_v1/evaluation'
-            paths = {s: folder/f'parallel_seed{s}/{model}/rejection_comparison_dnn_seed_mean.json' for s in SEEDS}
+            paths = {s: folder/f'parallel_seed{s}/{refiner_output_id(model)}/rejection_comparison_dnn_seed_mean.json' for s in SEEDS}
             missing = [s for s, path in paths.items() if not path.exists()]
             if missing:
                 pending.append(dict(model=model, a_percent=a, b_percent=100-a, missing_upstream_seeds=missing))
@@ -63,7 +64,7 @@ def _prepare_input_refiners(parent):
             groups = {s: read_json(path) for s, path in paths.items()}
             for group in groups.values():
                 assert 'mean over 5 downstream seeds' in group['definition']['seed_aggregation']
-            aggregate_path = folder/model/'rejection_comparison_parallel_seed_mean.json'
+            aggregate_path = folder / refiner_output_id(model) / 'rejection_comparison_parallel_seed_mean.json'
             aggregate = read_json(aggregate_path)
             sources.extend([*paths.values(), aggregate_path])
             coverage[model].append(a)
@@ -96,12 +97,12 @@ def _prepare_input_refiners(parent):
     # were regenerated and differ; retain the observed baseline differences above.
     identity_audit = []
     for seed in SEEDS:
-        original_path = E1V2/f'experiment1_ex_v2_p122k_n3m_a075_b025/evaluation/parallel_seed{seed}/F1_embed/dnn_seed1/evaluation_manifest.json'
+        original_path = E1V2/f'experiment1_ex_v2_p122k_n3m_a075_b025/evaluation/parallel_seed{seed}/{refiner_output_id("DNN-embed")}/dnn_seed1/evaluation_manifest.json'
         if not original_path.exists():
             continue
         original = read_json(original_path)['feature_cache']
-        for model in ('F2_origin', 'F2_vertex'):
-            path = E1V2/f'experiment1_ex_v2_p122k_n3m_a075_b025_refine_inputs_v1/evaluation/parallel_seed{seed}/{model}/dnn_seed1/evaluation_manifest.json'
+        for model in ('DNN-origin', 'DNN-pair-no-statistics'):
+            path = E1V2/f'experiment1_ex_v2_p122k_n3m_a075_b025_refine_inputs_v1/evaluation/parallel_seed{seed}/{refiner_output_id(model)}/dnn_seed1/evaluation_manifest.json'
             if not path.exists():
                 continue
             current = read_json(path)['feature_cache']
@@ -122,6 +123,7 @@ def prepare_data():
     """Read existing v2 summaries only; no prediction or Y evaluation is run."""
     source = E1V2/'analysis/data/rejection_log_values.csv'
     table = pd.read_csv(source)
+    table["model"] = table.model.map(model_name)
     table = table[table.baseline_version == 'own_upstream']
     rows, fits = [], []
     sources = [source]
@@ -130,7 +132,7 @@ def prepare_data():
         selected = table[(table.signal == signal) & (table.background == background) &
                          np.isclose(table.signal_efficiency, efficiency, rtol=0, atol=1e-12)]
         for a in range(100, 49, -5):
-            for model in ('Parallel', 'F1', 'F3'):
+            for model in ('Parallel', 'DNN-embed', 'DNN-ori-pair'):
                 if a == 100 and model != 'Parallel':
                     continue
                 saved = selected[(selected.a_percent == a) &
@@ -161,13 +163,13 @@ def prepare_data():
         upstream_seeds=SEEDS, working_points=[dict(key=k, label=v) for k, v in WORKING_POINTS],
         curve_linestyle='-', aggregation='Average five downstream seeds within each upstream seed; equal-weight mean and sample SD (ddof=1) across upstream seeds 1-5.',
         fit_definition='Equal-weight quadratic OLS in t=(A-75)/25; descriptive only.',
-        refiner_selection_note='F1, F2_origin, F2_vertex and F3. No missing seed or allocation is imputed.')
+        refiner_selection_note='DNN-embed, DNN-origin, DNN-pair-no-statistics and DNN-ori-pair. No missing seed or allocation is imputed.')
     extra, extra_sources, coverage, pending, baseline_audit, identity_audit = _prepare_input_refiners(payload)
     sources.extend(extra_sources)
     payload['rows'].extend(extra)
     payload.update(refiner_coverage=coverage, refiner_pending=pending,
         input_refiner_upstream_audit=baseline_audit, input_refiner_identity_audit=identity_audit,
-        input_refiner_baseline_note='F2 absolute rejections use their actual paired-regenerated-cache summaries without rescaling. Retain the original upstream curve; paired baseline differences are audited.')
+        input_refiner_baseline_note='DNN-origin and DNN-pair-no-statistics absolute rejections use their actual paired-regenerated-cache summaries without rescaling. Retain the original upstream curve; paired baseline differences are audited.')
     folder = RESULTS/'parallel_refine_e2_v2/analysis'
     summary_source, b85_source = folder/'width_scan_wp_summary.json', folder/'width_scan_b85.json'
     summary, b85 = read_json(summary_source), read_json(b85_source)
@@ -189,7 +191,7 @@ def prepare_data():
         for seed in SEEDS:
             for metric, cell in [('b_vs_light_at_b70_rejection', 'light_b70'), ('b_vs_c_at_b70_rejection', 'c_b70')]:
                 np.testing.assert_allclose(wp_index[seed][metric], b_index[seed][cell]['rejection'], rtol=1e-12)
-        config_source = REPO/f'configs/parallel_refine/experiments/experiment2_v2/experiment2_v2_p{142 if width == 122 else width}k_n3m_a100_b000.json'
+        config_source = REPO/f'configs/parallel_refine/experiments/upstream_model_complexity/experiment2_v2_p{142 if width == 122 else width}k_n3m_a100_b000.json'
         config = read_json(config_source)['experiment']['markers']['variables']
         assert config['total_dataset_jets'] == 3000000 and config['a_fraction_percent'] == 100 and config['b_fraction_percent'] == 0
         parameters = config['baseline_parallel_parameters'] if width == 122 else config['parallel_parameters']
@@ -231,7 +233,7 @@ def prepare_data():
         current = next(r for r in payload['reference_lines'] if (r['working_point'],r['parameter_label'])==(original['working_point'],original['parameter_label']))
         assert current == original
     sources.append(top_source)
-    payload['caption'] = 'Six established working points at total 3M. Upstream seeds 1-5; each refiner group averages five downstream seeds. Error bars show upstream-seed sample SD; upstream fits are descriptive. Top row matches the existing light-background figure. F2 paired-cache differences are audited; no rescaling or imputation.'
+    payload['caption'] = 'Six established working points at total 3M. Upstream seeds 1-5; each refiner group averages five downstream seeds. Error bars show upstream-seed sample SD; upstream fits are descriptive. Top row matches the existing light-background figure. Paired-cache differences for DNN-origin and DNN-pair-no-statistics are audited; no rescaling or imputation.'
     return payload, sources
 
 # ======================================================================
@@ -240,10 +242,10 @@ def prepare_data():
 
 MODEL_STYLE = {
     'Parallel': {'color': MODEL_COLORS['Parallel'], 'marker': 'o', 'offset': -.16},
-    'F1': {'color': MODEL_COLORS['F1'], 'marker': 's', 'offset': -.08},
-    'F2_origin': {'color': MODEL_COLORS['F2_origin'], 'marker': 'D', 'offset': 0.},
-    'F2_vertex': {'color': MODEL_COLORS['F2_vertex'], 'marker': 'v', 'offset': .08},
-    'F3': {'color': MODEL_COLORS['F3'], 'marker': '^', 'offset': .16},
+    'DNN-embed': {'color': MODEL_COLORS['DNN-embed'], 'marker': 's', 'offset': -.08},
+    'DNN-origin': {'color': MODEL_COLORS['DNN-origin'], 'marker': 'D', 'offset': 0.},
+    'DNN-pair-no-statistics': {'color': MODEL_COLORS['DNN-pair-no-statistics'], 'marker': 'v', 'offset': .08},
+    'DNN-ori-pair': {'color': MODEL_COLORS['DNN-ori-pair'], 'marker': '^', 'offset': .16},
 }
 
 

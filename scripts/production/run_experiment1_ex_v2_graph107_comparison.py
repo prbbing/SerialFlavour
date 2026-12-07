@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run disjoint DNN-graph-107 allocation sweeps and the 3M fixed-100/0 reuse sweep."""
+"""Run disjoint DNN-graph allocation sweeps and the 3M fixed-100/0 reuse sweep."""
 
 from __future__ import annotations
 
@@ -20,9 +20,10 @@ from run_experiment1_ex_v2_refiner25 import (
     prune_feature_caches, run_tasks,
 )
 from run_experiment1_ex_v2_reuse_scan import (
-    PARENT, SCAN, aggregate_path, build_phase, prune_processed_train,
+    REUSE_CONFIG_DIR, SCAN, aggregate_path, build_phase, prune_processed_train,
 )
-from src.parallel_refine.config import GRAPH_107_RECIPE, load_study_config, runtime_path
+from src.parallel_refine.config import (
+    GRAPH_107_RECIPE, allocation_config_path, load_study_config, runtime_path)
 
 
 PERCENTS = range(5, 51, 5)
@@ -43,11 +44,10 @@ def campaign_name(total_m):
 
 def plans_for(group, processed_cache, total_m=3):
     for percent in PERCENTS:
-        allocation = f"{100 - percent:03d}_b{percent:03d}"
         if group == "disjoint":
-            source = PARENT.with_name(f"experiment1_ex_v2_p122k_n{total_m}m_a{allocation}.json")
+            source = allocation_config_path(total_m, 100 - percent)
         else:
-            source = PARENT.with_name(f"{SCAN}_r{percent:03d}.json")
+            source = REUSE_CONFIG_DIR / f"{SCAN}_r{percent:03d}.json"
         raw = json.loads(source.read_text(encoding="utf-8"))
         path = source.with_name(f"{source.stem}_graph107_comparison_v1.json")
         experiment = raw["experiment"]
@@ -56,7 +56,7 @@ def plans_for(group, processed_cache, total_m=3):
         experiment.pop("refiner_output_experiment_name", None)
         markers = experiment["markers"]
         markers["comparison_group"] = campaign_name(total_m)
-        markers["label"] = f"{total_m}M DNN-graph-107 | {group} | {100 - percent}/{percent}"
+        markers["label"] = f"{total_m}M DNN-graph | {group} | {100 - percent}/{percent}"
         markers["variables"]["refiner_recipes"] = GRAPH_107_RECIPE
         raw["overrides"]["refiners"] = {"recipes": [GRAPH_107_RECIPE]}
         # The same Y indices can have different A-train normalization statistics.
@@ -195,7 +195,7 @@ def main(argv=None):
 
     campaigns = []
     for total_m in args.total_m:
-        baseline = PARENT.with_name(f"experiment1_ex_v2_p122k_n{total_m}m_a100_b000.json")
+        baseline = allocation_config_path(total_m, 100)
         parent = load_study_config(baseline, relocate_paths=False)
         campaign = campaign_name(total_m)
         cache_path = posixpath.join(parent.data["processed_cache_dir"], ".supplementary-refine", campaign)

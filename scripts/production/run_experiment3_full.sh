@@ -90,22 +90,22 @@ for gpu in "${gpu_pool[@]}"; do
 done
 
 all_configs=(
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin0p2_pair0p2.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin0p2_pair0p5.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin0p2_pair1p0.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin0p2_pair1p5.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin0p5_pair0p2.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin0p5_pair0p5.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin0p5_pair1p0.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin0p5_pair1p5.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin1p0_pair0p2.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin1p0_pair0p5.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin1p0_pair1p0.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin1p0_pair1p5.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin1p5_pair0p2.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin1p5_pair0p5.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin1p5_pair1p0.json
-    configs/parallel_refine/experiments/experiment3/experiment3_p122k_n3m_a075_b025_origin1p5_pair1p5.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin0p2_pair0p2.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin0p2_pair0p5.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin0p2_pair1p0.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin0p2_pair1p5.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin0p5_pair0p2.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin0p5_pair0p5.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin0p5_pair1p0.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin0p5_pair1p5.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin1p0_pair0p2.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin1p0_pair0p5.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin1p0_pair1p0.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin1p0_pair1p5.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin1p5_pair0p2.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin1p5_pair0p5.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin1p5_pair1p0.json
+    configs/parallel_refine/experiments/loss_grid_scan/experiment3_p122k_n3m_a075_b025_origin1p5_pair1p5.json
 )
 configs=()
 for index in "${!all_configs[@]}"; do

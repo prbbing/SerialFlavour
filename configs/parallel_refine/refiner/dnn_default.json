@@ -15,17 +15,17 @@
     "seed_pairing": "cartesian",
     "downstream_seeds": [1, 2, 3, 4, 5],
     "recipes": [
-      "F1_embed",
-      "F1_double",
-      "F2_origin",
-      "F2_vertex",
-      "F3_embed_aux",
-      "F4_all",
-      "FG2",
-      "FG2s",
-      "FG1_48d",
-      "FG2_32d",
-      "FG4"
+      "DNN-embed",
+      "DNN-embed-double",
+      "DNN-origin",
+      "DNN-pair-no-statistics",
+      "DNN-ori-pair",
+      "DNN-jet-embed-aux",
+      "DNN-graph-2layer",
+      "DNN-graph-1layer",
+      "DNN-graph-104",
+      "DNN-graph-2layer-32d",
+      "DNN-graph-2layer-jet"
     ],
     "dnn": {
       "gpu_ids": [
@@ -65,14 +65,14 @@
       "hidden_dim": 64,
       "num_layers": 2,
       "recipe_overrides": {
-        "FG2s": {
+        "DNN-graph-1layer": {
           "num_layers": 1
         },
-        "FG1_48d": {
+        "DNN-graph-104": {
           "num_layers": 1,
           "hidden_dim": 48
         },
-        "FG2_32d": {
+        "DNN-graph-2layer-32d": {
           "num_layers": 2,
           "hidden_dim": 32
         }

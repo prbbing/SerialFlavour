@@ -11,6 +11,7 @@ from refactor import wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_1
 from figure_runtime import checked_input, read_prepared_payload
 from figures import overlay_3m_width_scan_six_working_points as scan
 from figures.overlay_3m_width_scan_training_reuse_light_100_0 import AGGREGATE, RESULTS, SCAN
+from pipeline_common import refiner_output_id
 from pipeline_common import FIGURE, SEEDS, read_json, sha
 
 
@@ -18,8 +19,8 @@ STEM = 'wp_rejection_3m_width_scan_6wp_training_reuse_100_0_10pct'
 LIGHT_WPS = {key for key, _ in light.original.WORKING_POINTS}
 HEAVY_WPS = [(key, label) for key, label in scan.WORKING_POINTS if key not in LIGHT_WPS]
 MODEL = light.original.MODEL
-RECIPE = 'F3_embed_aux'
-EMBED = 'F1'
+RECIPE = 'DNN-ori-pair'
+EMBED = 'DNN-embed'
 
 
 def load_payload(figure_id, kind):
@@ -34,7 +35,7 @@ def prepare_data(*, include_embed=False):
     disjoint = load_payload(scan.FIGURE_ID, scan.KIND)
     refiners = [(MODEL, RECIPE, HEAVY_WPS)]
     if include_embed:
-        refiners.append((EMBED, 'F1_embed', scan.WORKING_POINTS))
+        refiners.append((EMBED, 'DNN-embed', scan.WORKING_POINTS))
 
     disjoint_series = [('upstream', 'Parallel', range(100, 49, -10), HEAVY_WPS)]
     disjoint_series.extend(('disjoint', model, range(90, 49, -10), working_points)
@@ -55,7 +56,7 @@ def prepare_data(*, include_embed=False):
     reuse_baseline = {}
     for model, recipe, working_points in refiners:
         for percent in range(10, 101, 10):
-            path = RESULTS / f'{SCAN}_r{percent:03d}' / 'evaluation' / recipe / AGGREGATE
+            path = RESULTS / f'{SCAN}_r{percent:03d}' / 'evaluation' / refiner_output_id(recipe) / AGGREGATE
             summary = read_json(path)
             aggregation = summary['definition']['seed_aggregation']
             if '5 Parallel seeds' not in aggregation or '5 downstream seeds' not in aggregation:

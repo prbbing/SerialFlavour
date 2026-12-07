@@ -26,11 +26,13 @@ if str(ROOT) not in sys.path:
 
 from scripts.production.run_experiment1_ex_v2_refiner25 import (
     TRAIN_SPLITS, Task, refiner_checkpoints, run_tasks)
+from src.refiner_names import canonical_refiner_name, refiner_output_id
 from src.parallel_refine.config import (
+    EXPERIMENT_CONFIG_DIR,
     GRAPH_RECIPES, load_study_config, write_experiment_manifest, write_json_atomic)
 
 
-CONFIG = (ROOT / "configs/parallel_refine/experiments/experiment1_ex_v2"
+CONFIG = (EXPERIMENT_CONFIG_DIR / "training_time"
           / "experiment1_ex_v2_p122k_n3m_a075_b025_refiner_timing.json")
 THREAD_ENV = {"OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
 SAMPLE_SECONDS = 1.0
@@ -205,6 +207,8 @@ def summarize(path, jobs):
             runs.append({key: value for key, value in record.items() if key != "samples"})
         else:
             runs.append({"status": "pending", "recipe": recipe, "upstream_seed": run.seed})
+    for row in runs:
+        row["recipe"] = canonical_refiner_name(row["recipe"])
     recipes = {}
     for recipe in dict.fromkeys(row["recipe"] for row in runs):
         times = [row["epoch_seconds"] for row in runs
@@ -263,7 +267,7 @@ def main(argv=None):
     seed, = study.downstream_seeds
     path = study.output_directory / "timing"
     preparations = [(run, cache_command(study, run)) for run in study.seeds]
-    jobs = [(run, recipe, path / recipe / run.output_name, train_command(study, run, recipe, seed))
+    jobs = [(run, recipe, path / refiner_output_id(recipe) / run.output_name, train_command(study, run, recipe, seed))
             for recipe in study.refiners["recipes"] for run in study.seeds]
     if args.dry_run:
         print(f"Output: {study.output_directory}")

@@ -35,6 +35,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.parallel_refine.cache import cache_directory
+from src.refiner_names import canonical_refiner_name
 from src.parallel_refine.config import (
     FEATURE_RECIPES, GRAPH_RECIPES, active_parallel_config,
     load_study_config, write_experiment_manifest)
@@ -455,7 +456,7 @@ def main(argv=None) -> int:
         "--stage", choices=("full", "parallel", "b", "recipe", "y", "eval", "prune"),
         default="full",
         help="Run one schedulable lifecycle stage instead of the full seed pipeline.")
-    parser.add_argument("--recipe", default=None,
+    parser.add_argument("--recipe", type=canonical_refiner_name, default=None,
                         help="Required with --stage recipe.")
     parser.add_argument(
         "--force", action="store_true",

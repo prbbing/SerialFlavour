@@ -5,7 +5,7 @@ from figure_runtime import checked_input
 from figures import overlay_3m_width_scan_six_working_points as original
 from figures.overlay_3m_width_scan_training_reuse import ALLOCATIONS, KIND, RECIPES, WORKING_POINTS
 from pipeline_common import (
-    MAP, MODEL_COLORS, ORI_PAIR_104, PAIR_99, SEEDS, UPSTREAM_FIT_COLOR,
+    MODEL_COLORS, ORI_PAIR_104, PAIR_99, SEEDS, UPSTREAM_FIT_COLOR,
     WIDTH_REFERENCE_STYLE, read_json,
 )
 
@@ -54,7 +54,7 @@ def draw(data, recipes=RECIPES, working_points=WORKING_POINTS, *, marker_overrid
     for model, (marker, offset) in (marker_overrides or {}).items():
         markers[model], offsets[model] = marker, offset
     line_styles = line_styles or {}
-    labels = {**MAP, 'Parallel': 'Upstream Transformer', **(model_labels or {})}
+    labels = {'Parallel': 'Upstream Transformer', **(model_labels or {})}
     x = np.arange(len(ALLOCATIONS))
 
     def series(ax, rows, wp, model, *, reused=False):
@@ -115,7 +115,7 @@ def draw(data, recipes=RECIPES, working_points=WORKING_POINTS, *, marker_overrid
     model_handles = [
         Line2D([], [], color=MODEL_COLORS[model], marker=markers[model],
                markerfacecolor='white' if model == 'Parallel' else MODEL_COLORS[model],
-               linestyle=line_styles.get(model, '-'), label=labels[model])
+               linestyle=line_styles.get(model, '-'), label=labels.get(model, model))
         for model in models
     ]
     if fit_by_wp:

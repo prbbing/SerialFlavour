@@ -44,7 +44,7 @@ GPU_SLOTS="0 1 1 2 2" bash scripts/run_parallel_refine_experiment.sh --dry-run
 GPU_SLOTS="0 1 1 2 2" bash scripts/run_parallel_refine_experiment.sh
 ```
 
-The [3M-jet, 75/25 configuration](configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025.json)
+The [3M-jet, 75/25 configuration](configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a075_b025.json)
 is the default. Select another experiment with `PARALLEL_REFINE_CONFIG`.
 `GPU_SLOTS` is a space-separated list of physical devices, repeated across seed
 assignments as needed. The [production launchers](scripts/production/) have
@@ -63,23 +63,20 @@ allocation-matched reuse studies have separate launchers in the
 
 ## Experiment configurations
 
-| Study | Configuration |
-| --- | --- |
-| Data allocation at 1M, 3M, and 5M jets, including refiner ablations | [Experiment 1 EX V2](configs/parallel_refine/experiments/experiment1_ex_v2/README.md) |
-| Transformer width at fixed data size | [Experiment 2 V2](configs/parallel_refine/experiments/experiment2_v2/) |
-| Standard and enhanced task heads | [Experiment 2 EX V2](configs/parallel_refine/experiments/experiment2_ex_v2/) |
-| Auxiliary-loss weight scan | [Experiment 3](configs/parallel_refine/experiments/experiment3/README.md) |
-| Upstream auxiliary-task ablation | [Upstream auxiliary ablation](configs/parallel_refine/experiments/upstream_aux_ablation/README.md) |
+The [experiment index](configs/parallel_refine/experiments/README.md) follows
+the Results, Discussion, and Appendix sections. It links to the configuration
+directories and launchers for the manuscript and the full figure collection.
 
-The refiners shown in the current paper figures use these [recipe IDs](src/parallel_refine/config.py).
+Use the paper names in `refiners.recipes` and with `--recipe`, such as
+a `--recipe DNN-embed` option on the fixed-upstream reuse launcher. The
+[refiner reference](plots/README.md#refiner-names) lists the paper names,
+comparison variants, and their saved result directories.
 
-| Paper label | Recipe ID |
-| --- | --- |
-| DNN-embed | `F1_embed` |
-| DNN-origin | `F2_origin` |
-| DNN-pair | `DNN-pair-99` |
-| DNN-ori-pair | `F3_embed_aux` |
-| DNN-graph | `DNN-graph-107` |
+The training and evaluation commands accept the original recipe aliases.
+Saved checkpoint and evaluation directory names are stable. Start an
+experiment from the release configurations in a new run root. To resume a
+historical campaign in place, use the exact experiment and component files
+recorded by its manifest.
 
 The [figure notebook](plots/paper_figures.ipynb) displays a selection of seven bundled figures. Use the batch rendering command above for the full figure collection and its vector panels and legends.
 

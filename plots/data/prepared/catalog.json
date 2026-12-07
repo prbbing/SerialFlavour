@@ -622,15 +622,15 @@
           "sha256": "a6cdf38b2e02a043aa63f346d834f1b72bc2917307de7307ff3faea270731e88"
         },
         {
-          "path": "configs/parallel_refine/experiments/experiment2_v2/experiment2_v2_p142k_n3m_a100_b000.json",
+          "path": "configs/parallel_refine/experiments/upstream_model_complexity/experiment2_v2_p142k_n3m_a100_b000.json",
           "sha256": "4ec3c19458cd6014a0288d7bfcdb27aed12c628d93bd69be3dc3860aa662b056"
         },
         {
-          "path": "configs/parallel_refine/experiments/experiment2_v2/experiment2_v2_p164k_n3m_a100_b000.json",
+          "path": "configs/parallel_refine/experiments/upstream_model_complexity/experiment2_v2_p164k_n3m_a100_b000.json",
           "sha256": "64a25e087808900d5db19577800f5b45eeee7992548438c0db1e241f61a01a3b"
         },
         {
-          "path": "configs/parallel_refine/experiments/experiment2_v2/experiment2_v2_p188k_n3m_a100_b000.json",
+          "path": "configs/parallel_refine/experiments/upstream_model_complexity/experiment2_v2_p188k_n3m_a100_b000.json",
           "sha256": "fc895cac76772b2458f47c01c1a3096cb81259261f1d31799fedb01a933243bf"
         },
         {

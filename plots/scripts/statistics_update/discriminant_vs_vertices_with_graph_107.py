@@ -1,4 +1,4 @@
-"""Replace FG1_48d with DNN-graph-107 in the 3M 75/25 vertex figure."""
+"""Replace DNN-graph-104 with DNN-graph in the 3M 75/25 vertex figure."""
 from functools import partial
 
 from _figure_cli import run_cli
@@ -11,7 +11,7 @@ from pipeline_common import MODEL_COLORS, SEEDS, read_json, sha
 from _graph_107_data import GRAPH, SUFFIX
 
 FIGURE_ID = original.FIGURE_ID + '_with_graph_107'
-LEGACY_GRAPH = 'FG1_48d'
+LEGACY_GRAPH = 'DNN-graph-104'
 MODELS = tuple(GRAPH if model == LEGACY_GRAPH else model for model in original.DISPLAY_MODELS)
 STYLES = {**original.STYLES, GRAPH: (MODEL_COLORS[GRAPH], original.STYLES[LEGACY_GRAPH][1])}
 FEATURES = original.E1V2 / 'probe_substructure/tables/jet_level_features.npz'

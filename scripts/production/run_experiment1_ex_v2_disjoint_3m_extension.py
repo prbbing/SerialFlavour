@@ -22,12 +22,12 @@ from run_experiment1_ex_v2_refine import preflight
 from run_experiment1_ex_v2_refiner25 import (
     EVALUATION_SPLITS, ROOT, TRAIN_SPLITS, Task, run_command, run_tasks,
 )
-from run_experiment1_ex_v2_reuse_scan import PARENT, aggregate_path, build_phase
-from src.parallel_refine.config import GRAPH_107_RECIPE, load_study_config
+from run_experiment1_ex_v2_reuse_scan import aggregate_path, build_phase
+from src.parallel_refine.config import GRAPH_107_RECIPE, allocation_config_path, load_study_config
 
 
-REFERENCE = PARENT.with_name("experiment1_ex_v2_p122k_n3m_a050_b050.json")
-RECIPES = ("F1_embed", "F2_origin", "DNN-pair-99", "F3_embed_aux", GRAPH_107_RECIPE)
+REFERENCE = allocation_config_path(3, 50)
+RECIPES = ("DNN-embed", "DNN-origin", "DNN-pair", "DNN-ori-pair", GRAPH_107_RECIPE)
 A_PERCENTS = range(45, 0, -5)
 UPSTREAM_SPLITS = ("a_train", "a_val")
 

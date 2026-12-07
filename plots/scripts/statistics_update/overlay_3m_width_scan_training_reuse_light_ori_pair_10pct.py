@@ -8,7 +8,7 @@ from pipeline_common import read_json, sha
 
 
 FIGURE_ID = 'wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_ori_pair_10pct'
-MODEL = 'F3'
+MODEL = 'DNN-ori-pair'
 PERCENTS = range(0, 101, 10)
 SERIES = (
     ('disjoint', 'b_percent', range(10, 51, 10)),
@@ -35,7 +35,7 @@ def prepare_data():
 def draw(data, *, working_points=WORKING_POINTS, recipes=(MODEL,)):
     fig, options = BASE.draw(
         data, recipes=recipes, working_points=working_points,
-        marker_overrides={'F1': ('s', .24)},
+        marker_overrides={'DNN-embed': ('s', .24)},
         fixed_upstream_reuse=True, show_reuse_baseline=False,
     )
     fig.set_size_inches(21, 7.2)

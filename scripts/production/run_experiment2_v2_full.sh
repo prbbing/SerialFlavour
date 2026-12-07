@@ -92,9 +92,9 @@ for gpu in "${gpu_pool[@]}"; do
 done
 
 all_configs=(
-    configs/parallel_refine/experiments/experiment2_v2/experiment2_v2_p142k_n3m_a100_b000.json
-    configs/parallel_refine/experiments/experiment2_v2/experiment2_v2_p164k_n3m_a100_b000.json
-    configs/parallel_refine/experiments/experiment2_v2/experiment2_v2_p188k_n3m_a100_b000.json
+    configs/parallel_refine/experiments/upstream_model_complexity/experiment2_v2_p142k_n3m_a100_b000.json
+    configs/parallel_refine/experiments/upstream_model_complexity/experiment2_v2_p164k_n3m_a100_b000.json
+    configs/parallel_refine/experiments/upstream_model_complexity/experiment2_v2_p188k_n3m_a100_b000.json
 )
 configs=()
 for index in "${!all_configs[@]}"; do

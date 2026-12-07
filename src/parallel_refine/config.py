@@ -11,32 +11,34 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from src.lr_scheduler import resolve_lr_scheduler
+from src.refiner_names import canonical_refiner_name, refiner_output_id
 
 
 REQUIRED_SPLITS = ("a_train", "a_val", "b_train", "b_val", "y_test")
 COMPONENT_CONFIG_VERSION = "parallel_refine_component_refs_v3"
+EXPERIMENT_CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs/parallel_refine/experiments"
 COMPONENT_KEYS = {
     "data": {"data"},
     "parallel": {"parallel"},
     "refiner": {"feature_cache", "refiners"},
 }
 FEATURE_RECIPES = {
-    "F0_aux": ("aux",),
-    "F1_embed": ("embedding",),
+    "DNN-aux": ("aux",),
+    "DNN-embed": ("embedding",),
     # Repeated column selection gives [z_global, z_global] without new cache fields.
-    "F1_double": ("embedding", "embedding"),
+    "DNN-embed-double": ("embedding", "embedding"),
     # Select subsets of the cached auxiliary features by name. The embedding
     # width is inherited from the frozen Parallel checkpoint.
-    "F2_origin": ("embedding", "origin"),
-    "F2_vertex": ("embedding", "pair_weighted_embedding"),
-    "DNN-pair-99": ("embedding", "pair_weighted_embedding", "pair_statistics"),
-    "F2_jet_aux": ("jet_probability", "aux"),
-    "F3_embed_aux": ("embedding", "aux"),
-    "F3_embed_aux_104": ("embedding", "origin", "pair_weighted_embedding"),
-    "F4_all": ("jet_probability", "embedding", "aux"),
+    "DNN-origin": ("embedding", "origin"),
+    "DNN-pair-no-statistics": ("embedding", "pair_weighted_embedding"),
+    "DNN-pair": ("embedding", "pair_weighted_embedding", "pair_statistics"),
+    "DNN-jet-aux": ("jet_probability", "aux"),
+    "DNN-ori-pair": ("embedding", "aux"),
+    "DNN-ori-pair-104": ("embedding", "origin", "pair_weighted_embedding"),
+    "DNN-jet-embed-aux": ("jet_probability", "embedding", "aux"),
 }
-GRAPH_107_RECIPE = "DNN-graph-107"
-GRAPH_RECIPES = ("FG0", "FG1", "FG2", "FG2s", "FG1_48d", "FG2_32d", "FG4", GRAPH_107_RECIPE)
+GRAPH_107_RECIPE = "DNN-graph"
+GRAPH_RECIPES = ("DNN-graph-mask", "DNN-graph-origin", "DNN-graph-2layer", "DNN-graph-1layer", "DNN-graph-104", "DNN-graph-2layer-32d", "DNN-graph-2layer-jet", GRAPH_107_RECIPE)
 RECIPE_MODEL_KIND = {
     **{name: "dnn" for name in FEATURE_RECIPES},
     **{name: "graph_dnn" for name in GRAPH_RECIPES},
@@ -44,10 +46,17 @@ RECIPE_MODEL_KIND = {
 EXPERIMENT_MANIFEST_VERSION = "parallel_refine_experiment_manifest_v2"
 
 
+def allocation_config_path(total_m: int, a_percent: int) -> Path:
+    """Find the 3M Results or 1M/5M Appendix disjoint-allocation config."""
+    section = "training_data_allocation" if total_m == 3 else "data_size_scaling"
+    filename = f"experiment1_ex_v2_p122k_n{total_m}m_a{a_percent:03d}_b{100-a_percent:03d}.json"
+    return EXPERIMENT_CONFIG_DIR / section / filename
+
+
 def recipe_model_kind(recipe: str) -> str:
     """Return the downstream implementation selected by a recipe name."""
     try:
-        return RECIPE_MODEL_KIND[recipe]
+        return RECIPE_MODEL_KIND[canonical_refiner_name(recipe)]
     except KeyError as error:
         raise ValueError(f"unknown refiner recipe: {recipe}") from error
 
@@ -55,17 +64,17 @@ def recipe_model_kind(recipe: str) -> str:
 def graph_node_source(recipe: str) -> str:
     """Return the per-track node input for one graph recipe."""
     sources = {
-        "FG0": "valid",
-        "FG1": "origin_probs",
-        "FG2": "track_embedding",
-        "FG2s": "track_embedding",
-        "FG1_48d": "track_embedding",
+        "DNN-graph-mask": "valid",
+        "DNN-graph-origin": "origin_probs",
+        "DNN-graph-2layer": "track_embedding",
+        "DNN-graph-1layer": "track_embedding",
+        "DNN-graph-104": "track_embedding",
         GRAPH_107_RECIPE: "track_embedding",
-        "FG2_32d": "track_embedding",
-        "FG4": "track_embedding",
+        "DNN-graph-2layer-32d": "track_embedding",
+        "DNN-graph-2layer-jet": "track_embedding",
     }
     try:
-        return sources[recipe]
+        return sources[canonical_refiner_name(recipe)]
     except KeyError as error:
         raise ValueError(f"{recipe} is not a graph recipe") from error
 
@@ -73,21 +82,40 @@ def graph_node_source(recipe: str) -> str:
 def graph_context_recipe(recipe: str) -> str:
     """Return the frozen pooled-feature selector for one graph recipe."""
     contexts = {
-        "FG0": "F2_origin",
-        "FG1": "F2_origin",
-        "FG2": "F2_origin",
-        "FG2s": "F2_origin",
-        "FG1_48d": "F2_origin",
-        GRAPH_107_RECIPE: "F2_origin_pair_stats",
-        "FG2_32d": "F2_origin",
-        # FG4 is FG2 with the frozen three-class jet posterior at the graph-DNN
-        # classifier input; graph nodes and pair topology remain identical.
-        "FG4": "F1OJ",
+        "DNN-graph-mask": "DNN-origin",
+        "DNN-graph-origin": "DNN-origin",
+        "DNN-graph-2layer": "DNN-origin",
+        "DNN-graph-1layer": "DNN-origin",
+        "DNN-graph-104": "DNN-origin",
+        GRAPH_107_RECIPE: "embed-origin-pair-statistics-context",
+        "DNN-graph-2layer-32d": "DNN-origin",
+        # This variant adds the frozen jet posterior to the two-layer graph classifier.
+        "DNN-graph-2layer-jet": "embed-origin-jet-context",
     }
     try:
-        return contexts[recipe]
+        return contexts[canonical_refiner_name(recipe)]
     except KeyError as error:
         raise ValueError(f"{recipe} is not a graph recipe") from error
+
+
+def canonical_graph_overrides(overrides: dict[str, Any]) -> dict[str, Any]:
+    canonical = {}
+    for name, override in overrides.items():
+        recipe = canonical_refiner_name(name)
+        if recipe in canonical and isinstance(canonical[recipe], dict) and isinstance(override, dict):
+            override = _deep_merge(canonical[recipe], override)
+        canonical[recipe] = override
+    return canonical
+
+
+def _canonical_refiners(refiners: dict[str, Any]) -> dict[str, Any]:
+    recipes = refiners.get("recipes", [])
+    graph = refiners.get("graph")
+    canonical = {**refiners, "recipes": [canonical_refiner_name(name) for name in recipes]}
+    if isinstance(graph, dict) and isinstance(graph.get("recipe_overrides"), dict):
+        overrides = canonical_graph_overrides(graph["recipe_overrides"])
+        canonical["graph"] = {**graph, "recipe_overrides": overrides}
+    return canonical
 
 
 def _deep_merge(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
@@ -276,7 +304,8 @@ class StudyConfig:
 
     @property
     def refiners(self) -> dict[str, Any]:
-        return self.values["refiners"]
+        # Preserve the source names in values for the immutable manifest.
+        return _canonical_refiners(self.values["refiners"])
 
     def selected_seeds(self, requested: Iterable[int] | None = None) -> tuple[SeedRun, ...]:
         if requested is None:
@@ -310,13 +339,13 @@ class StudyConfig:
     def refiner_directory(
             self, run: SeedRun, recipe: str, downstream_seed: int) -> Path:
         """Directory of one refiner replicate under its frozen Parallel seed."""
-        return (self.refiner_results_directory / run.output_name / recipe
+        return (self.refiner_results_directory / run.output_name / refiner_output_id(recipe)
                 / f"dnn_seed{int(downstream_seed)}")
 
     def evaluation_directory(
             self, run: SeedRun, recipe: str, downstream_seed: int) -> Path:
         """Locked-Y evaluation directory matching one refiner replicate."""
-        return (self.evaluation_results_directory / run.output_name / recipe
+        return (self.evaluation_results_directory / run.output_name / refiner_output_id(recipe)
                 / f"dnn_seed{int(downstream_seed)}")
 
     def parallel_evaluation_directory(self, run: SeedRun) -> Path:
@@ -662,10 +691,11 @@ def load_study_config(path: str | Path, *, relocate_paths: bool = True) -> Study
         raise ValueError("feature_cache.root must be a non-empty path")
     _require_positive_int(values["feature_cache"], "batch_size")
 
-    recipes = values["refiners"].get("recipes", [])
-    if not recipes or set(recipes) - set(RECIPE_MODEL_KIND):
+    refiners = _canonical_refiners(values["refiners"])
+    recipes = refiners.get("recipes", [])
+    if not recipes or len(set(recipes)) != len(recipes) or set(recipes) - set(RECIPE_MODEL_KIND):
         raise ValueError(
-            f"refiners.recipes must use {sorted(RECIPE_MODEL_KIND)}")
+            f"refiners.recipes must be distinct names from {sorted(RECIPE_MODEL_KIND)}")
     if values["refiners"].get("seed_pairing") != "cartesian":
         raise ValueError(
             "refiners.seed_pairing must be 'cartesian' for independent "
@@ -722,7 +752,7 @@ def load_study_config(path: str | Path, *, relocate_paths: bool = True) -> Study
         if graph_dtype not in {"float16", "float32"}:
             raise ValueError(
                 "feature_cache.graph_dtype must be float16 or float32")
-        graph = values["refiners"].get("graph")
+        graph = refiners.get("graph")
         if not isinstance(graph, dict):
             raise ValueError("refiners.graph is required for graph refiners")
         if graph.get("gpu_ids", [-1]) != [-1]:

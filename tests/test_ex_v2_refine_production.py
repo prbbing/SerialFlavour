@@ -39,7 +39,7 @@ def test_pair_statistics_ablation_changes_only_the_intended_features():
     assert pair_with_statistics == cache.recipe_names("F2_vertex") + statistics
     assert len(both_without_statistics) == 104
     assert both_without_statistics + statistics == cache.recipe_names("F3_embed_aux")
-    study = load_study_config(runner.CONFIG_DIR / runner.PARENT_CONFIGS[3][75])
+    study = load_study_config(runner.allocation_config_path(3, 75))
     graph = SimpleNamespace(track_embedding=embeddings.numpy())
     baseline = resolve_graph_config(study.refiners["graph"], graph, recipe="FG1_48d")
     with_statistics = resolve_graph_config(study.refiners["graph"], graph, recipe=GRAPH_107_RECIPE)
@@ -83,12 +83,12 @@ def test_processed_cleanup_keeps_current_and_unrelated_generations(tmp_path, mon
 
 
 @pytest.mark.parametrize("total_m", [1, 3, 5])
-def test_explicit_catalog_matches_real_configs_and_default_plan(total_m, capsys):
-    catalog = runner.PARENT_CONFIGS[total_m]
-    assert set(catalog) == set(range(50, 101, 5))
+def test_allocation_paths_match_real_configs_and_default_plan(total_m, capsys):
+    catalog = {a: runner.allocation_config_path(total_m, a) for a in range(50, 101, 5)}
     assert len(set(catalog.values())) == 11
-    for allocation, filename in catalog.items():
-        path = runner.CONFIG_DIR / filename
+    expected_section = "training_data_allocation" if total_m == 3 else "data_size_scaling"
+    for allocation, path in catalog.items():
+        assert path.parent.name == expected_section
         study = load_study_config(path)
         variables = study.experiment_markers["variables"]
         assert variables["total_dataset_jets"] == total_m * 1_000_000
@@ -97,17 +97,17 @@ def test_explicit_catalog_matches_real_configs_and_default_plan(total_m, capsys)
     output = capsys.readouterr().out
     assert output.count("Parent config:") == 10
     assert output.count("Extension config:") == 10
-    assert catalog[100] not in output
-    for allocation, filename in catalog.items():
+    assert str(catalog[100]) not in output
+    for allocation, path in catalog.items():
         if allocation != 100:
-            assert f"Parent config: {runner.CONFIG_DIR / filename}" in output
+            assert f"Parent config: {path}" in output
     assert "y_test" not in output
     assert "scripts/train_parallel.py" not in output
 
 
 @pytest.fixture
 def parent(tmp_path):
-    source = runner.CONFIG_DIR / "experiment1_ex_v2_p122k_n3m_a075_b025.json"
+    source = runner.allocation_config_path(3, 75)
     raw = json.loads(source.read_text(encoding="utf-8"))
     raw["components"] = {
         key: str((source.parent / ref).resolve()) for key, ref in raw["components"].items()}
@@ -218,7 +218,9 @@ def test_failure_is_reported_and_other_seeds_continue(parent, monkeypatch):
 
 
 def test_two_gpus_run_five_downstream_seeds_per_recipe(parent, monkeypatch):
-    recipes = ("F1_double", "F2_origin", "F2_vertex", "FG1_48d")
+    # Accept old CLI names and send the canonical names to the workers.
+    input_recipes = ("F1_double", "F2_origin", "F2_vertex", "FG1_48d")
+    recipes = ("DNN-embed-double", "DNN-origin", "DNN-pair-no-statistics", "DNN-graph-104")
     concurrent = {recipe: Barrier(10, timeout=5) for recipe in recipes}
     events = []
 
@@ -229,7 +231,7 @@ def test_two_gpus_run_five_downstream_seeds_per_recipe(parent, monkeypatch):
             events.append((gpu, seed, "cache", None))
             return
         recipe = cmd[cmd.index("--recipe") + 1]
-        trainer = "train_graph_refiner.py" if recipe == "FG1_48d" else "train_dnn.py"
+        trainer = "train_graph_refiner.py" if recipe == "DNN-graph-104" else "train_dnn.py"
         assert cmd[0] == f"scripts/{trainer}"
         assert "--skip-complete" in cmd
         downstream = int(cmd[cmd.index("--downstream-seed") + 1])
@@ -241,7 +243,7 @@ def test_two_gpus_run_five_downstream_seeds_per_recipe(parent, monkeypatch):
     assert runner.main([
         "--config", str(parent), "--gpus", "0", "1", "--seed", "1", "--seed", "2",
         "--downstream-workers", "5",
-        *(arg for recipe in recipes for arg in ("--recipe", recipe)),
+        *(arg for recipe in input_recipes for arg in ("--recipe", recipe)),
     ]) == 0
 
     assert len(events) == 42

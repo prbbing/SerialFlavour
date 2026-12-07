@@ -19,6 +19,7 @@ from src.config import seed_everything
 from src.lr_scheduler import create_lr_scheduler, step_lr_scheduler
 from src.losses import classification_class_weights
 from src.parallel_refine.cache import load_frozen_cache
+from src.refiner_names import canonical_refiner_name
 from src.parallel_refine.config import (
     GRAPH_RECIPES, graph_context_recipe, load_study_config,
     write_experiment_manifest, write_json_atomic)
@@ -232,7 +233,7 @@ def main(argv=None):
     parser.add_argument(
         "--downstream-seed", type=int, action="append",
         help="Train only this refiner initialization seed; repeat as needed.")
-    parser.add_argument("--recipe", action="append")
+    parser.add_argument("--recipe", type=canonical_refiner_name, action="append")
     parser.add_argument("--skip-complete", action="store_true")
     args = parser.parse_args(argv)
     study = load_study_config(args.config)

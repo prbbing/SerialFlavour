@@ -20,9 +20,9 @@ PANEL_TITLES = ('b/light 70%', 'b/light 85%', 'c/light 30%')
 Y_TICK_STEPS = (50, 5, 10)
 TEXT_COLOR = '#293744'
 REFINER_COLORS = {
-    'DNN-embed': MODEL_COLORS['F1'],
-    'DNN-ori-pair': MODEL_COLORS['F3'],
-    'DNN-graph-107': MODEL_COLORS['DNN-graph-107'],
+    'DNN-embed': MODEL_COLORS['DNN-embed'],
+    'DNN-ori-pair': MODEL_COLORS['DNN-ori-pair'],
+    'DNN-graph': MODEL_COLORS['DNN-graph'],
 }
 TRANSFORMER_STYLES = {
     0: {'facecolor': MODEL_COLORS['Transformer'], 'edgecolor': 'none'},

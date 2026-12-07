@@ -9,7 +9,7 @@ from training_reuse_variants import draw, prepare_disjoint_data
 
 FIGURE_ID = original.FIGURE_ID + '_with_pair_99'
 BASE_RECIPES = original.SELECTED_RECIPES
-RECIPES = {'F1': BASE_RECIPES['F1'], PAIR_99: PAIR_99, 'F3': BASE_RECIPES['F3']}
+RECIPES = {'DNN-embed': BASE_RECIPES['DNN-embed'], PAIR_99: PAIR_99, 'DNN-ori-pair': BASE_RECIPES['DNN-ori-pair']}
 
 
 def prepare_data():

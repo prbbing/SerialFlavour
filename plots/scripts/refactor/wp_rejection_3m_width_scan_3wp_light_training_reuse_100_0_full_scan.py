@@ -14,12 +14,13 @@ from refactor import wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_1
 from refactor.wp_rejection_3m_width_scan_6wp_100_0_to_5_95 import prepare_data as prepare_disjoint
 from figures.overlay_1m_5m import _select_wp
 from figures.overlay_3m_width_scan_training_reuse_light_100_0 import AGGREGATE, RESULTS, SCAN
+from pipeline_common import refiner_output_id
 from pipeline_common import FIGURE, SEEDS, read_json
 
 
 STEM = 'wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_scan'
 MODEL = reference.original.MODEL
-RECIPE = 'F3_embed_aux'
+RECIPE = 'DNN-ori-pair'
 WORKING_POINTS = reference.original.WORKING_POINTS
 
 
@@ -36,7 +37,7 @@ def prepare_data():
     }
     baseline = {}
     for percent in range(5, 101, 5):
-        path = RESULTS / f'{SCAN}_r{percent:03d}' / 'evaluation' / RECIPE / AGGREGATE
+        path = RESULTS / f'{SCAN}_r{percent:03d}' / 'evaluation' / refiner_output_id(RECIPE) / AGGREGATE
         summary = read_json(path)
         aggregation = summary['definition']['seed_aggregation']
         if '5 Parallel seeds' not in aggregation or '5 downstream seeds' not in aggregation:

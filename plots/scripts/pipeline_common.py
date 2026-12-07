@@ -3,33 +3,39 @@ from pathlib import Path
 import hashlib
 import json
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from src.refiner_names import LEGACY_REFINER_NAMES, refiner_output_id
+
 DATA = ROOT / 'data'
 PREPARED = DATA / 'prepared'
 FIGURE = ROOT / 'figure'
 SEEDS = [1, 2, 3, 4, 5]
-DEFAULT_GRAPH_REFINER = 'FG1_48d'
-ORI_PAIR_104 = 'F3_embed_aux_104'
+DEFAULT_GRAPH_REFINER = 'DNN-graph-104'
+ORI_PAIR_104 = 'DNN-ori-pair-104'
 ORI_PAIR_104_SUFFIX = 'pair_statistics_ablation_v1_f3_104'
-PAIR_99 = 'DNN-pair-99'
+PAIR_99 = 'DNN-pair'
 PAIR_99_SUFFIX = 'pair_statistics_ablation_v1_pair_99'
 # One series palette for every current figure. Baselines remain neutral.
 MODEL_COLORS = {
     'Transformer': '#777777',
     'Parallel': '#777777',
     'Parallel (100/0)': '#777777',
-    'F1': '#3B78A5',
-    'F2_origin': '#B18B3C',
-    'F2_vertex': '#8172AA',
-    'F3': '#4A9885',
+    'DNN-embed': '#3B78A5',
+    'DNN-origin': '#B18B3C',
+    'DNN-pair-no-statistics': '#8172AA',
+    'DNN-ori-pair': '#4A9885',
     ORI_PAIR_104: '#BD6754',
     PAIR_99: '#895B9D',
-    'FG1_48d': '#A57C52',
-    'DNN-graph-107': '#C5694B',
-    'FG2': '#B66D91',
-    'FG2_32d': '#718552',
+    'DNN-graph-104': '#A57C52',
+    'DNN-graph': '#C5694B',
+    'DNN-graph-2layer': '#B66D91',
+    'DNN-graph-2layer-32d': '#718552',
 }
 UPSTREAM_FIT_COLOR = '#454545'
 WIDTH_REFERENCE_STYLE = {
@@ -39,28 +45,38 @@ WIDTH_REFERENCE_STYLE = {
     '164k': ('#636363', (0, (2.5, 3))),
     '188k': ('#404040', (0, (1, 2))),
 }
-MAP = {
+_PLOT_ALIASES = {
+    **LEGACY_REFINER_NAMES,
     'F1': 'DNN-embed',
-    'F2_origin': 'DNN-origin',
-    'F2_vertex': 'DNN-pair-no-statistics',
     'F3': 'DNN-ori-pair',
-    ORI_PAIR_104: 'DNN-ori-pair-104',
-    PAIR_99: 'DNN-pair',
-    'FG2': 'DNN-graph-2layer',
-    'FG1_48d': 'DNN-graph-104',
-    'DNN-graph-107': 'DNN-graph',
-    'FG2_32d': 'DNN-graph-2layer_small',
+    'DNN-graph-2layer_small': 'DNN-graph-2layer-32d',
 }
-# Convert internal model IDs directly to the current display names.
 MODEL_NAME_PATTERN = re.compile(
     r'(?<![A-Za-z0-9_-])('
-    + '|'.join(re.escape(name) for name in sorted(MAP, key=len, reverse=True))
+    + '|'.join(re.escape(name) for name in sorted(_PLOT_ALIASES, key=len, reverse=True))
     + r')(?![A-Za-z0-9_-])'
 )
 
 
+def model_name(value):
+    return _PLOT_ALIASES.get(value, value)
+
+
 def display_name(text):
-    return MODEL_NAME_PATTERN.sub(lambda match: MAP[match[0]], text)
+    return MODEL_NAME_PATTERN.sub(lambda match: model_name(match[0]), text)
+
+
+def _normalize_model_ids(value):
+    if isinstance(value, dict):
+        normalized = {model_name(key): _normalize_model_ids(item) for key, item in value.items()}
+        if len(normalized) != len(value):
+            raise ValueError("Plot data contains conflicting names for the same model")
+        return normalized
+    if isinstance(value, list):
+        return [_normalize_model_ids(item) for item in value]
+    if isinstance(value, str):
+        return model_name(value)
+    return value
 
 
 OVERLAY_123 = 'wp_rejection_summary_by_recipe_1m_3m_5m_with_upstream_fit_overlay_2026-11-02'
@@ -123,7 +139,7 @@ def sha(path):
 
 
 def read_json(path):
-    return json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    return _normalize_model_ids(json.loads(Path(path).read_text(encoding='utf-8-sig')))
 
 
 def write_json(path, payload):

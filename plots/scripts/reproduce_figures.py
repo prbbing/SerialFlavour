@@ -20,8 +20,8 @@ PLOT_ONLY = {
     'discriminant_vs_vertices_3m_75_25_with_pair_99.png': 'discriminant_vs_vertices_with_pair_99',
     'discriminant_vs_vertices_3m_75_25_with_pair_and_jet_fractions.png':
         'discriminant_vs_vertices_with_pair_and_jet_fractions',
-    'rejection_3m_75_25_four_refiners_with_pair_99.png': 'rejection_3m_own_f1_f2_f3_with_pair_99',
-    'rejection_aux_weights_ori_ver_with_ori_pair_104.png': 'upstream_f3_sorted_with_ori_pair_104',
+    'rejection_3m_75_25_four_refiners_with_pair_99.png': 'rejection_3m_refiner_comparison_with_pair',
+    'rejection_aux_weights_ori_ver_with_ori_pair_104.png': 'auxiliary_loss_ori_pair_104',
     'wp_rejection_1m_5m_6wp_with_pair_99.png': 'overlay_1m_5m_six_working_points_with_pair_99',
     'wp_rejection_3m_width_scan_6wp_with_pair_99.png': 'overlay_3m_width_scan_six_working_points_with_pair_99',
     'wp_rejection_3m_width_scan_6wp_with_pair_99_and_graph_107.png':
@@ -107,7 +107,7 @@ def render(output_dir, *, render_pipeline=False):
         run_plot(f'{STATS}/{module}.py', output_dir, '--plot-only')
         if not (output_dir / filename).is_file():
             raise RuntimeError(f'{module} did not write {filename}')
-    run_plot('figures/upstream_f3_sorted.py', output_dir, '--plot-only')
+    run_plot('figures/auxiliary_loss_ori_pair.py', output_dir, '--plot-only')
     render_split_reuse(output_dir)
     run_plot('figures/light_rejection_parameter_budget_bars.py', output_dir)
     rejection.render(output_dir, light_only=False, stem='serialflavour-rejection-1x4', pdf=False)

@@ -22,6 +22,7 @@ from src.parallel_refine.data import create_loader
 from src.parallel_refine.upstream import (
     build_parallel, checkpoint_config, frozen_parallel_outputs)
 from src.parallel_refine.splits import load_split_bundle
+from src.refiner_names import canonical_refiner_name
 
 
 FEATURE_SCHEMA_VERSION = "parallel_refine_structured_pool_v4"
@@ -132,11 +133,12 @@ class FrozenFeatureCache:
     manifest: dict[str, Any]
 
     def recipe_columns(self, recipe: str) -> np.ndarray:
-        if recipe == "F1OJ":
-            # Graph-only context selector: F2_origin plus the frozen jet posterior.
+        recipe = canonical_refiner_name(recipe)
+        if recipe == "embed-origin-jet-context":
+            # Graph-only context selector: DNN-origin plus the frozen jet posterior.
             prefixes = ("jet_prob_", "pooled_", "origin_attention_")
             return self._columns_with_prefixes(prefixes)
-        if recipe == "F2_origin_pair_stats":
+        if recipe == "embed-origin-pair-statistics-context":
             return self._columns_with_prefixes(("pooled_", "origin_attention_", "pair_match_"))
         groups = FEATURE_RECIPES[recipe]
         # Select subsets of the legacy aux group by name, without rebuilding caches.

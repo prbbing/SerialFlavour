@@ -2,24 +2,25 @@
 
 import copy
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import torch
 
-from src.parallel_refine.config import load_study_config, write_experiment_manifest
+from src.parallel_refine.config import (
+    allocation_config_path, load_study_config, write_experiment_manifest)
 
 
 def _experiment(tmp_path, **overrides):
-    original = Path("configs/parallel_refine/Archived/experiments/default.json").resolve()
+    original = allocation_config_path(3, 75)
     source = json.loads(original.read_text())
     source["components"] = {
         kind: str((original.parent / reference).resolve())
         for kind, reference in source["components"].items()}
     source["experiment"]["output_root"] = str(tmp_path / "results")
-    source["overrides"] = overrides
+    for section, settings in overrides.items():
+        source["overrides"].setdefault(section, {}).update(settings)
     path = tmp_path / "experiment.json"
     path.write_text(json.dumps(source))
     return load_study_config(path)

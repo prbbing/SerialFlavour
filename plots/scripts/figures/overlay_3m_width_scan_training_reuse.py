@@ -9,15 +9,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from figure_runtime import checked_input, run_cli
 from figures import overlay_3m_width_scan_six_working_points as original
 from figures.overlay_1m_5m import refiner_evaluation, refiner_rows
+from pipeline_common import refiner_output_id
 from pipeline_common import (
-    DEFAULT_GRAPH_REFINER, MAP, MODEL_COLORS, SEEDS, UPSTREAM_FIT_COLOR,
+    DEFAULT_GRAPH_REFINER, MODEL_COLORS, SEEDS, UPSTREAM_FIT_COLOR,
     WIDTH_REFERENCE_STYLE, read_json,
 )
 
 FIGURE_ID = 'wp_rejection_3m_width_scan_6wp_training_reuse'
 KIND = 'overlay'
 ALLOCATIONS = tuple(range(100, 49, -5))
-RECIPES = {'F1': 'F1_embed', 'F3': 'F3_embed_aux', DEFAULT_GRAPH_REFINER: DEFAULT_GRAPH_REFINER}
+RECIPES = {'DNN-embed': 'DNN-embed', 'DNN-ori-pair': 'DNN-ori-pair', DEFAULT_GRAPH_REFINER: DEFAULT_GRAPH_REFINER}
 AGGREGATE = 'rejection_comparison_parallel_seed_mean.json'
 WORKING_POINTS = original.WORKING_POINTS
 
@@ -50,7 +51,7 @@ def prepare_data(recipes=RECIPES, working_points=WORKING_POINTS, *, include_100_
         reuse_percent = 25 if a == 100 else 100 - a
         evaluation = refiner_evaluation(3, a, f'refiner{reuse_percent:02d}')
         for model, recipe in recipes.items():
-            path = evaluation / recipe / AGGREGATE
+            path = evaluation / refiner_output_id(recipe) / AGGREGATE
             summary = read_json(path)
             if 'mean over 5 Parallel seeds' not in summary['definition']['seed_aggregation']:
                 raise ValueError(f'Expected a five-upstream-seed summary: {path}')
@@ -140,7 +141,7 @@ def draw(data, recipes=RECIPES, working_points=WORKING_POINTS):
     model_handles = [
         Line2D([], [], color=MODEL_COLORS[model], marker=markers[model],
                markerfacecolor='white' if model == 'Parallel' else MODEL_COLORS[model],
-               label='Upstream Transformer' if model == 'Parallel' else MAP[model])
+               label='Upstream Transformer' if model == 'Parallel' else model)
         for model in models
     ]
     model_handles.append(Line2D([], [], color=UPSTREAM_FIT_COLOR, label='Upstream quadratic fit'))

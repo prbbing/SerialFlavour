@@ -5,6 +5,7 @@ import sys
 
 # Allow `python /absolute/path/to/this_script.py` from any working directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline_common import refiner_output_id
 from pipeline_common import (DATA, DEFAULT_GRAPH_REFINER, MODEL_COLORS, OVERLAY_123, REPO,
                              SEEDS, UPSTREAM_FIT_COLOR, WIDTH_REFERENCE_STYLE, WORKING_POINTS,
                              read_json)
@@ -86,9 +87,9 @@ def _select_wp(summary, key):
 
 
 def refiner_rows(evaluation, size, allocation, model, working_points):
-    seed_paths = [evaluation / f'parallel_seed{s}/{model}/rejection_comparison_dnn_seed_mean.json'
+    seed_paths = [evaluation / f'parallel_seed{s}/{refiner_output_id(model)}/rejection_comparison_dnn_seed_mean.json'
                   for s in SEEDS]
-    aggregate_path = evaluation / f'{model}/rejection_comparison_parallel_seed_mean.json'
+    aggregate_path = evaluation / f'{refiner_output_id(model)}/rejection_comparison_parallel_seed_mean.json'
     paths = [*seed_paths, aggregate_path]
     if not all(path.is_file() for path in paths):
         return [], []
@@ -118,7 +119,7 @@ def refiner_evaluation(size, a, suffix):
 
 
 def add_graph(payload, sources, working_points):
-    payload['rows'] = [row for row in payload['rows'] if row['source_model'] != 'FG2']
+    payload['rows'] = [row for row in payload['rows'] if row['source_model'] != 'DNN-graph-2layer']
     for size in payload['sizes']:
         for a in range(95, 49, -5):
             evaluation = refiner_evaluation(size, a, 'refiner_ablation_v1')
@@ -132,7 +133,7 @@ def add_graph(payload, sources, working_points):
 def prepare_data():
     payload, sources = prepare_light_overlay()
     add_graph(payload, sources, WORKING_POINTS)
-    payload['models'] = ['Parallel', 'F1', 'F3', DEFAULT_GRAPH_REFINER]
+    payload['models'] = ['Parallel', 'DNN-embed', 'DNN-ori-pair', DEFAULT_GRAPH_REFINER]
     return payload, sources
 
 # ======================================================================
@@ -141,8 +142,8 @@ def prepare_data():
 
 MODEL_STYLE = {
     'Parallel': {'color': MODEL_COLORS['Parallel'], 'marker': 'o', 'offset': -.12},
-    'F1': {'color': MODEL_COLORS['F1'], 'marker': 's', 'offset': -.04},
-    'F3': {'color': MODEL_COLORS['F3'], 'marker': '^', 'offset': .04},
+    'DNN-embed': {'color': MODEL_COLORS['DNN-embed'], 'marker': 's', 'offset': -.04},
+    'DNN-ori-pair': {'color': MODEL_COLORS['DNN-ori-pair'], 'marker': '^', 'offset': .04},
     DEFAULT_GRAPH_REFINER: {'color': MODEL_COLORS[DEFAULT_GRAPH_REFINER], 'marker': 'D', 'offset': .12},
 }
 

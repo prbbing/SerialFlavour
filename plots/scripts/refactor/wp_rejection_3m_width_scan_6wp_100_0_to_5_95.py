@@ -10,20 +10,21 @@ import numpy as np
 
 from refactor.overlay_3m_width_scan_122k_only import draw, original, plt
 from figure_runtime import checked_input, read_prepared_payload
+from pipeline_common import refiner_output_id
 from pipeline_common import FIGURE, read_json, sha
 
 
 STEM = 'wp_rejection_3m_width_scan_6wp_100_0_to_5_95'
 ALLOCATIONS = list(range(100, 4, -5))
 RECIPES = (
-    ('F1', 'F1_embed'), ('F2_origin', 'F2_origin'),
-    ('DNN-pair-99', 'DNN-pair-99'), ('F3', 'F3_embed_aux'),
+    ('DNN-embed', 'DNN-embed'), ('DNN-origin', 'DNN-origin'),
+    ('DNN-pair', 'DNN-pair'), ('DNN-ori-pair', 'DNN-ori-pair'),
 )
 
 
 def result_summary(a, recipe):
     folder = original.E1V2 / f'experiment1_ex_v2_p122k_n3m_a{a:03d}_b{100-a:03d}'
-    path = folder / 'evaluation' / recipe / 'rejection_comparison_parallel_seed_mean.json'
+    path = folder / 'evaluation' / refiner_output_id(recipe) / 'rejection_comparison_parallel_seed_mean.json'
     summary = read_json(path)
     aggregation = summary['definition']['seed_aggregation']
     if '5 Parallel seeds' not in aggregation or '5 downstream seeds' not in aggregation:

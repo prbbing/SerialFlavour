@@ -10,7 +10,7 @@ def test_width_queue_reuses_gpus_across_configs_and_resumes(tmp_path, monkeypatc
     queue = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(queue)
     configs = sorted(Path(
-        "configs/parallel_refine/experiments/experiment2_v2").glob("*.json"))
+        "configs/parallel_refine/experiments/upstream_model_complexity").glob("*.json"))
     assert len(configs) == 3
     active = set()
     events = []

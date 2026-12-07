@@ -22,60 +22,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.parallel_refine.cache_workspace import PRIVATE_CACHE_ENV, cache_workspace
+from src.refiner_names import canonical_refiner_name
 from src.parallel_refine.config import (
-    GRAPH_107_RECIPE, GRAPH_RECIPES, active_parallel_config, load_study_config,
+    GRAPH_107_RECIPE, GRAPH_RECIPES, active_parallel_config, allocation_config_path, load_study_config,
     write_experiment_manifest,
 )
 from src.parallel_refine.data import prune_superseded_processed_caches
 
-RECIPES = ("F1_double", "F2_origin", "F2_vertex", "FG1_48d", "FG2_32d")
-PAIR_STATISTICS_RECIPES = ("F3_embed_aux_104", "DNN-pair-99")
-CONFIG_DIR = ROOT / "configs/parallel_refine/experiments/experiment1_ex_v2"
-
-# Explicit parent-config inventory, grouped by total dataset size and A-train
-# percentage. Default runs select 95/5 through 50/50; 100/0 is listed for
-# completeness and is skipped when explicitly selected (there is no B-train).
-PARENT_CONFIGS = {
-    1: {
-        100: "experiment1_ex_v2_p122k_n1m_a100_b000.json",
-        95: "experiment1_ex_v2_p122k_n1m_a095_b005.json",
-        90: "experiment1_ex_v2_p122k_n1m_a090_b010.json",
-        85: "experiment1_ex_v2_p122k_n1m_a085_b015.json",
-        80: "experiment1_ex_v2_p122k_n1m_a080_b020.json",
-        75: "experiment1_ex_v2_p122k_n1m_a075_b025.json",
-        70: "experiment1_ex_v2_p122k_n1m_a070_b030.json",
-        65: "experiment1_ex_v2_p122k_n1m_a065_b035.json",
-        60: "experiment1_ex_v2_p122k_n1m_a060_b040.json",
-        55: "experiment1_ex_v2_p122k_n1m_a055_b045.json",
-        50: "experiment1_ex_v2_p122k_n1m_a050_b050.json",
-    },
-    3: {
-        100: "experiment1_ex_v2_p122k_n3m_a100_b000.json",
-        95: "experiment1_ex_v2_p122k_n3m_a095_b005.json",
-        90: "experiment1_ex_v2_p122k_n3m_a090_b010.json",
-        85: "experiment1_ex_v2_p122k_n3m_a085_b015.json",
-        80: "experiment1_ex_v2_p122k_n3m_a080_b020.json",
-        75: "experiment1_ex_v2_p122k_n3m_a075_b025.json",
-        70: "experiment1_ex_v2_p122k_n3m_a070_b030.json",
-        65: "experiment1_ex_v2_p122k_n3m_a065_b035.json",
-        60: "experiment1_ex_v2_p122k_n3m_a060_b040.json",
-        55: "experiment1_ex_v2_p122k_n3m_a055_b045.json",
-        50: "experiment1_ex_v2_p122k_n3m_a050_b050.json",
-    },
-    5: {
-        100: "experiment1_ex_v2_p122k_n5m_a100_b000.json",
-        95: "experiment1_ex_v2_p122k_n5m_a095_b005.json",
-        90: "experiment1_ex_v2_p122k_n5m_a090_b010.json",
-        85: "experiment1_ex_v2_p122k_n5m_a085_b015.json",
-        80: "experiment1_ex_v2_p122k_n5m_a080_b020.json",
-        75: "experiment1_ex_v2_p122k_n5m_a075_b025.json",
-        70: "experiment1_ex_v2_p122k_n5m_a070_b030.json",
-        65: "experiment1_ex_v2_p122k_n5m_a065_b035.json",
-        60: "experiment1_ex_v2_p122k_n5m_a060_b040.json",
-        55: "experiment1_ex_v2_p122k_n5m_a055_b045.json",
-        50: "experiment1_ex_v2_p122k_n5m_a050_b050.json",
-    },
-}
+RECIPES = ("DNN-embed-double", "DNN-origin", "DNN-pair-no-statistics", "DNN-graph-104", "DNN-graph-2layer-32d")
+PAIR_STATISTICS_RECIPES = ("DNN-ori-pair-104", "DNN-pair")
 
 
 def extension(parent_path, suffix, recipes=RECIPES, *, output_root=None):
@@ -237,7 +192,7 @@ def main(argv=None):
                         help="Use an existing results root for upstream checkpoints and new extension outputs.")
     parser.add_argument("--gpus", nargs="+", default=["0"])
     parser.add_argument("--seed", type=int, action="append", help="Upstream seed; repeat.")
-    parser.add_argument("--recipe", choices=(*RECIPES, *PAIR_STATISTICS_RECIPES, GRAPH_107_RECIPE),
+    parser.add_argument("--recipe", type=canonical_refiner_name, choices=(*RECIPES, *PAIR_STATISTICS_RECIPES, GRAPH_107_RECIPE),
                         action="append",
                         help="Refiner recipe; repeat. Default: the original five supplementary recipes.")
     parser.add_argument("--downstream-workers", type=int, default=1,
@@ -270,7 +225,7 @@ def main(argv=None):
         parser.error("use --config or --allocation, not both")
     allocations = args.allocation if args.allocation is not None else range(95, 49, -5)
     paths = args.config or [
-        CONFIG_DIR / PARENT_CONFIGS[size][allocation]
+        allocation_config_path(size, allocation)
         for size in args.total_m for allocation in allocations
     ]
     paths = [p.resolve() for p in paths]

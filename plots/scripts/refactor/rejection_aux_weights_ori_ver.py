@@ -10,7 +10,7 @@ from matplotlib import pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from figure_runtime import checked_input
-from figures import upstream_f3_sorted as original
+from figures import auxiliary_loss_ori_pair as original
 from paper_style import publication_style
 from pipeline_common import FIGURE, read_json, sha
 

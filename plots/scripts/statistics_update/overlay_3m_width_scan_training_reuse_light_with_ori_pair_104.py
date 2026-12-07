@@ -6,7 +6,8 @@ from _figure_cli import run_cli
 import overlay_3m_width_scan_training_reuse_light as original
 from figures.overlay_1m_5m import _select_wp, refiner_evaluation
 from overlay_3m_width_scan_training_reuse import AGGREGATE, ALLOCATIONS
-from pipeline_common import MAP, ORI_PAIR_104, ORI_PAIR_104_SUFFIX, SEEDS, WORKING_POINTS, read_json
+from pipeline_common import refiner_output_id
+from pipeline_common import ORI_PAIR_104, ORI_PAIR_104_SUFFIX, SEEDS, WORKING_POINTS, read_json
 from training_reuse_variants import draw
 
 FIGURE_ID = original.FIGURE_ID + '_with_ori_pair_104'
@@ -23,7 +24,7 @@ def prepare_data(model=ORI_PAIR_104, suffix=ORI_PAIR_104_SUFFIX):
 def add_disjoint_recipe(data, sources, model, suffix):
     upstream = {(r['a_percent'], r['working_point']): r for r in data['upstream']}
     for allocation in ALLOCATIONS[1:]:
-        path = refiner_evaluation(3, allocation, suffix) / model / AGGREGATE
+        path = refiner_evaluation(3, allocation, suffix) / refiner_output_id(model) / AGGREGATE
         summary = read_json(path)
         if 'mean over 5 Parallel seeds' not in summary['definition']['seed_aggregation']:
             raise ValueError(f'Expected a five-upstream-seed summary: {path}')
@@ -41,7 +42,7 @@ def add_disjoint_recipe(data, sources, model, suffix):
                 a_percent=allocation, b_percent=100-allocation, source_model=model,
                 recipe=model, n_upstream_seeds=len(SEEDS), mean=mean, sample_sd=sd))
     if data['reused']:
-        data['caption'] += f' {MAP[model]} results are available for disjoint B training.'
+        data['caption'] += f' {model} results are available for disjoint B training.'
 
 
 if __name__ == '__main__':

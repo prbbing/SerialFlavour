@@ -33,12 +33,12 @@ maps the vector panel folders to the same plotting functions.
 
 | Outputs | Data and experiment |
 | --- | --- |
-| Allocation scans at 1M, 3M and 5M, including six working points and extended disjoint allocations | Prepared `wp_rejection_summary_*` and `wp_rejection_3m_width_scan_6wp_100_0_to_5_95.json`. Use [EX V2 configs](../configs/parallel_refine/experiments/experiment1_ex_v2/), the [base sweep](../scripts/production/run_experiment1_ex_v2_full.sh) and the [3M](../scripts/production/run_experiment1_ex_v2_disjoint_3m_extension.py) or [1M/5M](../scripts/production/run_experiment1_ex_v2_disjoint_1m_5m_extension.py) extension. The latter use each size’s 50/50 Y-test reference. |
-| 3M 75/25 rejection and secondary-vertex studies | Prepared `p122_a075_b025_*` and `discriminant_*`. Start from the 3M 75/25 EX V2 experiment and the [supplementary recipes](../scripts/production/run_experiment1_ex_v2_refine.py). The [pair-statistics ablation](../scripts/production/run_experiment1_ex_v2_pair_statistics_ablation.sh) supplies DNN-pair-99 and DNN-ori-pair-104 results. The [graph-107 campaign](../scripts/production/run_experiment1_ex_v2_graph107_comparison.py) supplies DNN-graph-107. |
-| Matched-allocation reuse, including the split-upstream variant | Prepared `wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver*`. The [matched-subset launcher](../scripts/production/run_experiment1_ex_v2_refiner25.py) uses A-train from the Transformer at each A/B allocation. |
-| Fixed-100/0 reuse, with full-range, light-only, six-working-point and DNN-embed variants | Prepared `wp_rejection_3m_width_scan_*training_reuse_100_0*`. First prepare the 3M 100/0 split and Transformer checkpoint. The [fixed-upstream launcher](../scripts/production/run_experiment1_ex_v2_reuse_scan.py) selects nested A-train subsets. Use `--recipe F1_embed` for the DNN-embed sweep. |
-| Auxiliary-loss comparisons | Prepared `parallel_f3_absolute_rejection_sorted_by_upstream*`. Use the [Experiment 3 grid](../configs/parallel_refine/experiments/experiment3/) and its [launcher](../scripts/production/run_experiment3_full.sh), as well as the pair-statistics ablation on the same grid for DNN-ori-pair-104. |
-| Parameter-budget comparisons, including portrait and landscape layouts | [Parameter-budget data](data/prepared/light_rejection_3m_parameter_budget_bars.json) contain means, five-seed sample SDs and source hashes. The inputs are the 3M 75/25 refiner runs and 3M 100/0 [Transformer width](../configs/parallel_refine/experiments/experiment2_v2/) and [jet-only head](../configs/parallel_refine/experiments/experiment2_jet_head_v2/) runs. The [budget renderer](scripts/figures/light_rejection_parameter_budget_bars.py) also accepts `--results-dir` for existing evaluation summaries. |
+| Allocation scans at 1M, 3M and 5M, including six working points and extended disjoint allocations | Prepared `wp_rejection_summary_*` and `wp_rejection_3m_width_scan_6wp_100_0_to_5_95.json`. Use the [3M allocation configs](../configs/parallel_refine/experiments/training_data_allocation/) or [1M/5M scaling configs](../configs/parallel_refine/experiments/data_size_scaling/), the [base sweep](../scripts/production/run_experiment1_ex_v2_full.sh) and the [3M](../scripts/production/run_experiment1_ex_v2_disjoint_3m_extension.py) or [1M/5M](../scripts/production/run_experiment1_ex_v2_disjoint_1m_5m_extension.py) extension. The latter use each size’s 50/50 Y-test reference. |
+| 3M 75/25 rejection and secondary-vertex studies | Prepared `p122_a075_b025_*` and `discriminant_*`. Start from the 3M 75/25 EX V2 experiment and the [supplementary recipes](../scripts/production/run_experiment1_ex_v2_refine.py). The [pair-statistics ablation](../scripts/production/run_experiment1_ex_v2_pair_statistics_ablation.sh) supplies DNN-pair and DNN-ori-pair-104 results. The [graph-107 campaign](../scripts/production/run_experiment1_ex_v2_graph107_comparison.py) supplies DNN-graph. |
+| Matched-allocation reuse, including the split-upstream variant | Prepared `wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver*`. Use the [reuse configs](../configs/parallel_refine/experiments/upstream_data_reuse/). The [matched-subset launcher](../scripts/production/run_experiment1_ex_v2_refiner25.py) uses A-train from the Transformer at each A/B allocation. |
+| Fixed-100/0 reuse, with full-range, light-only, six-working-point and DNN-embed variants | Prepared `wp_rejection_3m_width_scan_*training_reuse_100_0*`. Use the [reuse configs](../configs/parallel_refine/experiments/upstream_data_reuse/). First prepare the 3M 100/0 split and Transformer checkpoint. The [fixed-upstream launcher](../scripts/production/run_experiment1_ex_v2_reuse_scan.py) selects nested A-train subsets. Use `--recipe DNN-embed` for the DNN-embed sweep. |
+| Auxiliary-loss comparisons | Prepared `parallel_f3_absolute_rejection_sorted_by_upstream*`. Use the [Experiment 3 grid](../configs/parallel_refine/experiments/loss_grid_scan/) and its [launcher](../scripts/production/run_experiment3_full.sh), as well as the pair-statistics ablation on the same grid for DNN-ori-pair-104. |
+| Parameter-budget comparisons, including portrait and landscape layouts | [Parameter-budget data](data/prepared/light_rejection_3m_parameter_budget_bars.json) contain means, five-seed sample SDs and source hashes. The inputs are the 3M 75/25 refiner runs and 3M 100/0 [Transformer width](../configs/parallel_refine/experiments/upstream_model_complexity/) and [jet-only head](../configs/parallel_refine/experiments/downstream_model_complexity/) runs. The [budget renderer](scripts/figures/light_rejection_parameter_budget_bars.py) also accepts `--results-dir` for existing evaluation summaries. |
 | Pipeline diagram | [Vector source](data/prepared/pipeline_source.pdf) and [renderer](scripts/statistics_update/pipeline_with_pair_statistics.py). |
 
 The main training entry points produce evaluation artifacts under their study
@@ -60,33 +60,37 @@ The [Transformer](../scripts/production/run_experiment1_ex_v2_transformer_timing
 and [refiner](../scripts/production/run_experiment1_ex_v2_refiner_timing.py)
 launchers and their 3M configurations are in the repository.
 
-## Refiner names in the legends
+## Refiner names
 
-Use the experiment recipe ID to find the refiner in the experiment configuration
-or its evaluation outputs. The prepared plotting data use the model IDs shown
-in the middle column.
+Use the public name in experiment configurations and on the command line.
+The artifact directory IDs identify existing checkpoints and evaluation
+summaries. Historical prepared inputs retain their checksummed model IDs.
 
-| Paper legend | Plotting model ID | Experiment recipe ID |
+| Public name | Artifact directory ID | Inputs or variant |
 | --- | --- | --- |
-| DNN-embed | `F1` | `F1_embed` |
-| DNN-origin | `F2_origin` | `F2_origin` |
-| DNN-pair | `DNN-pair-99` | `DNN-pair-99` |
-| DNN-ori-pair | `F3` | `F3_embed_aux` (107 inputs) |
-| DNN-graph | `DNN-graph-107` | `DNN-graph-107` |
+| DNN-embed | `F1_embed` | Frozen jet embedding |
+| DNN-embed-double | `F1_double` | Two copies of the jet embedding |
+| DNN-origin | `F2_origin` | Jet embedding and pooled origin predictions |
+| DNN-pair | `DNN-pair-99` | Pair readout with three pair statistics |
+| DNN-ori-pair | `F3_embed_aux` | Origin and pair readouts, 107 inputs at 122k |
+| DNN-graph | `DNN-graph-107` | One graph layer and three pair statistics |
+| DNN-pair-no-statistics | `F2_vertex` | Pair readout without the three statistics |
+| DNN-ori-pair-104 | `F3_embed_aux_104` | Origin and pair readouts, 104 inputs at 122k |
+| DNN-graph-104 | `FG1_48d` | One graph layer with 48 hidden channels and no pair statistics |
+| DNN-graph-2layer | `FG2` | Two graph layers with the default width |
+| DNN-graph-2layer-32d | `FG2_32d` | Two graph layers with 32 hidden channels |
+| DNN-graph-1layer | `FG2s` | One graph layer with the default width |
+| DNN-graph-2layer-jet | `FG4` | Two graph layers and the frozen jet posterior |
+| DNN-graph-mask | `FG0` | Valid-track mask as the node input |
+| DNN-graph-origin | `FG1` | Origin probabilities as node inputs |
+| DNN-aux | `F0_aux` | Auxiliary readouts |
+| DNN-jet-aux | `F2_jet_aux` | Frozen jet posterior and auxiliary readouts |
+| DNN-jet-embed-aux | `F4_all` | Frozen jet posterior, jet embedding, and auxiliary readouts |
 
-The plotting code also defines labels for comparison variants.
-
-| Comparison legend | Plotting model ID | Experiment recipe ID |
-| --- | --- | --- |
-| DNN-pair-no-statistics | `F2_vertex` | `F2_vertex` |
-| DNN-ori-pair-104 | `F3_embed_aux_104` | `F3_embed_aux_104` |
-| DNN-graph-104 | `FG1_48d` | `FG1_48d` |
-| DNN-graph-2layer | `FG2` | `FG2` |
-| DNN-graph-2layer_small | `FG2_32d` | `FG2_32d` |
-
-`Parallel` and `Transformer` labels refer to upstream baselines. See the
-[plotting label map](scripts/pipeline_common.py) and
-[experiment recipe definitions](../src/parallel_refine/config.py).
+`Parallel` and `Transformer` refer to upstream baselines. The
+[refiner alias table](../src/refiner_names.py) maps historical IDs to public
+names, and the [recipe definitions](../src/parallel_refine/config.py) specify
+their inputs.
 
 ## View the figures in Jupyter
 
@@ -114,8 +118,8 @@ single figure.
 
 ```sh
 python scripts/statistics_update/overlay_3m_width_scan_six_working_points_with_pair_99.py --plot-only --output-dir rendered
-python scripts/statistics_update/rejection_3m_own_f1_f2_f3_with_pair_99.py --plot-only --output-dir rendered
-python scripts/figures/upstream_f3_sorted.py --plot-only --output-dir rendered
+python scripts/statistics_update/rejection_3m_refiner_comparison_with_pair.py --plot-only --output-dir rendered
+python scripts/figures/auxiliary_loss_ori_pair.py --plot-only --output-dir rendered
 python scripts/statistics_update/overlay_3m_width_scan_training_reuse_light_ori_pair_10pct.py --plot-only --output-dir rendered
 python scripts/statistics_update/discriminant_vs_vertices_with_pair_and_jet_fractions.py --plot-only --output-dir rendered
 python scripts/statistics_update/overlay_1m_5m_six_working_points_with_pair_99.py --plot-only --output-dir rendered

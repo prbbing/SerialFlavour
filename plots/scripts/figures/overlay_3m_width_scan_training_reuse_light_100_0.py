@@ -5,6 +5,7 @@ from math import isfinite
 import overlay_3m_width_scan_training_reuse_light as reference
 from figures.overlay_1m_5m import _select_wp
 from overlay_3m_width_scan_training_reuse import AGGREGATE
+from pipeline_common import refiner_output_id
 from pipeline_common import REPO, SEEDS, WORKING_POINTS, read_json
 from training_reuse_variants import draw, prepare_disjoint_data
 
@@ -18,7 +19,7 @@ def prepare_data():
     baseline = {}
     for percent in range(5, 51, 5):
         for model, recipe in reference.SELECTED_RECIPES.items():
-            path = RESULTS / f'{SCAN}_r{percent:03d}' / 'evaluation' / recipe / AGGREGATE
+            path = RESULTS / f'{SCAN}_r{percent:03d}' / 'evaluation' / refiner_output_id(recipe) / AGGREGATE
             summary = read_json(path)
             if 'mean over 5 Parallel seeds' not in summary['definition']['seed_aggregation']:
                 raise ValueError(f'Expected a five-upstream-seed summary: {path}')

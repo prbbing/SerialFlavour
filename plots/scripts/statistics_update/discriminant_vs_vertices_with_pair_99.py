@@ -12,7 +12,7 @@ from pipeline_common import MODEL_COLORS, PAIR_99, PAIR_99_SUFFIX, SEEDS, read_j
 
 
 FIGURE_ID = graph_figure.FIGURE_ID + '_and_pair_99'
-MODELS = ('F1', PAIR_99, 'F3', graph_figure.GRAPH)
+MODELS = ('DNN-embed', PAIR_99, 'DNN-ori-pair', graph_figure.GRAPH)
 STYLES = {**graph_figure.STYLES, PAIR_99: (MODEL_COLORS[PAIR_99], 'P')}
 SOURCE = (
     original.E1V2 / f'{original.EXPERIMENT}_{PAIR_99_SUFFIX}' / 'analysis'
@@ -59,7 +59,7 @@ def prepare_data():
         summary['model'] = PAIR_99
         data[key].extend(original.finite_records(summary))
         data[per_seed_key].extend(incoming)
-    data['models'].insert(data['models'].index('F3'), PAIR_99)
+    data['models'].insert(data['models'].index('DNN-ori-pair'), PAIR_99)
     data['pair_99_baseline'] = 'Exact original 75/25 Transformer predictions matched by upstream seed.'
     return data, [reference, graph_figure.FEATURES, SOURCE]
 

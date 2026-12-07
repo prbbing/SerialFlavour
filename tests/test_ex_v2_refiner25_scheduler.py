@@ -64,7 +64,7 @@ def test_training_skips_finished_models_and_only_prunes_private_splits(tmp_path)
     study = replace(study, values=values)
     run = study.seeds[0]
     for recipe in study.refiners["recipes"]:
-        if recipe == "FG1_48d":
+        if recipe == "DNN-graph-104":
             continue
         for seed in study.downstream_seeds:
             for path in runner.refiner_checkpoints(study, run, recipe, seed):
@@ -74,7 +74,7 @@ def test_training_skips_finished_models_and_only_prunes_private_splits(tmp_path)
     tasks = runner.build_tasks(study, (run,), "train", tmp_path / "logs")
     training = [task for task in tasks if task.command and "--recipe" in task.command]
     assert len(training) == 5
-    assert all("FG1_48d" in task.command for task in training)
+    assert all("DNN-graph-104" in task.command for task in training)
     cache = next(task for task in tasks if task.cache_build)
     assert all(task.after == (cache.name,) for task in training)
     cleanup = next(task for task in tasks if task.name.endswith("/prune_train"))
@@ -149,8 +149,8 @@ def test_allocation_sweep_prioritizes_recipes_with_only_cache_dependencies(tmp_p
             assert len(task.after) == 1
             cache = by_name[task.after[0]]
             assert cache.cache_build
-            assert ("--no-graph" in cache.command) == (recipe != "FG1_48d")
-            if recipe == "FG1_48d":
+            assert ("--no-graph" in cache.command) == (recipe != "DNN-graph-104")
+            if recipe == "DNN-graph-104":
                 assert cache.after == (cache.name.removesuffix("graph") + "structured",)
 
     graph_cleanups = [task for task in tasks if task.name.endswith("/prune_graph")]

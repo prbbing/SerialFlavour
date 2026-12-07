@@ -17,8 +17,10 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 
 from src.parallel_refine.cache import FrozenFeatureCache
-from src.parallel_refine.config import GRAPH_107_RECIPE, graph_node_source
+from src.parallel_refine.config import (
+    GRAPH_107_RECIPE, canonical_graph_overrides, graph_node_source)
 from src.parallel_refine.graph_cache import GraphFeatureCache
+from src.refiner_names import canonical_refiner_name
 
 
 def assert_cache_alignment(table: FrozenFeatureCache, graph: GraphFeatureCache):
@@ -41,9 +43,11 @@ def graph_node_values(graph: GraphFeatureCache, recipe: str, index: int):
 def resolve_graph_config(graph_config, graph: GraphFeatureCache, *, recipe=None):
     """Resolve one recipe's graph settings against a frozen checkpoint."""
     resolved = copy.deepcopy(graph_config)
-    recipe_overrides = resolved.pop("recipe_overrides", {})
+    recipe_overrides = canonical_graph_overrides(resolved.pop("recipe_overrides", {}))
+    if recipe is not None:
+        recipe = canonical_refiner_name(recipe)
     if recipe == GRAPH_107_RECIPE:
-        resolved.update(recipe_overrides.get("FG1_48d", {}))
+        resolved.update(recipe_overrides.get("DNN-graph-104", {}))
     if recipe is not None:
         resolved.update(recipe_overrides.get(recipe, {}))
     if resolved["output_dim"] == "track_embedding_dim":
@@ -55,7 +59,7 @@ class CachedGraphDataset(Dataset):
     def __init__(self, table, graph, context_columns, recipe):
         assert_cache_alignment(table, graph)
         self.graph = graph
-        self.recipe = recipe
+        self.recipe = canonical_refiner_name(recipe)
         # Small per-jet fields are materialised once so each sample only reads
         # the two large arrays (pair_probs, track_embedding/origin_probs) from
         # the mmap-backed cache.  The context block is a few tens of megabytes
@@ -70,7 +74,7 @@ class CachedGraphDataset(Dataset):
         return len(self.labels)
 
     def __getitem__(self, index):
-        if self.recipe == "FG0":
+        if self.recipe == "DNN-graph-mask":
             node_values = self.track_mask[index].astype(np.float32)[..., None]
         else:
             node_values = graph_node_values(self.graph, self.recipe, index)

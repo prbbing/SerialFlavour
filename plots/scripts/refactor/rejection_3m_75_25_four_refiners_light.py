@@ -14,9 +14,9 @@ scripts = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(scripts), str(scripts / 'statistics_update')]
 from _figure_cli import pair_first_legend
 from figure_runtime import checked_input
-from figures.rejection_3m_own_f1_f2_f3 import KIND
+from figures.rejection_3m_refiner_comparison import KIND
 from pipeline_common import FIGURE, PAIR_99, SPECS, display_name, read_json, sha
-import rejection_3m_own_f1_f2_f3_with_pair_99 as rejection
+import rejection_3m_refiner_comparison_with_pair as rejection
 
 
 def draw(data, *, light_only=True):
@@ -34,7 +34,7 @@ def draw(data, *, light_only=True):
                               right=.98, top=.84, bottom=.14 if light_only else .145,
                               wspace=.18 if light_only else .25)
     tops, ratios = fig.axes[::2], fig.axes[1::2]
-    handles, labels = pair_first_legend(tops[0], PAIR_99, 'F3')
+    handles, labels = pair_first_legend(tops[0], PAIR_99, 'DNN-ori-pair')
     for index, (panel, top, ratio) in enumerate(zip(panels, tops, ratios, strict=True)):
         stack = layout[0, index].subgridspec(2, 1, height_ratios=(3.21 if light_only else 3, 1),
                                             hspace=.16)

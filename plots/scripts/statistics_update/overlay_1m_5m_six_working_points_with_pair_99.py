@@ -1,4 +1,4 @@
-"""Plot the 1M and 5M allocation scans with DNN-pair-99 and DNN-graph-107."""
+"""Plot the 1M and 5M allocation scans with DNN-pair and DNN-graph."""
 from _figure_cli import run_cli
 from _graph_107_data import GRAPH, disjoint_rows
 from _pair_99_data import add_pair_99

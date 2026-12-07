@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 from statistics import mean, stdev
+import sys
 
 import matplotlib
 
@@ -11,6 +12,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline_common import model_name, refiner_output_id
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -31,7 +34,7 @@ def read(path):
 
 
 def refiner_results(results, study, recipe, model):
-    path = results / study / "evaluation" / recipe / "rejection_comparison_parallel_seed_mean.json"
+    path = results / study / "evaluation" / refiner_output_id(recipe) / "rejection_comparison_parallel_seed_mean.json"
     curves = read(path)["curves"]
     values = []
     for _, signal, efficiency, _ in WORKING_POINTS:
@@ -70,7 +73,7 @@ def load_groups(results_dir=None):
         if prepared["schema_version"] != 1 or prepared["working_points"] != [
                 key for key, *_ in WORKING_POINTS]:
             raise ValueError("Unexpected prepared parameter-budget schema")
-        return prepared["groups"]
+        return [(model_name(label), rows) for label, rows in prepared["groups"]]
 
     e1 = results_dir / "parallel_refine_e1_ex_v2"
     e2 = results_dir / "parallel_refine_e2_v2"
@@ -81,12 +84,12 @@ def load_groups(results_dir=None):
         raise ValueError("Y-test mismatch between the width-scan summaries")
     wider = {width: width_results(width, wp_summary, b85_summary) for width in (122, 142, 164)}
     refiner_groups = (
-        ("DNN-embed", BASE, "F1_embed", "139k", 142, 139),
-        ("DNN-ori-pair", BASE, "F3_embed_aux", "146k", 142, 146),
-        ("DNN-graph-107", BASE + "_graph107_comparison_v1", "DNN-graph-107", "163k", 164, 163),
+        ("DNN-embed", BASE, "DNN-embed", "139k", 142, 139),
+        ("DNN-ori-pair", BASE, "DNN-ori-pair", "146k", 142, 146),
+        ("DNN-graph", BASE + "_graph107_comparison_v1", "DNN-graph", "163k", 164, 163),
     )
     groups = [("122k baseline", [
-        ("75/25", 0, refiner_results(e1, BASE, "F1_embed", "parallel")),
+        ("75/25", 0, refiner_results(e1, BASE, "DNN-embed", "parallel")),
         ("100/0", 0, wider[122]),
     ])]
     for label, study, recipe, budget, width, jet_width in refiner_groups:

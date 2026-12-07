@@ -27,7 +27,7 @@ case "${1:-}" in
 esac
 dry_run=${1:-}
 python_bin=${PYTHON:-python}
-CONFIG="${PARALLEL_REFINE_CONFIG:-configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025.json}"
+CONFIG="${PARALLEL_REFINE_CONFIG:-configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a075_b025.json}"
 
 # Physical GPU allocation slots. Seeds are assigned to these entries in order;
 # if a config contains more seeds than slots, the list is reused cyclically.
