@@ -420,6 +420,10 @@ def load_study_config(path: str | Path) -> StudyConfig:
     for key in ("train_file", "split_dir", "processed_cache_dir"):
         if not isinstance(values["data"].get(key), str) or not values["data"][key]:
             raise ValueError(f"data.{key} must be a non-empty path")
+    if "y_test_reference_split_dir" in values["data"]:
+        reference = values["data"]["y_test_reference_split_dir"]
+        if not isinstance(reference, str) or not reference:
+            raise ValueError("data.y_test_reference_split_dir must be a non-empty path")
     _require_positive_int(values["data"], "top_k")
     jet_fields = values["data"].get("jet_fields")
     if (
@@ -810,6 +814,8 @@ def parallel_values(study: StudyConfig, run: SeedRun, *, stage: str) -> dict[str
         "shared_validation": data.get("shared_validation", False),
         **data["sizes"],
     })
+    if "y_test_reference_split_dir" in data:
+        values["y_test_reference_split_dir"] = data["y_test_reference_split_dir"]
     values.update(parallel.get("model", {}))
     values.update(parallel.get("training", {}))
     tensorboard = parallel.get("training", {}).get("tensorboard", {})

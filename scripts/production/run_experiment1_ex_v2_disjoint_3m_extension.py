@@ -26,33 +26,37 @@ from run_experiment1_ex_v2_reuse_scan import PARENT, aggregate_path, build_phase
 from src.parallel_refine.config import GRAPH_107_RECIPE, load_study_config
 
 
-CAMPAIGN = "experiment1_ex_v2_p122k_n3m_disjoint_extension"
 REFERENCE = PARENT.with_name("experiment1_ex_v2_p122k_n3m_a050_b050.json")
 RECIPES = ("F1_embed", "F2_origin", "DNN-pair-99", "F3_embed_aux", GRAPH_107_RECIPE)
 A_PERCENTS = range(45, 0, -5)
 UPSTREAM_SPLITS = ("a_train", "a_val")
 
 
-def load_plans(reference):
-    cache_root = reference.data["processed_cache_dir"] + "/.supplementary-refine/" + CAMPAIGN
-    split_root = reference.data["split_dir"].rsplit("/", 1)[0]
+def load_plans(reference, *, recipes=RECIPES, pin_y_test=False):
     prefix = reference.study_name.removesuffix("_a050_b050")
+    split_prefix = reference.data["split_dir"].removesuffix("_a050_b050")
+    campaign = f"{prefix}_disjoint_extension"
+    cache_root = f"{reference.data['processed_cache_dir']}/.supplementary-refine/{campaign}"
+    reference_sizes = reference.data["sizes"]
+    train_pool = reference_sizes["a_train"] + reference_sizes["b_train"]
     studies = []
     for a in A_PERCENTS:
         suffix = f"_a{a:03d}_b{100-a:03d}"
         name = prefix + suffix
-        study = load_study_config(REFERENCE.with_name(f"{name}.json"))
-        sizes = {**reference.data["sizes"], "a_train": 21000 * a,
-                 "b_train": 21000 * (100-a)}
+        study = load_study_config(reference.path.with_name(f"{name}.json"))
+        sizes = {**reference_sizes, "a_train": train_pool * a // 100,
+                 "b_train": train_pool * (100-a) // 100}
         expected_data = {**reference.data, "sizes": sizes,
-                         "split_dir": f"{split_root}/experiment1_ex_v2_n3m{suffix}",
+                         "split_dir": f"{split_prefix}{suffix}",
                          "processed_cache_dir": f"{cache_root}/{name}"}
+        if pin_y_test:
+            expected_data["y_test_reference_split_dir"] = reference.data["split_dir"]
         if (study.study_name != name or study.upstream_experiment_name != name
                 or study.refiner_output_experiment_name != name
                 or study.output_directory.parent != reference.output_directory.parent
                 or study.data != expected_data or study.parallel != reference.parallel
                 or study.seeds != reference.seeds or study.cache != reference.cache
-                or study.refiners != {**reference.refiners, "recipes": list(RECIPES)}):
+                or study.refiners != {**reference.refiners, "recipes": list(recipes)}):
             raise ValueError(f"Unexpected settings for {study.path}")
         studies.append((a, study))
     return studies, Path(cache_root)
@@ -64,7 +68,7 @@ def check_split(study, y_hash):
     hashes = split["index_sha256"]
     if (hashes["y_test"] != y_hash or hashes["a_val"] != hashes["b_val"]
             or split["overlaps"]["a_train_b_train"] != {"jet_overlap": 0, "event_overlap": 0}):
-        raise ValueError(f"Expected the common 3M Y-test, shared validation and disjoint A/B: {manifest}")
+        raise ValueError(f"Expected the common Y-test, shared validation and disjoint A/B: {manifest}")
 
 
 def upstream_complete(study, run):
@@ -111,8 +115,10 @@ def prune_upstream_processed(study):
 class RecipeQueue:
     """Overlap at most two allocations of one recipe, draining admitted work on low disk."""
 
-    def __init__(self, recipe, cache_root, y_hash, log_root, gpus, workers, retries, failed_upstream):
+    def __init__(self, recipe, cache_root, y_hash, log_root, gpus, workers, retries, failed_upstream,
+                 *, last_recipe=RECIPES[-1]):
         self.recipe = recipe
+        self.last_recipe = last_recipe
         self.cache_root = cache_root
         self.y_hash = y_hash
         self.log_root = log_root
@@ -145,7 +151,7 @@ class RecipeQueue:
         if not all(upstream_complete(study, run) for run in study.seeds):
             self.failed_upstream.add(study.study_name)
         try:
-            if self.recipe == RECIPES[-1] or study.study_name in self.failed_upstream:
+            if self.recipe == self.last_recipe or study.study_name in self.failed_upstream:
                 prune_allocation(study, self.cache_root, "disjoint")
         except (OSError, ValueError) as error:
             print(f"Cache cleanup failed for {label}: {error}", file=sys.stderr, flush=True)
@@ -215,7 +221,7 @@ class RecipeQueue:
         pending = []
         for a, study in studies:
             if aggregate_path(study, self.recipe).is_file():
-                if self.recipe == RECIPES[-1]:
+                if self.recipe == self.last_recipe:
                     try:
                         prune_allocation(study, self.cache_root, "disjoint")
                     except (OSError, ValueError) as error:
@@ -236,21 +242,26 @@ class RecipeQueue:
         run_tasks(tasks, self.gpus)
 
 
-def run_campaign(studies, cache_root, y_hash, log_root, gpus, workers, retries):
+def pending_configurations(studies, recipes):
+    return [
+        f"{recipe} | {a}/{100-a}" for recipe in recipes for a, study in studies
+        if not aggregate_path(study, recipe).is_file()
+    ]
+
+
+def run_campaign(studies, cache_root, y_hash, log_root, gpus, workers, retries, *, recipes=RECIPES):
     failed_upstream = set()
     disk_stop = False
-    for recipe in RECIPES:
+    for recipe in recipes:
         print(f"Starting {recipe}", flush=True)
-        queue = RecipeQueue(recipe, cache_root, y_hash, log_root, gpus, workers, retries, failed_upstream)
+        queue = RecipeQueue(recipe, cache_root, y_hash, log_root, gpus, workers, retries, failed_upstream,
+                            last_recipe=recipes[-1])
         queue.run(studies)
         if queue.disk_stop:
             disk_stop = True
             break
-    remaining = [
-        f"{recipe} | {a}/{100-a}" for recipe in RECIPES for a, study in studies
-        if not aggregate_path(study, recipe).is_file()
-    ]
-    total = len(studies) * len(RECIPES)
+    remaining = pending_configurations(studies, recipes)
+    total = len(studies) * len(recipes)
     completed = total - len(remaining)
     print(f"Completed {completed}/{total} configurations; remaining: {len(remaining)}", flush=True)
     for label in remaining:
@@ -258,8 +269,29 @@ def run_campaign(studies, cache_root, y_hash, log_root, gpus, workers, retries):
     return 0 if completed or disk_stop else 1
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_locked_campaign(reference, studies, cache_root, recipes, gpus, workers, retries):
+    import fcntl
+
+    log_root = ROOT / "logs/parallel_refine/experiment1_ex_v2" / cache_root.name
+    log_root.mkdir(parents=True, exist_ok=True)
+    with (log_root / ".launcher.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(f"{cache_root.name} already has an active launcher.", file=sys.stderr, flush=True)
+            return 1
+        for a, study in studies:
+            directory = Path(study.data["processed_cache_dir"])
+            if directory.parent != cache_root or directory.resolve() != directory:
+                raise ValueError(f"Expected a private cache directory at {a}/{100-a}: {directory}")
+        reference_manifest = Path(reference.data["split_dir"]) / "split_manifest.json"
+        y_hash = json.loads(reference_manifest.read_text(encoding="utf-8"))["index_sha256"]["y_test"]
+        return run_campaign(studies, cache_root, y_hash, log_root, gpus, workers, retries,
+                            recipes=recipes)
+
+
+def main(argv=None, *, campaigns=((REFERENCE, RECIPES),), description=__doc__, pin_y_test=False):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--gpus", nargs="+", help="Physical GPU IDs. Defaults to CUDA_VISIBLE_DEVICES or 0.")
     parser.add_argument("--prepare-workers", type=int, default=8)
     parser.add_argument("--retries", type=int, default=2, help="Additional upstream and B/Y cache attempts.")
@@ -272,32 +304,35 @@ def main(argv=None):
         parser.error("--prepare-workers must be positive and --retries nonnegative")
     gpus = [str(int(gpu)) for gpu in gpu_ids]
 
-    reference = load_study_config(REFERENCE)
-    studies, cache_root = load_plans(reference)
-    if args.dry_run:
-        for recipe in RECIPES:
-            for a, study in studies:
-                sizes = study.data["sizes"]
-                print(f"{recipe} | {a}/{100-a} | A {sizes['a_train']:,} | B {sizes['b_train']:,} | {study.path.name}")
-        print("45 upstream trainings, 1125 downstream trainings, 45 recipe aggregates.")
-        return 0
+    plans = []
+    for path, recipes in campaigns:
+        reference = load_study_config(path)
+        studies, cache_root = load_plans(reference, recipes=recipes, pin_y_test=pin_y_test)
+        plans.append((reference, studies, cache_root, recipes))
 
-    import fcntl
+    for index, (reference, studies, cache_root, recipes) in enumerate(plans):
+        total_m = reference.experiment_markers["variables"]["total_dataset_jets"] // 1_000_000
+        if len(plans) > 1:
+            print(f"Starting {total_m}M", flush=True)
+        if args.dry_run:
+            for recipe in recipes:
+                for a, study in studies:
+                    sizes = study.data["sizes"]
+                    print(f"{recipe} | {a}/{100-a} | A {sizes['a_train']:,} | B {sizes['b_train']:,} | {study.path.name}")
+            upstream = sum(len(study.seeds) for _, study in studies)
+            downstream = sum(len(study.seeds) * len(study.downstream_seeds) for _, study in studies)
+            print(f"{upstream} upstream trainings, {downstream * len(recipes)} downstream trainings, "
+                  f"{len(studies) * len(recipes)} recipe aggregates.")
+            continue
 
-    log_root = ROOT / "logs/parallel_refine/experiment1_ex_v2" / CAMPAIGN
-    log_root.mkdir(parents=True, exist_ok=True)
-    with (log_root / ".launcher.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            parser.exit(1, "The 3M disjoint extension already has an active launcher.\n")
-        for a, study in studies:
-            directory = Path(study.data["processed_cache_dir"])
-            if directory.parent != cache_root or directory.resolve() != directory:
-                raise ValueError(f"Expected a private cache directory at {a}/{100-a}: {directory}")
-        reference_manifest = Path(reference.data["split_dir"]) / "split_manifest.json"
-        y_hash = json.loads(reference_manifest.read_text(encoding="utf-8"))["index_sha256"]["y_test"]
-        return run_campaign(studies, cache_root, y_hash, log_root, gpus, args.prepare_workers, args.retries)
+        status = run_locked_campaign(reference, studies, cache_root, recipes,
+                                     gpus, args.prepare_workers, args.retries)
+        if status:
+            return status
+        if index + 1 < len(plans) and pending_configurations(studies, recipes):
+            print(f"Waiting for all {total_m}M configurations before the next data size.", flush=True)
+            return 0
+    return 0
 
 
 if __name__ == "__main__":

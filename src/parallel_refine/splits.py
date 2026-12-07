@@ -53,6 +53,23 @@ def _split_request(config) -> dict[str, Any]:
     # request identity for the opt-in shared-validation protocol.
     if getattr(config, "shared_validation", False):
         request["shared_validation"] = True
+    reference_dir = getattr(config, "y_test_reference_split_dir", None)
+    if reference_dir is not None:
+        reference_path = Path(reference_dir).resolve()
+        if reference_path == Path(config.split_dir).resolve():
+            raise ValueError("Y-test reference must use a different split directory")
+        reference = json.loads(
+            (reference_path / "split_manifest.json").read_text(encoding="utf-8"))
+        reference_request = reference["request"]
+        expected_sizes = {**request["sizes"], **{
+            name: reference_request["sizes"][name] for name in ("a_train", "b_train")}}
+        if (reference.get("split_version") != SPLIT_VERSION
+                or reference_request != {**request, "sizes": expected_sizes}):
+            raise ValueError(f"Y-test reference does not match the data protocol: {reference_path}")
+        request["y_test_reference"] = {
+            "split_dir": str(reference_path),
+            "index_sha256": reference["index_sha256"]["y_test"],
+        }
     return request
 
 
@@ -174,7 +191,8 @@ def _sample_kinematic_matched(
 
 
 def build_split_indices(
-        config, flavours, event_numbers, jet_pt, jet_eta) -> ParallelRefineSplits:
+        config, flavours, event_numbers, jet_pt, jet_eta, *,
+        y_test_indices=None) -> ParallelRefineSplits:
     flavours = np.asarray(flavours)
     event_numbers = np.asarray(event_numbers)
     jet_pt = np.asarray(jet_pt)
@@ -241,7 +259,16 @@ def build_split_indices(
             continue
         candidate_mask = np.isin(inverse, reserved[name])
         candidates = valid[candidate_mask]
-        if name.endswith("train"):
+        if name == "y_test" and y_test_indices is not None:
+            selected = np.asarray(y_test_indices)
+            # The reference may select only part of the last reserved event.
+            # Keep the full event reservation so no training split can use it.
+            if (selected.shape != (requested,)
+                    or not np.issubdtype(selected.dtype, np.integer)
+                    or len(np.unique(selected)) != requested
+                    or not np.isin(selected, candidates, assume_unique=True).all()):
+                raise ValueError("Reference Y-test indices do not match the reserved test events")
+        elif name.endswith("train"):
             candidate_labels = labels[candidate_mask]
             selected = _sample_kinematic_matched(
                 config, candidates, candidate_labels, jet_pt, jet_eta,
@@ -304,6 +331,13 @@ def generate_split_bundle(config, *, force: bool = False) -> ParallelRefineSplit
     if index_path.exists() and manifest_path.exists() and not force:
         return load_split_bundle(output, config=config)
 
+    request = _split_request(config)
+    y_test_indices = None
+    if reference := request.get("y_test_reference"):
+        bundle = load_split_bundle(reference["split_dir"])
+        if bundle.summary["index_sha256"]["y_test"] != reference["index_sha256"]:
+            raise ValueError("Reference Y-test split changed while preparing data")
+        y_test_indices = bundle.y_test
     with h5py.File(config.train_file, "r") as handle:
         jets = handle["jets"]
         fields = (
@@ -313,8 +347,8 @@ def generate_split_bundle(config, *, force: bool = False) -> ParallelRefineSplit
         values = _read_fields(jets, fields, 0, _row_count(jets, fields[0]))
     result = build_split_indices(
         config, values[fields[0]], values[fields[1]],
-        values[fields[2]], values[fields[3]])
-    result.summary["request"] = _split_request(config)
+        values[fields[2]], values[fields[3]], y_test_indices=y_test_indices)
+    result.summary["request"] = request
     output.mkdir(parents=True, exist_ok=True)
     _save_cache_atomic(str(index_path), result.arrays)
     temporary = output / ".split_manifest.json.tmp"
