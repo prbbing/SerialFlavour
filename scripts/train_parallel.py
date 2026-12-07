@@ -71,107 +71,79 @@ def _plot_training_history(history, output_directory):
     plt.close(figure)
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", required=True)
-    parser.add_argument("--seed", type=int, action="append")
-    parser.add_argument(
-        "--patience", type=_positive_int, default=100,
-        help=("Stop after this many consecutive epochs without a lower "
-              "validation jet cross-entropy (default: 100, which does not "
-              "stop early for the standard 100-epoch configuration)."))
-    parser.add_argument(
-        "--skip-complete", action="store_true",
-        help="Skip a seed when its configured checkpoint already exists.")
-    args = parser.parse_args(argv)
-    study = load_study_config(args.config)
-    print(f"experiment_manifest={write_experiment_manifest(study)}")
-    selected = study.selected_seeds(args.seed)
+def _train_seed(study, run, output, *, patience):
+    resolved = materialize_parallel_config(study, run, stage="parallel")
+    print(
+        f"train Parallel seed={run.seed} output_name={run.output_name} "
+        f"config={resolved}")
+    config = active_parallel_config(study, run, stage="parallel")
+    output.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(output / "config.json", config._raw)
+    bundle = load_split_bundle(config.split_dir, config=config)
+    write_json_atomic(output / "split_manifest.json", bundle.summary)
 
-    for run in selected:
-        output = study.parallel_directory(run)
-        marker = output / "last.pt"
-        if marker.exists():
-            if args.skip_complete:
-                print(f"skip seed={run.seed}: {marker}")
-                continue
-            raise FileExistsError(
-                f"configured completion marker already exists: {marker}; "
-                "use --skip-complete or choose another output_name")
-        if output.exists() and any(output.iterdir()):
-            raise FileExistsError(
-                f"refusing to mix with partial output directory: {output}")
-        resolved = materialize_parallel_config(study, run, stage="parallel")
+    device = choose_device(config)
+    seed_everything(
+        config.seed, [device.index] if device.type == "cuda" else ())
+    train_loader, _ = create_loader(
+        config, "a_train", progress=True)
+    val_loader, _ = create_loader(
+        config, "a_val", shuffle=False, progress=True)
+    raw_model = build_parallel(config).to(device)
+    parameter_count = int(sum(parameter.numel() for parameter in raw_model.parameters()))
+    print(f"Parallel seed={run.seed} parameters={parameter_count:,}")
+    model = raw_model
+    if config.torch_compile and device.type == "cuda":
+        model = torch.compile(raw_model, mode=config.torch_compile_mode)
         print(
-            f"train Parallel seed={run.seed} output_name={run.output_name} "
-            f"config={resolved}")
-        config = active_parallel_config(study, run, stage="parallel")
-        output.mkdir(parents=True, exist_ok=True)
-        write_json_atomic(output / "config.json", config._raw)
-        bundle = load_split_bundle(config.split_dir, config=config)
-        write_json_atomic(output / "split_manifest.json", bundle.summary)
-
-        device = choose_device(config)
-        seed_everything(
-            config.seed, [device.index] if device.type == "cuda" else ())
-        train_loader, _ = create_loader(
-            config, "a_train", progress=True)
-        val_loader, _ = create_loader(
-            config, "a_val", shuffle=False, progress=True)
-        raw_model = build_parallel(config).to(device)
-        parameter_count = int(sum(parameter.numel() for parameter in raw_model.parameters()))
-        print(f"Parallel seed={run.seed} parameters={parameter_count:,}")
-        model = raw_model
-        if config.torch_compile and device.type == "cuda":
-            model = torch.compile(raw_model, mode=config.torch_compile_mode)
-            print(
-                f"Parallel seed={run.seed} torch.compile mode="
-                f"{config.torch_compile_mode}")
-        optimiser = torch.optim.AdamW(
-            raw_model.parameters(), lr=config.lr,
-            weight_decay=config.weight_decay)
-        scheduler, scheduler_config = create_lr_scheduler(
-            optimiser, getattr(config, "lr_scheduler", None), default_patience=8)
-        scheduler_metadata = {
-            "config": scheduler_config, "metric": "a_val.jet_cross_entropy"}
-        origin_criterion = nn.CrossEntropyLoss(
-            ignore_index=-1,
-            weight=origin_class_weights(config, device))
-        jet_criterion = nn.CrossEntropyLoss(
-            weight=jet_class_weights(config, device))
-        loss_fn = lambda model_output, batch: parallel_losses(
-            model_output, batch, config, jet_criterion, origin_criterion,
-            dense_pair=config.dense_pair_loss)
-        tensorboard_dir = output / config.tensorboard_subdir
-        writer = (
-            create_tensorboard_writer(tensorboard_dir)
-            if config.tensorboard_enabled else None)
-        history = []
-        best_jet = float("inf")
-        best_total = float("inf")
-        best_jet_epoch = None
-        best_total_epoch = None
-        stale_jet_epochs = 0
-        stopped_early = False
-        history_metadata = {
-            "stage": "parallel",
-            "experiment_name": study.experiment_name,
-            "parallel_output_name": run.output_name,
-            "seed": run.seed,
-            "train_split": "a_train",
-            "validation_split": "a_val",
-            "model_parameters": parameter_count,
-            "validation_samples": int(len(val_loader.dataset)),
-            "checkpoint_policy": {
-                "best_jet.pt": "minimum validation jet cross-entropy",
-                "best_total.pt": "minimum validation total loss",
-            },
-            "early_stopping": {
-                "metric": "minimum validation jet cross-entropy",
-                "patience": args.patience,
-            },
-            "lr_scheduler": scheduler_metadata,
-        }
+            f"Parallel seed={run.seed} torch.compile mode="
+            f"{config.torch_compile_mode}")
+    optimiser = torch.optim.AdamW(
+        raw_model.parameters(), lr=config.lr,
+        weight_decay=config.weight_decay)
+    scheduler, scheduler_config = create_lr_scheduler(
+        optimiser, getattr(config, "lr_scheduler", None), default_patience=8)
+    scheduler_metadata = {
+        "config": scheduler_config, "metric": "a_val.jet_cross_entropy"}
+    origin_criterion = nn.CrossEntropyLoss(
+        ignore_index=-1,
+        weight=origin_class_weights(config, device))
+    jet_criterion = nn.CrossEntropyLoss(
+        weight=jet_class_weights(config, device))
+    loss_fn = lambda model_output, batch: parallel_losses(
+        model_output, batch, config, jet_criterion, origin_criterion,
+        dense_pair=config.dense_pair_loss)
+    tensorboard_dir = output / config.tensorboard_subdir
+    writer = (
+        create_tensorboard_writer(tensorboard_dir)
+        if config.tensorboard_enabled else None)
+    history = []
+    best_jet = float("inf")
+    best_total = float("inf")
+    best_jet_epoch = None
+    best_total_epoch = None
+    stale_jet_epochs = 0
+    stopped_early = False
+    history_metadata = {
+        "stage": "parallel",
+        "experiment_name": study.experiment_name,
+        "parallel_output_name": run.output_name,
+        "seed": run.seed,
+        "train_split": "a_train",
+        "validation_split": "a_val",
+        "model_parameters": parameter_count,
+        "validation_samples": int(len(val_loader.dataset)),
+        "checkpoint_policy": {
+            "best_jet.pt": "minimum validation jet cross-entropy",
+            "best_total.pt": "minimum validation total loss",
+        },
+        "early_stopping": {
+            "metric": "minimum validation jet cross-entropy",
+            "patience": patience,
+        },
+        "lr_scheduler": scheduler_metadata,
+    }
+    try:
         for epoch in range(1, config.epochs + 1):
             epoch_start = time.perf_counter()
             model.train()
@@ -247,60 +219,100 @@ def main(argv=None):
                 f"val_jet={validation['jet']:.6f} "
                 f"lr={lr_update['lr']:.6g} lr_next={lr_update['lr_next']:.6g}")
             if (
-                    stale_jet_epochs >= args.patience
+                    stale_jet_epochs >= patience
                     and epoch < config.epochs):
                 stopped_early = True
                 print(
                     f"early stop seed={run.seed} epoch={epoch} "
-                    f"patience={args.patience} "
+                    f"patience={patience} "
                     f"best_jet_epoch={best_jet_epoch} "
                     f"best_jet={best_jet:.6f}")
                 break
+    finally:
         if writer is not None:
             writer.close()
-        torch.save(raw_model.state_dict(), output / "last.pt")
-        _plot_training_history(history, output)
-        write_json_atomic(output / "run_manifest.json", {
-            "model": "parallel",
-            "experiment_config": str(study.path),
-            "experiment_config_sha256": study.source_sha256,
-            "experiment_markers": study.experiment_markers,
-            "parallel_seed": run.seed,
-            "parallel_output_name": run.output_name,
-            "checkpoint_policy": history_metadata["checkpoint_policy"],
-            "lr_scheduler": scheduler_metadata,
-            "parameters": parameter_count,
-            "training_summary": {
-                "epochs_completed": len(history),
-                "best_jet_epoch": best_jet_epoch,
-                "best_jet_loss": best_jet,
-                "best_total_epoch": best_total_epoch,
-                "best_total_loss": best_total,
-                "wall_seconds": sum(row["epoch_seconds"] for row in history),
-                "train_samples": int(len(train_loader.dataset)),
-                "validation_samples": int(len(val_loader.dataset)),
-            },
-            "early_stopping": {
-                "metric": "minimum validation jet cross-entropy",
-                "patience": args.patience,
-                "stopped_early": stopped_early,
-                "stale_jet_epochs": stale_jet_epochs,
-            },
-            "artifacts": {
-                "config": "config.json",
-                "split_manifest": "split_manifest.json",
-                "training_history_json": "training_history.json",
-                "training_history_csv": "training_history.csv",
-                "training_history_png": "training_history.png",
-                "tensorboard": (
-                    str(tensorboard_dir.relative_to(output))
-                    if config.tensorboard_enabled else None),
-                "best_jet_checkpoint": "best_jet.pt",
-                "best_total_checkpoint": "best_total.pt",
-                "last_checkpoint": "last.pt",
-            },
-            "config": config._raw,
-        })
+    _plot_training_history(history, output)
+    write_json_atomic(output / "run_manifest.json", {
+        "model": "parallel",
+        "experiment_config": str(study.path),
+        "experiment_config_sha256": study.source_sha256,
+        "experiment_markers": study.experiment_markers,
+        "parallel_seed": run.seed,
+        "parallel_output_name": run.output_name,
+        "checkpoint_policy": history_metadata["checkpoint_policy"],
+        "lr_scheduler": scheduler_metadata,
+        "parameters": parameter_count,
+        "training_summary": {
+            "epochs_completed": len(history),
+            "best_jet_epoch": best_jet_epoch,
+            "best_jet_loss": best_jet,
+            "best_total_epoch": best_total_epoch,
+            "best_total_loss": best_total,
+            "wall_seconds": sum(row["epoch_seconds"] for row in history),
+            "train_samples": int(len(train_loader.dataset)),
+            "validation_samples": int(len(val_loader.dataset)),
+        },
+        "early_stopping": {
+            "metric": "minimum validation jet cross-entropy",
+            "patience": patience,
+            "stopped_early": stopped_early,
+            "stale_jet_epochs": stale_jet_epochs,
+        },
+        "artifacts": {
+            "config": "config.json",
+            "split_manifest": "split_manifest.json",
+            "training_history_json": "training_history.json",
+            "training_history_csv": "training_history.csv",
+            "training_history_png": "training_history.png",
+            "tensorboard": (
+                str(tensorboard_dir.relative_to(output))
+                if config.tensorboard_enabled else None),
+            "best_jet_checkpoint": "best_jet.pt",
+            "best_total_checkpoint": "best_total.pt",
+            "last_checkpoint": "last.pt",
+        },
+        "config": config._raw,
+    })
+    marker = output / "last.pt"
+    pending = marker.with_suffix(".pt.pending")
+    try:
+        torch.save(raw_model.state_dict(), pending)
+        pending.replace(marker)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--seed", type=int, action="append")
+    parser.add_argument(
+        "--patience", type=_positive_int, default=100,
+        help=("Stop after this many consecutive epochs without a lower "
+              "validation jet cross-entropy (default: 100, which does not "
+              "stop early for the standard 100-epoch configuration)."))
+    parser.add_argument(
+        "--skip-complete", action="store_true",
+        help="Skip a seed when its configured checkpoint already exists.")
+    args = parser.parse_args(argv)
+    study = load_study_config(args.config)
+    print(f"experiment_manifest={write_experiment_manifest(study)}")
+    selected = study.selected_seeds(args.seed)
+
+    for run in selected:
+        output = study.parallel_directory(run)
+        marker = output / "last.pt"
+        if marker.exists():
+            if args.skip_complete:
+                print(f"skip seed={run.seed}: {marker}")
+                continue
+            raise FileExistsError(
+                f"configured completion marker already exists: {marker}; "
+                "use --skip-complete or choose another output_name")
+        if output.exists() and any(output.iterdir()):
+            raise FileExistsError(
+                f"refusing to mix with partial output directory: {output}")
+        _train_seed(study, run, output, patience=args.patience)
     return 0
 
 

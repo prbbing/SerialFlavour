@@ -66,6 +66,21 @@ def create_tabular_loader(
         worker_init_fn=seed_dataloader_worker)
 
 
+def tabular_batch_inputs(batch):
+    values, target = batch
+    return (values,), target
+
+
+def build_refiner_classifier(input_dim, hidden_dims, dropout, n_classes):
+    layers = []
+    current = input_dim
+    for width in hidden_dims:
+        layers.extend([nn.Linear(current, int(width)), nn.ReLU(), nn.Dropout(dropout)])
+        current = int(width)
+    layers.append(nn.Linear(current, n_classes))
+    return nn.Sequential(*layers)
+
+
 class TabularDNN(nn.Module):
     def __init__(
             self, input_dim: int, hidden_dims, dropout: float,
@@ -73,15 +88,7 @@ class TabularDNN(nn.Module):
         super().__init__()
         self.register_buffer("mean", torch.as_tensor(mean, dtype=torch.float32))
         self.register_buffer("std", torch.as_tensor(std, dtype=torch.float32))
-        layers = []
-        current = input_dim
-        for width in hidden_dims:
-            layers.extend([
-                nn.Linear(current, int(width)), nn.ReLU(), nn.Dropout(dropout),
-            ])
-            current = int(width)
-        layers.append(nn.Linear(current, n_classes))
-        self.classifier = nn.Sequential(*layers)
+        self.classifier = build_refiner_classifier(input_dim, hidden_dims, dropout, n_classes)
 
     def forward(self, values):
         return self.classifier((values - self.mean) / self.std)
@@ -106,11 +113,11 @@ def load_dnn(directory: str | Path, device: torch.device):
     directory = Path(directory)
     description = json.loads(
         (directory / "model.json").read_text(encoding="utf-8"))
-    normalization = np.load(directory / "normalization.npz")
-    model = TabularDNN(
-        description["input_dim"], description["hidden_dims"],
-        description["dropout"], normalization["mean"], normalization["std"],
-        description["n_classes"]).to(device)
+    with np.load(directory / "normalization.npz") as normalization:
+        model = TabularDNN(
+            description["input_dim"], description["hidden_dims"],
+            description["dropout"], normalization["mean"], normalization["std"],
+            description["n_classes"]).to(device)
     model.load_state_dict(torch.load(
         directory / "best_dnn.pt", map_location=device, weights_only=True))
     model.eval()

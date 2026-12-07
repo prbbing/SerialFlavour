@@ -49,8 +49,11 @@ def test_weighted_loss_cannot_reuse_historical_unweighted_manifest(tmp_path):
 
 
 @pytest.mark.parametrize("kind", ["dnn", "graph"])
-def test_real_downstream_training_and_validation_use_weighted_ce(tmp_path, monkeypatch, kind):
+@pytest.mark.parametrize("fail_validation_export", [False, True])
+def test_real_downstream_training_and_validation_use_weighted_ce(
+        tmp_path, monkeypatch, kind, fail_validation_export):
     from scripts import train_dnn, train_graph_refiner
+    from src.parallel_refine import refiner_training
     module = train_dnn if kind == "dnn" else train_graph_refiner
     loss_metadata = {
         "name": "weighted_cross_entropy", "class_weights": [3, 1, 2],
@@ -76,8 +79,16 @@ def test_real_downstream_training_and_validation_use_weighted_ce(tmp_path, monke
         track_embedding=np.zeros((6, 2, 2)))
     monkeypatch.setattr(module, "load_frozen_cache", lambda *args: cache)
     monkeypatch.setattr(module, "fit_normalization", lambda *args: (np.zeros(2), np.ones(2)))
-    monkeypatch.setattr(module, "probability_metrics", lambda *args: {})
-    monkeypatch.setattr(module, "_device", lambda *args: torch.device("cpu"))
+    marker = output / ("last_dnn.pt" if kind == "dnn" else "last_graph_refiner.pt")
+
+    def validation_metrics(*args):
+        assert not marker.exists()
+        if fail_validation_export:
+            raise RuntimeError("validation export failed")
+        return {}
+
+    monkeypatch.setattr(refiner_training, "probability_metrics", validation_metrics)
+    monkeypatch.setattr(module, "choose_device", lambda *args: torch.device("cpu"))
 
     class Model(torch.nn.Linear):
         def forward(self, context, *args):
@@ -110,7 +121,16 @@ def test_real_downstream_training_and_validation_use_weighted_ce(tmp_path, monke
         monkeypatch.setattr(module, "create_graph_loader", lambda *args, **kwargs: [batch])
         recipe = "FG2"
 
+    if fail_validation_export:
+        with pytest.raises(RuntimeError, match="validation export failed"):
+            module._train_one(study, run, recipe, 1, skip_complete=False)
+        assert not marker.exists()
+        assert not marker.with_suffix(".pt.pending").exists()
+        assert not (output / "run_manifest.json").exists()
+        return
+
     module._train_one(study, run, recipe, 1, skip_complete=False)
+    assert marker.is_file()
     for name, parameter in reference.named_parameters():
         torch.testing.assert_close(gradients[name], parameter.grad)
     with torch.no_grad():
@@ -128,3 +148,25 @@ def test_real_downstream_training_and_validation_use_weighted_ce(tmp_path, monke
     metrics = json.loads((output / "validation_metrics.json").read_text())
     assert metrics["weighted_cross_entropy"] == pytest.approx(expected_val)
     assert metrics["loss"] == loss_metadata
+
+
+def test_tabular_cli_defaults_to_tabular_recipes(monkeypatch, tmp_path):
+    from scripts import train_dnn
+
+    run = SimpleNamespace(seed=1, output_name="parallel_seed1")
+    study = SimpleNamespace(
+        data={"sizes": {"b_train": 6}},
+        refiners={"recipes": ["DNN-embed", "DNN-graph", "DNN-origin"]},
+        selected_seeds=lambda _: (run,), selected_downstream_seeds=lambda _: (2,))
+    monkeypatch.setattr(train_dnn, "load_study_config", lambda _: study)
+    monkeypatch.setattr(train_dnn, "write_experiment_manifest", lambda _: tmp_path / "manifest.json")
+    selected = []
+
+    def record_recipe(study, run, recipe, seed, *, skip_complete):
+        selected.append((recipe, seed))
+
+    monkeypatch.setattr(train_dnn, "_train_one", record_recipe)
+    assert train_dnn.main(["--config", "study.json"]) == 0
+    assert selected == [("DNN-embed", 2), ("DNN-origin", 2)]
+    assert train_dnn.main(["--config", "study.json", "--recipe", "F1_embed"]) == 0
+    assert selected[-1] == ("DNN-embed", 2)

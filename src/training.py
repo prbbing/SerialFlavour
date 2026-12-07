@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import csv
 import json
 from pathlib import Path
 
 import torch
-import torch.nn as nn
 
 from src.losses import (
     classification_class_weights, pair_vertex_loss, pair_vertex_loss_dense)
@@ -20,7 +20,7 @@ def create_tensorboard_writer(log_dir: str | Path):
     except ImportError as error:
         raise RuntimeError(
             "TensorBoard logging is enabled but unavailable. Install it with "
-            "`pip install tensorboard`, or disable parallel.training.tensorboard."
+            "`pip install tensorboard`, or set tensorboard.enabled to false in the training configuration."
         ) from error
     return SummaryWriter(str(log_dir))
 
@@ -47,9 +47,10 @@ def log_tensorboard_scalars(writer, *, step: int, scalars: dict[str, float]) -> 
 
 
 def choose_device(config) -> torch.device:
-    if torch.cuda.is_available() and config.gpu_ids != [-1]:
-        return torch.device(f"cuda:{config.gpu_ids[0]}")
-    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if not torch.cuda.is_available():
+        return torch.device("cpu")
+    gpu_ids = config.get("gpu_ids", [-1]) if isinstance(config, Mapping) else config.gpu_ids
+    return torch.device("cuda" if gpu_ids == [-1] else f"cuda:{gpu_ids[0]}")
 
 
 def move_batch(batch, device):

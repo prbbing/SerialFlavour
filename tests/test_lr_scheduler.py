@@ -102,6 +102,7 @@ def test_scheduler_change_cannot_reuse_an_existing_experiment_identity(tmp_path)
 @pytest.mark.parametrize("kind", ["dnn", "graph"])
 def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypatch, kind):
     from scripts import train_dnn, train_graph_refiner
+    from src.parallel_refine import refiner_training
     module = train_dnn if kind == "dnn" else train_graph_refiner
     config = {
         "learning_rate": 1e-3, "weight_decay": 1e-4, "hidden_dims": [4],
@@ -123,15 +124,15 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
         track_embedding=np.zeros((6, 2, 2)))
     monkeypatch.setattr(module, "load_frozen_cache", lambda *args: cache)
     monkeypatch.setattr(module, "fit_normalization", lambda *args: (np.zeros(2), np.ones(2)))
-    monkeypatch.setattr(module, "probability_metrics", lambda *args: {})
-    monkeypatch.setattr(module, "_device", lambda *args: torch.device("cpu"))
+    monkeypatch.setattr(refiner_training, "probability_metrics", lambda *args: {})
+    monkeypatch.setattr(module, "choose_device", lambda *args: torch.device("cpu"))
     features, labels = torch.randn(6, 2), torch.tensor(cache.labels, dtype=torch.long)
-    def evaluate(model, loader, device, *, criterion, collect=True):
+    def evaluate(model, loader, device, *, criterion, batch_inputs, collect=True):
         result = {"loss": 1.0, "accuracy": 1 / 3}
         if collect:
             result.update(labels=cache.labels, probabilities=np.full((6, 3), 1 / 3))
         return result
-    monkeypatch.setattr(module, "_evaluate", evaluate)
+    monkeypatch.setattr(refiner_training, "evaluate_refiner", evaluate)
     if kind == "dnn":
         monkeypatch.setattr(module, "create_tabular_loader", lambda *args, **kwargs: [(features, labels)])
         recipe = "F1_embed"
@@ -158,6 +159,11 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
     assert manifest["training_summary"]["best_epoch"] == 1
     assert manifest["lr_scheduler"]["metric"] == "b_val.weighted_cross_entropy"
     assert payload["lr_scheduler"]["config"]["patience"] == 4
+    best_name, last_name = (("best_dnn.pt", "last_dnn.pt") if kind == "dnn" else
+                            ("best_graph_refiner.pt", "last_graph_refiner.pt"))
+    best = torch.load(output / best_name, weights_only=True)
+    last = torch.load(output / last_name, weights_only=True)
+    assert any(not torch.equal(best[name], last[name]) for name in best)
 
 
 def test_parallel_trainer_monitors_jet_loss_and_preserves_best_checkpoint(tmp_path, monkeypatch):
@@ -200,8 +206,12 @@ def test_parallel_trainer_monitors_jet_loss_and_preserves_best_checkpoint(tmp_pa
         # Total keeps improving; only jet CE should trigger decay.
         return {"total": 2.0 / call, "jet": 1.0, "origin": 0.0, "pair": 0.0, "jet_accuracy": 1 / 3}
     monkeypatch.setattr(module, "evaluate_loss", evaluate)
-    monkeypatch.setattr(module, "_plot_training_history", lambda *args: None)
+    def plot_history(*args):
+        assert not (output / "last.pt").exists()
+
+    monkeypatch.setattr(module, "_plot_training_history", plot_history)
     assert module.main(["--config", "test", "--seed", "1"]) == 0
+    assert (output / "last.pt").is_file()
     payload = json.loads((output / "training_history.json").read_text())
     rows = payload["epochs"]
     assert rows[9]["lr"] == 1e-3 and rows[9]["lr_next"] == 5e-4

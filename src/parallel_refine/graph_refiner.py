@@ -19,6 +19,7 @@ from torch.utils.data import DataLoader, Dataset
 from src.parallel_refine.cache import FrozenFeatureCache
 from src.parallel_refine.config import (
     GRAPH_107_RECIPE, canonical_graph_overrides, graph_node_source)
+from src.parallel_refine.downstream import build_refiner_classifier
 from src.parallel_refine.graph_cache import GraphFeatureCache
 from src.refiner_names import canonical_refiner_name
 
@@ -99,6 +100,10 @@ def create_graph_loader(table, graph, context_columns, recipe, *, batch_size,
         generator=dataloader_generator(seed), worker_init_fn=seed_dataloader_worker)
 
 
+def graph_batch_inputs(batch):
+    return (batch["context"], batch["node_values"], batch["pair_probs"], batch["track_mask"]), batch["y"]
+
+
 class WeightedPairMessageLayer(nn.Module):
     """Directed, scalar-edge message passing without a B×K×K×H tensor."""
 
@@ -162,14 +167,9 @@ class GraphDNNRefiner(nn.Module):
         self.encoder = PairGraphEncoder(
             node_dim, graph_config["hidden_dim"], graph_config["num_layers"],
             graph_config["output_dim"], graph_config["dropout"])
-        layers = []
-        current = context_dim + graph_config["output_dim"]
-        for width in graph_config["hidden_dims"]:
-            layers.extend([nn.Linear(current, int(width)), nn.ReLU(),
-                           nn.Dropout(graph_config["dropout"])])
-            current = int(width)
-        layers.append(nn.Linear(current, n_classes))
-        self.classifier = nn.Sequential(*layers)
+        self.classifier = build_refiner_classifier(
+            context_dim + graph_config["output_dim"], graph_config["hidden_dims"],
+            graph_config["dropout"], n_classes)
 
     def forward(self, context, node_values, pair_probs, track_mask):
         graph = self.encoder(node_values, pair_probs, track_mask)
@@ -195,11 +195,11 @@ def save_graph_description(path, *, recipe, context_columns, context_names,
 def load_graph_refiner(directory, device):
     directory = Path(directory)
     description = json.loads((directory / "model.json").read_text(encoding="utf-8"))
-    normalization = np.load(directory / "normalization.npz")
-    model = GraphDNNRefiner(
-        len(description["context_columns"]), description["node_dim"],
-        description["graph_config"], normalization["mean"], normalization["std"],
-        description["n_classes"]).to(device)
+    with np.load(directory / "normalization.npz") as normalization:
+        model = GraphDNNRefiner(
+            len(description["context_columns"]), description["node_dim"],
+            description["graph_config"], normalization["mean"], normalization["std"],
+            description["n_classes"]).to(device)
     model.load_state_dict(torch.load(
         directory / "best_graph_refiner.pt", map_location=device, weights_only=True))
     model.eval()
