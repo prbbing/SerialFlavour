@@ -16,15 +16,16 @@ from paper_style import publication_style
 from pipeline_common import FIGURE, read_json, sha
 
 
-def draw(payload, figure_name):
+def draw(payload, figure_name, *, working_points=original.WORKING_POINTS, recipes=(original.MODEL,)):
     plt.rcdefaults()
-    full, _ = original.draw(payload)
+    full, _ = original.draw(payload, working_points=working_points, recipes=recipes)
     # Keep the paper figure's scale after filtering the width references.
     limits = [ax.get_ylim() for ax in full.axes]
     plt.close(full)
 
     references = [row for row in payload['reference_lines'] if row['parameter_label'] == '122k']
-    fig, options = original.draw({**payload, 'reference_lines': references})
+    fig, options = original.draw({**payload, 'reference_lines': references},
+                                 working_points=working_points, recipes=recipes)
     publication_style(fig, figure_name)
     for ax, ylim in zip(fig.axes, limits, strict=True):
         ax.set_ylim(ylim)

@@ -32,9 +32,10 @@ def prepare_data():
     return data, [source]
 
 
-def draw(data):
+def draw(data, *, working_points=WORKING_POINTS, recipes=(MODEL,)):
     fig, options = BASE.draw(
-        data, recipes=(MODEL,), working_points=WORKING_POINTS,
+        data, recipes=recipes, working_points=working_points,
+        marker_overrides={'F1': ('s', .24)},
         fixed_upstream_reuse=True, show_reuse_baseline=False,
     )
     fig.set_size_inches(21, 7.2)
