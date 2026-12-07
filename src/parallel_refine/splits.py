@@ -7,12 +7,16 @@ import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import h5py
 import numpy as np
 
-from src.data import _read_fields, _require_fields, _row_count, _save_cache_atomic
+from src.data import (
+    _block_slices, _normalise_indices, _read_fields, _require_fields,
+    _row_count, _save_cache_atomic,
+)
 
 
 SPLIT_VERSION = "parallel_refine_event_v2"
@@ -376,3 +380,138 @@ def load_split_bundle(
         if _hash(values) != summary["index_sha256"][name]:
             raise ValueError(f"split index hash mismatch for {name}")
     return ParallelRefineSplits(arrays, summary)
+
+
+def read_jet_fields(jets, fields, indices):
+    n_rows = _row_count(jets, fields[0])
+    indices = _normalise_indices(indices, n_rows)
+    blocks = {field: [] for field in fields}
+    for first, last, start, stop in _block_slices(indices, n_rows, 1, 65536):
+        values = _read_fields(jets, fields, start, stop)
+        local = indices[first:last] - start
+        for field in fields:
+            blocks[field].append(values[field][local])
+    return tuple(np.concatenate(blocks[field]) for field in fields)
+
+
+def _select_reused_events(config, parent, rng_seed):
+    event_field = "eventNumber"
+    flavour_field = "HadronConeExclTruthLabelID"
+    with h5py.File(config.train_file, "r") as handle:
+        jets = handle["jets"]
+        train_events, flavours = read_jet_fields(
+            jets, (event_field, flavour_field), parent.a_train)
+        events, inverse, counts = np.unique(
+            train_events, return_inverse=True, return_counts=True)
+        event_sets = {"a_train": events}
+        for name in ("a_val", "y_test"):
+            (rows,) = read_jet_fields(jets, (event_field,), parent.arrays[name])
+            event_sets[name] = np.unique(rows)
+    for name, event_ids in event_sets.items():
+        if _hash(event_ids) != parent.summary["event_sha256"][name]:
+            raise ValueError(f"Parent event hash mismatch for {name}")
+
+    order = np.random.default_rng(rng_seed).permutation(events.size)
+    cumulative = np.cumsum(counts[order])
+    prefix = int(np.searchsorted(cumulative, config.b_train, side="right"))
+    deficit = config.b_train - (int(cumulative[prefix - 1]) if prefix else 0)
+    tail = order[prefix:]
+    singletons = tail[counts[tail] == 1][:deficit]
+    if len(singletons) != deficit:
+        raise ValueError("Cannot reach the requested jet count using whole events")
+    chosen = np.zeros(events.size, dtype=bool)
+    chosen[order[:prefix]] = True
+    chosen[singletons] = True
+    mask = chosen[inverse]
+    selected_events = events[chosen]
+    selected_flavours = flavours[mask]
+    metadata = {
+        "rng_seed": rng_seed,
+        "parent_index_sha256": {
+            name: parent.summary["index_sha256"][name] for name in event_sets
+        },
+        "selected_flavour_counts": {
+            str(flavour): int(np.count_nonzero(selected_flavours == flavour))
+            for flavour in config.flavour_to_label
+        },
+        "validation_event_overlap": int(np.intersect1d(
+            selected_events, event_sets["a_val"], assume_unique=True).size),
+        "y_test_event_overlap": int(np.intersect1d(
+            selected_events, event_sets["y_test"], assume_unique=True).size),
+    }
+    return parent.a_train[mask], selected_events, metadata
+
+
+def prepare_reused_split(config, selection) -> ParallelRefineSplits:
+    """Publish a pinned whole-event subset of upstream A-train as B-train."""
+    request = _split_request(config)
+    parent_path = Path(selection["parent_split_dir"])
+    destination = Path(config.split_dir)
+    if destination.resolve() == parent_path.resolve():
+        raise ValueError("Derived split needs a separate directory")
+    parent = load_split_bundle(parent_path)
+    parent_request = {**request, "sizes": {
+        **request["sizes"], "b_train": selection.get("parent_b_train", 0),
+    }}
+    if parent.summary["request"] != parent_request:
+        raise ValueError("Parent split does not match the upstream data settings")
+    if not np.array_equal(parent.a_val, parent.b_val):
+        raise ValueError("Expected the original shared validation split")
+
+    if "file" in selection:
+        with np.load(selection["file"], allow_pickle=False) as sample:
+            indices = sample["jet_indices"]
+            events = sample["event_numbers"]
+            metadata = json.loads(sample["metadata_json"].item())
+    else:
+        indices, events, metadata = _select_reused_events(
+            config, parent, selection["rng_seed"])
+    if (_hash(indices) != selection["jet_index_sha256"]
+            or _hash(events) != selection["event_sha256"]):
+        raise ValueError("Refiner sample differs from the pinned event selection")
+    if (len(indices) != config.b_train
+            or not np.isin(indices, parent.a_train, assume_unique=True).all()):
+        raise ValueError("Refiner train must be the configured subset of upstream train")
+    source_hashes = parent.summary["index_sha256"]
+    if (metadata["parent_index_sha256"]
+            != {key: source_hashes[key] for key in ("a_train", "a_val", "y_test")}
+            or metadata["validation_event_overlap"] != 0
+            or metadata["y_test_event_overlap"] != 0):
+        raise ValueError("Refiner selection provenance does not match the parent split")
+
+    arrays = {**parent.arrays, "b_train": indices}
+    summary = parent.summary
+    summary["request"] = request
+    summary["selected_jets"]["b_train"] = len(indices)
+    summary["unique_events"]["b_train"] = len(events)
+    summary["class_counts"]["b_train"] = {
+        config.jet_class_names[label]: metadata["selected_flavour_counts"][str(flavour)]
+        for flavour, label in config.flavour_to_label.items()
+    }
+    summary["index_sha256"]["b_train"] = selection["jet_index_sha256"]
+    summary["event_sha256"]["b_train"] = selection["event_sha256"]
+    # Since B is a subset of A, its overlap with the parent's holdouts is zero.
+    summary["overlaps"]["a_train_b_train"] = {
+        "jet_overlap": len(indices), "event_overlap": len(events),
+    }
+    summary["refiner_train_selection"] = {
+        **selection, "parent": "a_train", "whole_events": True,
+        "rng_seed": metadata["rng_seed"],
+    }
+    if not destination.exists():
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=destination.parent) as temp:
+            pending = Path(temp) / "bundle"
+            pending.mkdir()
+            np.savez_compressed(pending / "indices.npz", **arrays)
+            (pending / "split_manifest.json").write_text(
+                json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            try:
+                pending.rename(destination)
+            except OSError:
+                if not destination.is_dir():
+                    raise
+    published = load_split_bundle(destination, config=config)
+    if published.summary != summary:
+        raise ValueError(f"Existing derived split differs from the planned split: {destination}")
+    return published

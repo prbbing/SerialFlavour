@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create config-sized event-disjoint A/B/Y splits and optional processed caches."""
+"""Prepare the configured A/B/Y splits and optional processed caches."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from src.parallel_refine.config import (
     active_parallel_config, load_study_config, materialize_parallel_config,
     write_experiment_manifest, write_json_atomic)
 from src.parallel_refine.data import default_cache_workers, load_processed_splits
-from src.parallel_refine.splits import generate_split_bundle
+from src.parallel_refine.splits import generate_split_bundle, prepare_reused_split
 
 
 def main(argv=None):
@@ -43,7 +43,11 @@ def main(argv=None):
     run = study.seeds[0]
     resolved = materialize_parallel_config(study, run, stage="data")
     config = active_parallel_config(study, run, stage="data")
-    bundle = generate_split_bundle(config, force=args.force)
+    selection = study.data.get("refiner_train_selection")
+    if selection is None:
+        bundle = generate_split_bundle(config, force=args.force)
+    else:
+        bundle = prepare_reused_split(config, selection)
     processed_splits = set(args.processed_split or bundle.arrays)
     processed = {}
     print(f"resolved_config={resolved}")

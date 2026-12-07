@@ -5,10 +5,12 @@ from pathlib import Path
 from threading import Barrier
 from types import SimpleNamespace
 
+import h5py
 import numpy as np
 import pytest
 import torch
 
+from scripts import prepare_data
 from scripts.production import run_experiment1_ex_v2_refine as runner
 from src.parallel_refine import data as processed_data
 from src.parallel_refine.cache import FrozenFeatureCache, build_feature_table
@@ -347,3 +349,80 @@ def test_private_cache_lifetime(parent, tmp_path, monkeypatch, failed_stage):
         assert not cache_workspace(root, first).exists()
         assert not cache_workspace(root, second).exists()
     assert (shared / "manifest.json").is_file()
+
+
+@pytest.mark.parametrize("saved_selection", [False, True])
+def test_prepare_data_reuses_pinned_whole_events(tmp_path, monkeypatch, saved_selection):
+    from src.parallel_refine.splits import SPLIT_VERSION, _hash, _split_request, load_split_bundle
+
+    event_numbers = np.array([20, 20, 30, 40, 50, 60, 70])
+    data_path = tmp_path / "jets.h5"
+    with h5py.File(data_path, "w") as handle:
+        jets = handle.create_group("jets")
+        jets["eventNumber"] = event_numbers
+        jets["HadronConeExclTruthLabelID"] = np.zeros(len(event_numbers), dtype=int)
+
+    split_path = tmp_path / "reuse"
+    parent_path = tmp_path / "upstream"
+    parent_path.mkdir()
+    arrays = dict(a_train=np.arange(4), a_val=np.array([4]), b_train=np.array([6]),
+                  b_val=np.array([4]), y_test=np.array([5]))
+    config = SimpleNamespace(
+        train_file=str(data_path), split_dir=str(split_path), data_seed=7,
+        flavour_to_label={0: 0}, jet_class_names=("light",),
+        kinematic_resampling={}, shared_validation=True,
+        **{name: len(rows) for name, rows in arrays.items()},
+    )
+    parent = {
+        "split_version": SPLIT_VERSION,
+        "request": _split_request(config),
+        "index_sha256": {name: _hash(rows) for name, rows in arrays.items()},
+        "event_sha256": {name: _hash(np.unique(event_numbers[rows])) for name, rows in arrays.items()},
+        "selected_jets": {name: len(rows) for name, rows in arrays.items()},
+        "unique_events": {name: len(set(event_numbers[rows])) for name, rows in arrays.items()},
+        "class_counts": {"b_train": {"light": 1}},
+        "overlaps": {"a_train_b_train": {"jet_overlap": 0, "event_overlap": 0}},
+    }
+    np.savez_compressed(parent_path / "indices.npz", **arrays)
+    (parent_path / "split_manifest.json").write_text(json.dumps(parent), encoding="utf-8")
+
+    # The seed selects the event at row 3. The saved selection uses row 2.
+    indices = np.array([2 if saved_selection else 3])
+    events = event_numbers[indices]
+    selection = dict(
+        parent_split_dir=str(parent_path), parent_b_train=1, rng_seed=7,
+        jet_index_sha256=_hash(indices), event_sha256=_hash(events),
+    )
+    if saved_selection:
+        sample = tmp_path / "pinned.npz"
+        metadata = dict(
+            rng_seed=7, selected_flavour_counts={"0": 1}, validation_event_overlap=0,
+            y_test_event_overlap=0,
+            parent_index_sha256={name: parent["index_sha256"][name]
+                                 for name in ("a_train", "a_val", "y_test")},
+        )
+        np.savez_compressed(sample, jet_indices=indices, event_numbers=events,
+                            metadata_json=json.dumps(metadata))
+        selection["file"] = str(sample)
+
+    study = SimpleNamespace(
+        path=tmp_path / "experiment.json", seeds=(1,), data={"refiner_train_selection": selection},
+        source_sha256="fixture", data_directory=tmp_path,
+    )
+    monkeypatch.setattr(prepare_data, "load_study_config", lambda _: study)
+    monkeypatch.setattr(prepare_data, "active_parallel_config", lambda *a, **kw: config)
+    monkeypatch.setattr(prepare_data, "materialize_parallel_config", lambda *a, **kw: study.path)
+    monkeypatch.setattr(prepare_data, "write_experiment_manifest", lambda _: study.path)
+
+    assert prepare_data.main(["--config", str(study.path)]) == 0
+    bundle = load_split_bundle(split_path, config=config)
+    np.testing.assert_array_equal(bundle.b_train, indices)
+    for name in ("a_train", "a_val", "b_val", "y_test"):
+        np.testing.assert_array_equal(bundle.arrays[name], arrays[name])
+    assert bundle.summary["overlaps"]["a_train_b_train"] == {"jet_overlap": 1, "event_overlap": 1}
+    assert bundle.summary["event_sha256"]["b_train"] == selection["event_sha256"]
+    assert prepare_data.main(["--config", str(study.path)]) == 0
+
+    selection["jet_index_sha256"] = "wrong"
+    with pytest.raises(ValueError, match="differs from the pinned event selection"):
+        prepare_data.main(["--config", str(study.path)])
