@@ -10,40 +10,34 @@ import json
 from pathlib import Path
 import posixpath
 import shutil
-from subprocess import CalledProcessError
 import sys
-import time
 
-from run_experiment1_ex_v2_refine import preflight, write_extension_config
-from run_experiment1_ex_v2_refiner25 import (
-    EVALUATION_SPLITS, ROOT, TRAIN_SPLITS, preflight as preflight_reuse,
-    prune_feature_caches, run_tasks,
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.production._refiner_jobs import (
+    EVALUATION_SPLITS, TRAIN_SPLITS, aggregate_path, build_phase, prune_feature_caches,
 )
-from run_experiment1_ex_v2_reuse_scan import (
-    REUSE_CONFIG_DIR, SCAN, aggregate_path, build_phase, prune_processed_train,
+from scripts.production._scheduler import (
+    MIN_FREE_GIB, cache_filesystem, run_cache_with_retries, run_tasks,
 )
+from scripts.production.fixed_reuse import REUSE_CONFIG_DIR, SCAN, prune_processed_train
+from scripts.production.matched_reuse import preflight as preflight_reuse
+from scripts.production.supplementary_refiners import preflight, write_extension_config
 from src.parallel_refine.config import (
     GRAPH_107_RECIPE, allocation_config_path, load_study_config, runtime_path)
 
 
 PERCENTS = range(5, 51, 5)
-MIN_FREE_GIB = 200
-
-
-def cache_filesystem(directory):
-    """Find the mount even before the private cache directory is created."""
-    directory = Path(directory).resolve()
-    while not directory.exists() and directory != directory.parent:
-        directory = directory.parent
-    return directory
 
 
 def campaign_name(total_m):
     return f"experiment1_ex_v2_p122k_n{total_m}m_graph107_comparison_v1"
 
 
-def plans_for(group, processed_cache, total_m=3):
-    for percent in PERCENTS:
+def plans_for(group, processed_cache, total_m=3, *, percents=PERCENTS):
+    for percent in percents:
         if group == "disjoint":
             source = allocation_config_path(total_m, 100 - percent)
         else:
@@ -67,19 +61,6 @@ def plans_for(group, processed_cache, total_m=3):
         yield percent, path, raw
 
 
-def run_cache_with_retries(task, retries, gpu):
-    """Restart a failed cache subprocess before releasing its dependent tasks."""
-    for attempt in range(retries + 1):
-        try:
-            return task.action(gpu)
-        except CalledProcessError:
-            if attempt == retries:
-                raise
-            delay = 15 * (attempt + 1)
-            print(f"Retry {attempt + 1}/{retries} in {delay}s: {task.name} on GPU {gpu}", flush=True)
-            time.sleep(delay)
-
-
 def run_allocation(study, group, log_base, gpus, retries):
     result = aggregate_path(study, GRAPH_107_RECIPE)
     preflight(study, study.seeds, "train")
@@ -88,7 +69,8 @@ def run_allocation(study, group, log_base, gpus, retries):
     tasks = [
         replace(task, action=partial(run_cache_with_retries, task, retries))
         if task.cache_build else task
-        for task in build_phase(study, GRAPH_107_RECIPE, log_base, prefetch_y_cache=True)
+        for task in build_phase(study, GRAPH_107_RECIPE, log_base,
+                                prefetch_y_cache=True, prepare_processed=True)
     ]
     if not run_tasks(tasks, gpus) or not result.is_file():
         raise RuntimeError(f"Missing completed aggregate: {result}")
@@ -129,7 +111,7 @@ def run_campaign(plans, directory, log_root, gpus, retries):
                               f"{space_path}; requires more than {MIN_FREE_GIB} GiB. "
                               f"Completed: {completed + group_completed}; failed: {len(failed)}.",
                               flush=True)
-                        return None
+                        return 1 if failed else None
                     run_allocation(study, group, log_root / group / f"b{percent:03d}", gpus, retries)
             except (OSError, ValueError, RuntimeError) as error:
                 failed.append(allocation)
@@ -145,15 +127,15 @@ def run_campaign(plans, directory, log_root, gpus, retries):
                           file=sys.stderr, flush=True)
         completed += group_completed
         print(f"Completed {group}: {group_completed}/{len(items)} allocations", flush=True)
-    if directory.is_dir():
+    if directory.is_dir() and not any(directory.iterdir()):
         try:
-            shutil.rmtree(directory)
+            directory.rmdir()
         except OSError as error:
             print(f"Cache cleanup failed for {directory}: {error}", file=sys.stderr, flush=True)
     print(f"Completed campaign: {completed} allocations; failed: {len(failed)}", flush=True)
     for allocation in failed:
         print(f"Failed allocation: {allocation}", file=sys.stderr, flush=True)
-    return 0 if completed else 1
+    return int(bool(failed))
 
 
 def run_locked_campaign(campaign, plans, cache_path, gpus, retries, wait_for_active):
@@ -176,6 +158,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--total-m", nargs="+", type=int, choices=(1, 3, 5), default=[3],
                         help="Dataset sizes, in queue order. 1M and 5M run disjoint only.")
+    parser.add_argument("--group", choices=("disjoint", "reused"),
+                        help="Run one protocol. By default 3M runs both; 1M and 5M run disjoint.")
+    parser.add_argument("--b-percent", type=int, choices=PERCENTS, action="append",
+                        help="Run one B fraction (repeat to choose several); default: 5 to 50 by 5.")
     parser.add_argument("--gpus", nargs="+", default=["0"], help="Physical GPU IDs.")
     parser.add_argument("--cache-retries", type=int, default=2,
                         help="Additional attempts for a failed B/Y cache subprocess (default: 2).")
@@ -191,6 +177,11 @@ def main(argv=None):
         parser.error("--cache-retries must be nonnegative")
     if len(set(args.total_m)) != len(args.total_m):
         parser.error("--total-m requires distinct dataset sizes")
+    if args.group == "reused" and any(size != 3 for size in args.total_m):
+        parser.error("fixed 100/0 reuse is defined only for 3M")
+    if args.b_percent and len(set(args.b_percent)) != len(args.b_percent):
+        parser.error("--b-percent requires distinct fractions")
+    percents = sorted(args.b_percent) if args.b_percent else PERCENTS
     gpus = [str(int(gpu)) for gpu in args.gpus]
 
     campaigns = []
@@ -199,8 +190,8 @@ def main(argv=None):
         parent = load_study_config(baseline, relocate_paths=False)
         campaign = campaign_name(total_m)
         cache_path = posixpath.join(parent.data["processed_cache_dir"], ".supplementary-refine", campaign)
-        groups = ("disjoint", "reused") if total_m == 3 else ("disjoint",)
-        plans = {group: list(plans_for(group, cache_path, total_m)) for group in groups}
+        groups = (args.group,) if args.group else (("disjoint", "reused") if total_m == 3 else ("disjoint",))
+        plans = {group: list(plans_for(group, cache_path, total_m, percents=percents)) for group in groups}
         campaigns.append((campaign, plans, runtime_path(cache_path)))
         print(f"{total_m}M 100/0: frozen Transformer baseline; zero downstream training jets.", flush=True)
         for group, items in plans.items():
@@ -222,9 +213,9 @@ def main(argv=None):
         status = run_locked_campaign(
             campaign, plans, cache_path, gpus, args.cache_retries, args.wait_for_active)
         if status is None:
-            return 0
+            return int(any(exit_codes))
         exit_codes.append(status)
-    return int(all(exit_codes))
+    return int(any(exit_codes))
 
 
 if __name__ == "__main__":

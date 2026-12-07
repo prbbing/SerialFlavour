@@ -1,6 +1,7 @@
-"""Supplementary runs preserve upstream identity and keep Y opt-in."""
+"""Check refiner production plans and reuse of pinned data splits."""
 
 import json
+import re
 from pathlib import Path
 from threading import Barrier
 from types import SimpleNamespace
@@ -11,10 +12,11 @@ import pytest
 import torch
 
 from scripts import prepare_data
-from scripts.production import run_experiment1_ex_v2_refine as runner
+from scripts.production import supplementary_refiners as runner
 from src.parallel_refine import data as processed_data
 from src.parallel_refine.cache import FrozenFeatureCache, build_feature_table
-from src.parallel_refine.config import GRAPH_107_RECIPE, graph_context_recipe, load_study_config
+from src.parallel_refine.config import (EXPERIMENT_CONFIG_DIR, GRAPH_107_RECIPE, GRAPH_RECIPES,
+                                        graph_context_recipe, load_study_config)
 from src.parallel_refine.graph_refiner import GraphDNNRefiner, graph_node_values, resolve_graph_config
 
 
@@ -35,21 +37,21 @@ def test_pair_statistics_ablation_changes_only_the_intended_features():
         manifest={"feature_names": table.names, "groups": table.groups},
     )
     statistics = ["pair_match_mean", "pair_match_max", "pair_match_sum"]
-    pair_with_statistics = cache.recipe_names("DNN-pair-99")
-    both_without_statistics = cache.recipe_names("F3_embed_aux_104")
+    pair_with_statistics = cache.recipe_names("DNN-pair")
+    both_without_statistics = cache.recipe_names("DNN-ori-pair-104")
     assert len(pair_with_statistics) == 99
-    assert pair_with_statistics == cache.recipe_names("F2_vertex") + statistics
+    assert pair_with_statistics == cache.recipe_names("DNN-pair-no-statistics") + statistics
     assert len(both_without_statistics) == 104
-    assert both_without_statistics + statistics == cache.recipe_names("F3_embed_aux")
+    assert both_without_statistics + statistics == cache.recipe_names("DNN-ori-pair")
     study = load_study_config(runner.allocation_config_path(3, 75))
     graph = SimpleNamespace(track_embedding=embeddings.numpy())
-    baseline = resolve_graph_config(study.refiners["graph"], graph, recipe="FG1_48d")
+    baseline = resolve_graph_config(study.refiners["graph"], graph, recipe="DNN-graph-104")
     with_statistics = resolve_graph_config(study.refiners["graph"], graph, recipe=GRAPH_107_RECIPE)
     assert with_statistics == baseline
     assert (with_statistics["num_layers"], with_statistics["hidden_dim"]) == (1, 48)
     np.testing.assert_array_equal(graph_node_values(graph, GRAPH_107_RECIPE, 0),
-                                  graph_node_values(graph, "FG1_48d", 0))
-    original_context = cache.recipe_names(graph_context_recipe("FG1_48d"))
+                                  graph_node_values(graph, "DNN-graph-104", 0))
+    original_context = cache.recipe_names(graph_context_recipe("DNN-graph-104"))
     context = cache.recipe_names(graph_context_recipe(GRAPH_107_RECIPE))
     assert context == original_context + statistics
     width = len(context)
@@ -103,7 +105,7 @@ def test_allocation_paths_match_real_configs_and_default_plan(total_m, capsys):
     for allocation, path in catalog.items():
         if allocation != 100:
             assert f"Parent config: {path}" in output
-    assert "y_test" not in output
+    assert "y_test" in output
     assert "scripts/train_parallel.py" not in output
 
 
@@ -149,7 +151,8 @@ def test_extension_preserves_parent_and_isolates_outputs(parent):
 
 
 def test_train_commands_do_not_touch_y_or_upstream():
-    commands = list(runner.commands(Path("extension.json"), 2, "train"))
+    commands = [item for group in runner.command_groups(Path("extension.json"), 2, "train", runner.RECIPES)
+                for item in group]
     assert len(commands) == 6
     for _, cmd in commands:
         assert "y_test" not in cmd
@@ -157,7 +160,8 @@ def test_train_commands_do_not_touch_y_or_upstream():
         assert "scripts/train_parallel.py" not in cmd
     for _, cmd in commands[1:]:
         assert "--skip-complete" in cmd
-    assert [label for label, _ in runner.commands(Path("x"), 2, "evaluate")] == [
+    assert [label for label, _ in (item for group in runner.command_groups(Path("x"), 2, "evaluate", runner.RECIPES)
+         for item in group)] == [
         "y_cache", "evaluate"]
 
 
@@ -171,7 +175,8 @@ def test_dry_run_writes_nothing(parent, tmp_path, monkeypatch):
 def test_training_resume_and_explicit_evaluation(parent, tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(runner, "run_command", lambda cmd, *args: calls.append(cmd))
-    args = ["--config", str(parent), "--gpus", "0", "1", "--log-base", str(tmp_path / "logs")]
+    args = ["--config", str(parent), "--gpus", "0", "1", "--log-base", str(tmp_path / "logs"),
+            "--stage", "train"]
     assert runner.main(args) == 0
     assert len(calls) == 30  # Five upstream seeds, six commands each.
     assert all("y_test" not in cmd for cmd in calls)
@@ -184,7 +189,7 @@ def test_training_resume_and_explicit_evaluation(parent, tmp_path, monkeypatch):
         runner.main([*args, "--stage", "evaluate"])
     for run in study.seeds:
         for recipe in runner.RECIPES:
-            marker = "last_graph_refiner.pt" if recipe in runner.GRAPH_RECIPES else "last_dnn.pt"
+            marker = "last_graph_refiner.pt" if recipe in GRAPH_RECIPES else "last_dnn.pt"
             for seed in study.downstream_seeds:
                 folder = study.refiner_directory(run, recipe, seed)
                 folder.mkdir(parents=True)
@@ -220,8 +225,6 @@ def test_failure_is_reported_and_other_seeds_continue(parent, monkeypatch):
 
 
 def test_two_gpus_run_five_downstream_seeds_per_recipe(parent, monkeypatch):
-    # Accept old CLI names and send the canonical names to the workers.
-    input_recipes = ("F1_double", "F2_origin", "F2_vertex", "FG1_48d")
     recipes = ("DNN-embed-double", "DNN-origin", "DNN-pair-no-statistics", "DNN-graph-104")
     concurrent = {recipe: Barrier(10, timeout=5) for recipe in recipes}
     events = []
@@ -244,8 +247,8 @@ def test_two_gpus_run_five_downstream_seeds_per_recipe(parent, monkeypatch):
     monkeypatch.setattr(runner, "run_command", simulate)
     assert runner.main([
         "--config", str(parent), "--gpus", "0", "1", "--seed", "1", "--seed", "2",
-        "--downstream-workers", "5",
-        *(arg for recipe in input_recipes for arg in ("--recipe", recipe)),
+        "--downstream-workers", "5", "--stage", "train",
+        *(arg for recipe in recipes for arg in ("--recipe", recipe)),
     ]) == 0
 
     assert len(events) == 42
@@ -311,7 +314,7 @@ def test_private_cache_lifetime(parent, tmp_path, monkeypatch, failed_stage):
             study = load_study_config(cmd[cmd.index("--config") + 1])
             run, = study.selected_seeds([seed])
             for downstream in study.downstream_seeds:
-                directory = study.refiner_directory(run, "F2_origin", downstream)
+                directory = study.refiner_directory(run, "DNN-origin", downstream)
                 directory.mkdir(parents=True, exist_ok=True)
                 (directory / "last_dnn.pt").touch()
                 (directory / "run_manifest.json").touch()
@@ -331,7 +334,7 @@ def test_private_cache_lifetime(parent, tmp_path, monkeypatch, failed_stage):
     monkeypatch.setattr(runner, "run_command", simulate)
     monkeypatch.setattr(runner, "prune_superseded_processed_caches", prune_processed)
     args = ["--config", str(parent), "--config", str(alternate), "--suffix", "test",
-            "--gpus", "0", "--recipe", "F2_origin", "--stage", "all",
+            "--gpus", "0", "--recipe", "DNN-origin", "--stage", "all",
             "--prune-after-aggregate"]
     assert runner.main(args) == int(failed_stage is not None)
     expected_aggregates = [(first, "aggregate"), (second, "aggregate")]
@@ -349,6 +352,99 @@ def test_private_cache_lifetime(parent, tmp_path, monkeypatch, failed_stage):
         assert not cache_workspace(root, first).exists()
         assert not cache_workspace(root, second).exists()
     assert (shared / "manifest.json").is_file()
+
+
+@pytest.fixture
+def launchers():
+    from scripts.production import compare_graph as graph
+    from scripts.production import matched_reuse as matched
+    from scripts.production import fixed_reuse as reuse
+    return graph, matched, reuse
+
+
+def test_fixed_reuse_defaults_to_paper_models_and_fractions(launchers, capsys):
+    _, _, reuse = launchers
+    assert reuse.main(["--dry-run"]) == 0
+    plan = capsys.readouterr().out
+    pairs = {(recipe, int(percent)) for recipe, percent in
+             re.findall(r"^(DNN-[^ ]+) \|\s*(\d+)% \|", plan, re.MULTILINE)}
+    assert pairs == {(recipe, percent) for recipe in ("DNN-embed", "DNN-ori-pair")
+                     for percent in range(10, 101, 10)}
+    assert reuse.main(["--dry-run", "--recipe", "DNN-embed", "--percent", "25"]) == 0
+    plan = capsys.readouterr().out
+    assert "DNN-embed |  25% | 525,000 jets" in plan
+    assert "DNN-ori-pair" not in plan
+
+
+def test_graph_budget_launch_only_uses_disjoint_75_25(launchers, capsys):
+    graph, _, _ = launchers
+    assert graph.main(["--dry-run", "--group", "disjoint", "--b-percent", "25"]) == 0
+    plan = capsys.readouterr().out
+    runs = [line for line in plan.splitlines() if "_graph107_comparison_v1.json" in line]
+    assert len(runs) == 1
+    assert "disjoint | 75/25 | 525,000 jets" in runs[0]
+    with pytest.raises(SystemExit) as error:
+        graph.main(["--dry-run", "--group", "reused", "--total-m", "1"])
+    assert error.value.code == 2
+
+
+def test_matched_reuse_all_includes_training_and_locked_y(launchers, capsys):
+    _, matched, _ = launchers
+    assert matched.main(["--dry-run", "--stage", "all"]) == 0
+    plan = capsys.readouterr().out
+    assert "a100_b000_refiner25.json" in plan
+    assert plan.index("Plan: train") < plan.index("Plan: evaluate")
+    assert "scripts/train_dnn.py" in plan
+    assert "scripts/evaluate.py" in plan and "--aggregate-parallel-seeds" in plan
+
+
+def test_fixed_reuse_continues_after_failure_and_keeps_unrelated_cache(launchers, tmp_path, monkeypatch):
+    _, _, reuse = launchers
+    directory = tmp_path / "cache"
+    directory.mkdir()
+    unrelated = directory / "other-ratio"
+    unrelated.touch()
+    studies = [SimpleNamespace(
+        seeds=(), experiment_markers={"variables": {"refiner_train_reuse_percent": percent}})
+        for percent in (10, 20)]
+    planned = []
+
+    def aggregate(study, recipe):
+        return tmp_path / str(study.experiment_markers["variables"]["refiner_train_reuse_percent"])
+
+    def build(study, recipe, log_base, *, prepare_processed):
+        assert not prepare_processed
+        return aggregate(study, recipe)
+
+    def run(task, gpu_ids):
+        planned.append(task.name)
+        if task.name == "10":
+            return False
+        task.touch()
+        return True
+
+    monkeypatch.setattr(reuse, "processed_directory", lambda parent: directory)
+    monkeypatch.setattr(reuse, "aggregate_path", aggregate)
+    monkeypatch.setattr(reuse, "build_phase", build)
+    monkeypatch.setattr(reuse, "run_tasks", run)
+    monkeypatch.setattr(reuse, "prune_processed_train", lambda *args: None)
+    assert reuse.run_scan(None, studies, ["0"], tmp_path / "logs", recipes=("DNN-embed",)) == 1
+    assert planned == ["10", "20"]
+    assert unrelated.is_file()
+
+
+def test_loss_grid_worker_plan_does_not_train_other_recipes_or_write_logs(tmp_path, capsys):
+    from scripts.production import _seed_worker as worker
+
+    config = sorted((EXPERIMENT_CONFIG_DIR / "loss_grid_scan").glob("*.json"))[0]
+    log_dir = tmp_path / "worker"
+    assert worker.main(["--config", str(config), "--seed", "1", "--log-dir", str(log_dir),
+                        "--select-recipe", "DNN-ori-pair", "--dry-run"]) == 0
+    plan = capsys.readouterr().out
+    assert plan.count("--recipe DNN-ori-pair") == 6  # Five training seeds and one evaluation.
+    assert "scripts/train_graph_refiner.py" not in plan
+    assert plan.count("--no-graph") == 2
+    assert not log_dir.exists()
 
 
 @pytest.mark.parametrize("saved_selection", [False, True])

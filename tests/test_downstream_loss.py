@@ -109,7 +109,7 @@ def test_real_downstream_training_and_validation_use_weighted_ce(
     if kind == "dnn":
         monkeypatch.setattr(module, "create_tabular_loader", lambda *args, **kwargs: [(features, labels)])
         monkeypatch.setattr(module, "TabularDNN", lambda *args: model)
-        recipe = "F1_embed"
+        recipe = "DNN-embed"
     else:
         monkeypatch.setattr(module, "load_graph_cache", lambda *args: cache)
         monkeypatch.setattr(module, "resolve_graph_config", lambda requested, *args, **kwargs: requested)
@@ -119,7 +119,7 @@ def test_real_downstream_training_and_validation_use_weighted_ce(
         batch = {"context": features, "y": labels, "node_values": torch.zeros(6, 2, 2),
                  "pair_probs": torch.zeros(6, 2, 2), "track_mask": torch.ones(6, 2, dtype=torch.bool)}
         monkeypatch.setattr(module, "create_graph_loader", lambda *args, **kwargs: [batch])
-        recipe = "FG2"
+        recipe = "DNN-graph-2layer"
 
     if fail_validation_export:
         with pytest.raises(RuntimeError, match="validation export failed"):
@@ -168,5 +168,15 @@ def test_tabular_cli_defaults_to_tabular_recipes(monkeypatch, tmp_path):
     monkeypatch.setattr(train_dnn, "_train_one", record_recipe)
     assert train_dnn.main(["--config", "study.json"]) == 0
     assert selected == [("DNN-embed", 2), ("DNN-origin", 2)]
-    assert train_dnn.main(["--config", "study.json", "--recipe", "F1_embed"]) == 0
+    assert train_dnn.main(["--config", "study.json", "--recipe", "DNN-embed"]) == 0
     assert selected[-1] == ("DNN-embed", 2)
+
+
+def test_refiner_artifact_directories_use_recipe_names():
+    study = load_study_config(allocation_config_path(3, 75))
+    run = study.seeds[0]
+    for name in study.refiners["recipes"]:
+        assert study.refiner_directory(run, name, 1).relative_to(
+            study.refiner_results_directory).parts == (run.output_name, name, "dnn_seed1")
+        assert study.evaluation_directory(run, name, 1).relative_to(
+            study.evaluation_results_directory).parts == (run.output_name, name, "dnn_seed1")

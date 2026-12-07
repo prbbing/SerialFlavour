@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extend the 3M disjoint allocation sweep from 45/55 through 5/95."""
+"""Extend disjoint allocation sweeps from 45/55 through 5/95."""
 
 from __future__ import annotations
 
@@ -13,21 +13,24 @@ import shutil
 import sys
 import time
 
-from run_experiment1_ex_recipe_queue import discover_external_parallels, pid_state
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-from run_experiment1_ex_v2_graph107_comparison import (
-    MIN_FREE_GIB, cache_filesystem, prune_allocation, run_cache_with_retries,
+from scripts.production import _commands
+from scripts.production._recipe_queue import discover_external_parallels, pid_state
+from scripts.production._refiner_jobs import EVALUATION_SPLITS, TRAIN_SPLITS, aggregate_path, build_phase
+from scripts.production._scheduler import (
+    MIN_FREE_GIB, Task, cache_filesystem, run_cache_with_retries,
+    run_private_command as run_command, run_tasks,
 )
-from run_experiment1_ex_v2_refine import preflight
-from run_experiment1_ex_v2_refiner25 import (
-    EVALUATION_SPLITS, ROOT, TRAIN_SPLITS, Task, run_command, run_tasks,
-)
-from run_experiment1_ex_v2_reuse_scan import aggregate_path, build_phase
+from scripts.production.compare_graph import prune_allocation
+from scripts.production.supplementary_refiners import preflight
 from src.parallel_refine.config import GRAPH_107_RECIPE, allocation_config_path, load_study_config
 
 
-REFERENCE = allocation_config_path(3, 50)
 RECIPES = ("DNN-embed", "DNN-origin", "DNN-pair", "DNN-ori-pair", GRAPH_107_RECIPE)
+SCALING_RECIPES = ("DNN-embed", "DNN-ori-pair", GRAPH_107_RECIPE)
 A_PERCENTS = range(45, 0, -5)
 UPSTREAM_SPLITS = ("a_train", "a_val")
 
@@ -77,15 +80,12 @@ def upstream_complete(study, run):
 
 
 def prepare_data(study, splits, workers, log):
-    command = ["scripts/prepare_data.py", "--config", str(study.path),
-               "--build-processed-caches", "--workers", str(workers)]
-    for split in splits:
-        command.extend(("--processed-split", split))
+    command = _commands.prepare_data(study.path, splits, workers=workers)
     run_command(command, None, log)
 
 
 def train_upstream(study, run, seed_log, retries, gpu):
-    command = ["scripts/production/run_experiment1_ex_seed.py", "--config", str(study.path),
+    command = ["scripts/production/_seed_worker.py", "--config", str(study.path),
                "--seed", str(run.seed), "--stage", "parallel", "--log-dir", str(seed_log),
                "--retries", str(retries), "--gpus", gpu]
     run_command(command, gpu, seed_log / "worker.log")
@@ -267,7 +267,7 @@ def run_campaign(studies, cache_root, y_hash, log_root, gpus, workers, retries, 
     print(f"Completed {completed}/{total} configurations; remaining: {len(remaining)}", flush=True)
     for label in remaining:
         print(f"Incomplete: {label}", file=sys.stderr, flush=True)
-    return 0 if completed or disk_stop else 1
+    return int(bool(remaining) and not disk_stop)
 
 
 def run_locked_campaign(reference, studies, cache_root, recipes, gpus, workers, retries):
@@ -291,8 +291,10 @@ def run_locked_campaign(reference, studies, cache_root, recipes, gpus, workers, 
                             recipes=recipes)
 
 
-def main(argv=None, *, campaigns=((REFERENCE, RECIPES),), description=__doc__, pin_y_test=False):
-    parser = argparse.ArgumentParser(description=description)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--total-m", type=int, choices=(1, 3, 5), nargs="+", default=[3],
+                        help="Dataset sizes in execution order. Default: 3.")
     parser.add_argument("--gpus", nargs="+", help="Physical GPU IDs. Defaults to CUDA_VISIBLE_DEVICES or 0.")
     parser.add_argument("--prepare-workers", type=int, default=8)
     parser.add_argument("--retries", type=int, default=2, help="Additional upstream and B/Y cache attempts.")
@@ -306,9 +308,10 @@ def main(argv=None, *, campaigns=((REFERENCE, RECIPES),), description=__doc__, p
     gpus = [str(int(gpu)) for gpu in gpu_ids]
 
     plans = []
-    for path, recipes in campaigns:
-        reference = load_study_config(path)
-        studies, cache_root = load_plans(reference, recipes=recipes, pin_y_test=pin_y_test)
+    for total_m in dict.fromkeys(args.total_m):
+        reference = load_study_config(allocation_config_path(total_m, 50))
+        recipes = RECIPES if total_m == 3 else SCALING_RECIPES
+        studies, cache_root = load_plans(reference, recipes=recipes, pin_y_test=total_m != 3)
         plans.append((reference, studies, cache_root, recipes))
 
     for index, (reference, studies, cache_root, recipes) in enumerate(plans):

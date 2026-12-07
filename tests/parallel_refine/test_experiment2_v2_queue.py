@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def test_width_queue_reuses_gpus_across_configs_and_resumes(tmp_path, monkeypatch):
-    path = Path("scripts/production/run_experiment1_ex_recipe_queue.py")
+    path = Path("scripts/production/_recipe_queue.py")
     spec = importlib.util.spec_from_file_location("width_queue", path)
     queue = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(queue)
@@ -64,3 +64,42 @@ def test_width_queue_reuses_gpus_across_configs_and_resumes(tmp_path, monkeypatc
     event_count = len(events)
     assert queue.main(args) == 0
     assert len(events) == event_count, "completed runs should launch no workers"
+
+
+def test_paper_loss_grid_scopes_workers_aggregation_and_resume(tmp_path, monkeypatch):
+    from scripts.production import _recipe_queue as queue
+    from src.parallel_refine.config import EXPERIMENT_CONFIG_DIR
+
+    config = sorted((EXPERIMENT_CONFIG_DIR / "loss_grid_scan").glob("*.json"))[0]
+    commands = []
+
+    class Worker:
+        def __init__(self, command, **kwargs):
+            self.pid = len(commands) + 100
+            commands.append(command)
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(queue.subprocess, "Popen", Worker)
+    monkeypatch.setattr(queue, "discover_external_parallels", lambda *args: {})
+    monkeypatch.setattr(queue.signal, "signal", lambda *args: None)
+    monkeypatch.setattr(queue.time, "sleep", lambda *args: None)
+    state = tmp_path / "state"
+    log = tmp_path / "logs"
+    args = ["--config", str(config), "--gpus", "0", "--log-base", str(log),
+            "--state-dir", str(state), "--select-recipe", "DNN-ori-pair"]
+
+    assert queue.main(args) == 0
+    recipe_cmds = [cmd for cmd in commands if "--stage" in cmd and
+                   cmd[cmd.index("--stage") + 1] == "recipe"]
+    assert [cmd[cmd.index("--recipe") + 1] for cmd in recipe_cmds] == ["DNN-ori-pair"] * 5
+    assert all("--select-recipe" in cmd for cmd in commands if "--stage" in cmd)
+    aggregate, = [cmd for cmd in commands if "--aggregate-parallel-seeds" in cmd]
+    assert aggregate[-2:] == ["--recipe", "DNN-ori-pair"]
+    assert len(list(state.glob("*.recipes-DNN-ori-pair.seed*.done"))) == 5
+    assert not list(state.glob(config.stem + ".seed*.done"))
+    assert (log / "aggregate" / f"{config.stem}.recipes-DNN-ori-pair.done").is_file()
+    count = len(commands)
+    assert queue.main(args) == 0
+    assert len(commands) == count

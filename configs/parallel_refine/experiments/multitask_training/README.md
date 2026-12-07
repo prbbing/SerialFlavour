@@ -34,26 +34,26 @@
 
 ## 运行
 
-完整入口为 `scripts/production/run_upstream_aux_ablation_full.sh`，默认调度新增
-三组配置、每组 seeds 1–5，共 15 次上游训练。现有完整辅助任务基线不在队列中。
+完整入口为 `scripts/production/multitask_ablation.sh`，默认调度新增
+三组配置、每组 seeds 1–5，共 15 次上游训练。使用 `--include-baseline` 可同时纳入附录表格所需的完整多任务基线。已有结果会被复用。
 流程为数据准备（含 processed cache）→ 上游训练 → Y-test 特征缓存 →
 逐 seed 评估 → 清理该 seed 的冻结缓存；保留 checkpoint、processed cache 和评估结果。
 现有队列对 B-train=0 跳过下游专用的跨 seed 聚合，未生成四组比较汇总。
 
 ```bash
 # 校验三个配置并打印命令；不写日志或启动训练。
-GPU_POOL="0 1 2 3" bash scripts/production/run_upstream_aux_ablation_full.sh --dry-run
+GPU_POOL="0 1 2 3" bash scripts/production/multitask_ablation.sh --dry-run
 
 # 仅准备数据及共享 processed cache。
-PREPARE_WORKERS=8 bash scripts/production/run_upstream_aux_ablation_full.sh --prepare-only
+PREPARE_WORKERS=8 bash scripts/production/multitask_ablation.sh --prepare-only
 
-# 完整运行，包括 Y-test 评估。
-GPU_POOL="0 1 2 3" bash scripts/production/run_upstream_aux_ablation_full.sh
+# 附录的四组条件，包括 Y-test 逐 seed 评估。
+GPU_POOL="0 1 2 3" bash scripts/production/multitask_ablation.sh --include-baseline
 
 # 后台运行。
 mkdir -p logs/parallel_refine/upstream_aux_ablation
 nohup env GPU_POOL="0 1 2 3" PYTHON=python \
-  bash scripts/production/run_upstream_aux_ablation_full.sh \
+  bash scripts/production/multitask_ablation.sh \
   > logs/parallel_refine/upstream_aux_ablation/launcher.log 2>&1 &
 ```
 
@@ -75,10 +75,10 @@ python scripts/prepare_data.py --config "$config"
 用现有生产 worker 运行单个 seed；`--stage parallel` 仅训练上游，不读取 Y-test：
 
 ```bash
-python scripts/production/run_experiment1_ex_seed.py \
+python scripts/production/_seed_worker.py \
   --config "$config" --seed 1 --gpus 0 --stage parallel --dry-run
 
-python scripts/production/run_experiment1_ex_seed.py \
+python scripts/production/_seed_worker.py \
   --config "$config" --seed 1 --gpus 0 --stage parallel
 ```
 

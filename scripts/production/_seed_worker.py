@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Single Parallel-seed full lifecycle for Experiment 1 EX.
+"""Single-Transformer-seed training and evaluation worker.
 
 For exactly one Parallel seed of one experiment config, run the complete
 downstream chain pinned to one GPU:
@@ -34,8 +34,8 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.production import _commands
 from src.parallel_refine.cache import cache_directory
-from src.refiner_names import canonical_refiner_name
 from src.parallel_refine.config import (
     FEATURE_RECIPES, GRAPH_RECIPES, active_parallel_config,
     load_study_config, write_experiment_manifest)
@@ -114,50 +114,31 @@ def _run_stage(stage, build_tasks, retries, clean_partial):
         clean_partial()
 
 
-def _selected_recipes(study):
-    dnn = [r for r in study.refiners["recipes"] if r in FEATURE_RECIPES]
-    graph = [r for r in study.refiners["recipes"] if r in GRAPH_RECIPES]
+def _selected_recipes(study, selected=()):
+    recipes = selected or study.refiners["recipes"]
+    dnn = [r for r in recipes if r in FEATURE_RECIPES]
+    graph = [r for r in recipes if r in GRAPH_RECIPES]
     return dnn, graph
 
 
 def _parallel_cmd(study, run, patience, force=False):
-    cmd = [
-        PYTHON, "scripts/train_parallel.py", "--config", str(study.path),
-        "--seed", str(run.seed), "--patience", str(patience),
-    ]
-    if not force:
-        cmd.append("--skip-complete")
-    return cmd
+    return [PYTHON, *_commands.train_transformer(study.path, run.seed, patience,
+                                                skip_complete=not force)]
 
 
-def _cache_cmd(study, run, splits, force=False):
-    cmd = [
-        PYTHON, "scripts/generate_cache.py", "--config", str(study.path),
-        "--seed", str(run.seed),
-    ]
-    for split in splits:
-        cmd += ["--split", split]
-    if force:
-        cmd.append("--force")
-    return cmd
+def _cache_cmd(study, run, splits, force=False, *, selected=()):
+    include_graph = not selected or any(recipe in GRAPH_RECIPES for recipe in selected)
+    return [PYTHON, *_commands.generate_cache(
+        study.path, run.seed, splits, include_graph=include_graph, force=force)]
 
 
-def _train_cmd(study, run, trainer, recipe, downstream_seed):
-    script = (
-        "scripts/train_dnn.py" if trainer == "dnn"
-        else "scripts/train_graph_refiner.py")
-    return [
-        PYTHON, script, "--config", str(study.path), "--seed", str(run.seed),
-        "--downstream-seed", str(downstream_seed), "--recipe", recipe,
-        "--skip-complete",
-    ]
+def _train_cmd(study, run, recipes, downstream_seed):
+    return [PYTHON, *_commands.train_refiner(
+        study.path, run.seed, recipes, downstream_seed=downstream_seed)]
 
 
-def _eval_cmd(study, run, model):
-    return [
-        PYTHON, "scripts/evaluate.py", "--config", str(study.path),
-        "--seed", str(run.seed), "--model", model,
-    ]
+def _eval_cmd(study, run, model, selected=()):
+    return [PYTHON, *_commands.evaluate(study.path, model=model, seed=run.seed, recipes=selected)]
 
 
 def _train_unit(study, run, trainer, recipes, downstream_seeds, log_dir, gpu,
@@ -172,18 +153,7 @@ def _train_unit(study, run, trainer, recipes, downstream_seeds, log_dir, gpu,
             log_path = log_dir / "train" / (
                 f"{run.output_name}_{log_tag}_d{downstream_seed}.log")
             handle = _open_log(log_path)
-            # One child per downstream seed, recipes walked in sequence.
-            script = (
-                "scripts/train_dnn.py" if trainer == "dnn"
-                else "scripts/train_graph_refiner.py")
-            cmd = [
-                PYTHON, script, "--config", str(study.path),
-                "--seed", str(run.seed),
-                "--downstream-seed", str(downstream_seed),
-            ]
-            for recipe in recipes:
-                cmd += ["--recipe", recipe]
-            cmd += ["--skip-complete"]
+            cmd = _train_cmd(study, run, recipes, downstream_seed)
             process = subprocess.Popen(
                 cmd, stdout=handle, stderr=subprocess.STDOUT, env=env,
                 cwd=str(ROOT))
@@ -208,14 +178,14 @@ def _stage_parallel(study, run, log_dir, gpu, patience, force=False):
         training=True))]
 
 
-def _stage_b(study, run, log_dir, gpu, force=False):
+def _stage_b(study, run, log_dir, gpu, force=False, *, selected=()):
     log_path = log_dir / "b" / f"seed{run.seed}.log"
     return [("b_cache", _subprocess_task(
-        _cache_cmd(study, run, ("b_train", "b_val"), force), log_path, gpu))]
+        _cache_cmd(study, run, ("b_train", "b_val"), force, selected=selected), log_path, gpu))]
 
 
-def _stage_train(study, run, log_dir, gpu):
-    dnn_recipes, graph_recipes = _selected_recipes(study)
+def _stage_train(study, run, log_dir, gpu, *, selected=()):
+    dnn_recipes, graph_recipes = _selected_recipes(study, selected)
     downstream_seeds = list(study.downstream_seeds)
     tasks = []
     for trainer, recipes in (("dnn", dnn_recipes), ("graph", graph_recipes)):
@@ -247,16 +217,16 @@ def _stage_train_recipe(study, run, log_dir, gpu, recipe):
                          tag=f"{trainer}_{recipe}"))]
 
 
-def _stage_y(study, run, log_dir, gpu, force=False):
+def _stage_y(study, run, log_dir, gpu, force=False, *, selected=()):
     log_path = log_dir / "y" / f"seed{run.seed}.log"
     return [("y_cache", _subprocess_task(
-        _cache_cmd(study, run, ("y_test",), force), log_path, gpu))]
+        _cache_cmd(study, run, ("y_test",), force, selected=selected), log_path, gpu))]
 
 
-def _stage_eval(study, run, log_dir, gpu, model):
+def _stage_eval(study, run, log_dir, gpu, model, selected=()):
     log_path = log_dir / "eval" / f"seed{run.seed}.log"
     return [("eval", _subprocess_task(
-        _eval_cmd(study, run, model), log_path, gpu))]
+        _eval_cmd(study, run, model, selected), log_path, gpu))]
 
 
 def _iter_cache_dirs(study, run, splits=CACHE_SPLITS):
@@ -289,8 +259,8 @@ def _iter_refiner_dirs(study, run, recipes=None):
                    "last_graph_refiner.pt")
 
 
-def _iter_evaluation_dirs(study, run):
-    dnn_recipes, graph_recipes = _selected_recipes(study)
+def _iter_evaluation_dirs(study, run, selected=()):
+    dnn_recipes, graph_recipes = _selected_recipes(study, selected)
     yield study.parallel_evaluation_directory(run), "evaluation_manifest.json"
     for recipe in [*dnn_recipes, *graph_recipes]:
         for downstream_seed in study.downstream_seeds:
@@ -307,7 +277,7 @@ def _remove(directory: Path) -> None:
         shutil.rmtree(directory, ignore_errors=True)
 
 
-def _force_clean(study, run, stage, recipe=None) -> None:
+def _force_clean(study, run, stage, recipe=None, *, selected=()) -> None:
     """Delete this seed's completed artifacts for ``stage`` so it recomputes."""
     if stage == "parallel":
         _remove(study.parallel_directory(run))
@@ -316,10 +286,10 @@ def _force_clean(study, run, stage, recipe=None) -> None:
             _remove(directory)
     elif stage == "recipe":
         for directory, _ in _iter_refiner_dirs(
-                study, run, [recipe] if recipe else None):
+                study, run, [recipe] if recipe else selected or None):
             _remove(directory)
     elif stage == "eval":
-        for directory, _ in _iter_evaluation_dirs(study, run):
+        for directory, _ in _iter_evaluation_dirs(study, run, selected):
             _remove(directory)
 
 
@@ -334,7 +304,7 @@ def _dir_bytes(directory: Path) -> int:
     return total
 
 
-def _clean_partial(study, run) -> None:
+def _clean_partial(study, run, selected=()) -> None:
     """Remove only this seed's incomplete artifacts so a stage can retry."""
     parallel_dir = study.parallel_directory(run)
     if parallel_dir.exists() and not (parallel_dir / "last.pt").is_file():
@@ -346,12 +316,12 @@ def _clean_partial(study, run) -> None:
             _log(f"clean: incomplete cache {directory}")
             shutil.rmtree(directory, ignore_errors=True)
 
-    for directory, marker in _iter_refiner_dirs(study, run):
+    for directory, marker in _iter_refiner_dirs(study, run, selected or None):
         if directory.exists() and not (directory / marker).is_file():
             _log(f"clean: incomplete refiner {directory}")
             shutil.rmtree(directory, ignore_errors=True)
 
-    for directory, marker in _iter_evaluation_dirs(study, run):
+    for directory, marker in _iter_evaluation_dirs(study, run, selected):
         if directory.exists() and not (directory / marker).is_file():
             _log(f"clean: incomplete evaluation {directory}")
             shutil.rmtree(directory, ignore_errors=True)
@@ -390,39 +360,36 @@ def _check_parallel_complete(study, run) -> None:
         raise StageError(f"stage 2 did not finish (missing {marker})")
 
 
-def _print_plan(study, run, model, gpu, patience) -> None:
+def _print_plan(study, run, model, gpu, patience, selected=()) -> None:
     _log(f"dry-run gpu={gpu} model={model}")
     _log(f"  stage-parallel: {' '.join(_parallel_cmd(study, run, patience))}")
     if study.data["sizes"]["b_train"] > 0:
-        _log(f"  stage-b: {' '.join(_cache_cmd(study, run, ('b_train', 'b_val')))}")
-        dnn_recipes, graph_recipes = _selected_recipes(study)
-        for trainer, recipes in (("dnn", dnn_recipes), ("graph", graph_recipes)):
+        _log(f"  stage-b: {' '.join(_cache_cmd(study, run, ('b_train', 'b_val'), selected=selected))}")
+        dnn_recipes, graph_recipes = _selected_recipes(study, selected)
+        for recipes in (dnn_recipes, graph_recipes):
             for downstream_seed in study.downstream_seeds:
                 for recipe in recipes:
-                    _log(f"  stage-train: {' '.join(_train_cmd(study, run, trainer, recipe, downstream_seed))}")
-    _log(f"  stage-y: {' '.join(_cache_cmd(study, run, ('y_test',)))}")
-    _log(f"  stage-eval: {' '.join(_eval_cmd(study, run, model))}")
+                    _log(f"  stage-train: {' '.join(_train_cmd(study, run, (recipe,), downstream_seed))}")
+    _log(f"  stage-y: {' '.join(_cache_cmd(study, run, ('y_test',), selected=selected))}")
+    _log(f"  stage-eval: {' '.join(_eval_cmd(study, run, model, selected))}")
     _log("  prune: this seed's frozen/graph b_train, b_val, y_test caches")
 
 
 def _print_stage_plan(study, run, model, gpu, args) -> None:
-    stage, force = args.stage, args.force
+    stage, force, selected = args.stage, args.force, args.select_recipe
     _log(f"dry-run stage={stage} gpu={gpu} model={model} force={force}")
     if stage == "parallel":
         _log(f"  {' '.join(_parallel_cmd(study, run, args.patience, force))}")
     elif stage == "b":
-        _log(f"  {' '.join(_cache_cmd(study, run, ('b_train', 'b_val'), force))}")
+        _log(f"  {' '.join(_cache_cmd(study, run, ('b_train', 'b_val'), force, selected=selected))}")
     elif stage == "recipe":
-        script = ("scripts/train_dnn.py" if args.recipe in FEATURE_RECIPES
-                  else "scripts/train_graph_refiner.py")
         for downstream_seed in study.downstream_seeds:
-            _log(f"  {PYTHON} {script} --config {study.path} --seed {run.seed} "
-                 f"--downstream-seed {downstream_seed} --recipe {args.recipe} "
-                 f"--skip-complete")
+            command = _train_cmd(study, run, (args.recipe,), downstream_seed)
+            _log(f"  {' '.join(command)}")
     elif stage == "y":
-        _log(f"  {' '.join(_cache_cmd(study, run, ('y_test',), force))}")
+        _log(f"  {' '.join(_cache_cmd(study, run, ('y_test',), force, selected=selected))}")
     elif stage == "eval":
-        _log(f"  {' '.join(_eval_cmd(study, run, model))}")
+        _log(f"  {' '.join(_eval_cmd(study, run, model, selected))}")
     else:
         _log("  prune: this seed's frozen/graph b_train, b_val, y_test caches")
 
@@ -456,8 +423,10 @@ def main(argv=None) -> int:
         "--stage", choices=("full", "parallel", "b", "recipe", "y", "eval", "prune"),
         default="full",
         help="Run one schedulable lifecycle stage instead of the full seed pipeline.")
-    parser.add_argument("--recipe", type=canonical_refiner_name, default=None,
+    parser.add_argument("--recipe", default=None,
                         help="Required with --stage recipe.")
+    parser.add_argument("--select-recipe", action="append", default=[],
+                        help="Limit the seed pipeline to a configured set of refiners.")
     parser.add_argument(
         "--force", action="store_true",
         help=("Recompute this seed's artifacts for the selected stage(s), "
@@ -478,6 +447,14 @@ def main(argv=None) -> int:
         parser.error("--recipe is required with --stage recipe")
     if args.stage != "recipe" and args.recipe is not None:
         parser.error("--recipe is valid only with --stage recipe")
+    selected = args.select_recipe
+    configured = set(study.refiners["recipes"])
+    if len(set(selected)) != len(selected) or set(selected) - configured:
+        parser.error("--select-recipe requires distinct configured recipes")
+    if selected and study.data["sizes"]["b_train"] == 0:
+        parser.error("--select-recipe requires nonempty B-train")
+    if args.recipe is not None and selected and args.recipe not in selected:
+        parser.error("--recipe must be included in --select-recipe")
     run = study.selected_seeds([args.seed])[0]
     gpu = _parse_gpu(args.gpus)
     log_dir = Path(args.log_dir) if args.log_dir else (
@@ -485,11 +462,11 @@ def main(argv=None) -> int:
         f"{study.study_name}_seed{run.seed}")
 
     global _LOG_PATH
-    _LOG_PATH = log_dir / "pipeline.log"
+    _LOG_PATH = None if args.dry_run else log_dir / "pipeline.log"
 
     if args.clean_partial:
         _log(f"clean-partial config={study.path} seed={run.seed}")
-        _clean_partial(study, run)
+        _clean_partial(study, run, selected)
         _log("clean-partial complete")
         return 0
 
@@ -501,7 +478,7 @@ def main(argv=None) -> int:
 
     if args.dry_run:
         if args.stage == "full":
-            _print_plan(study, run, model, gpu, args.patience)
+            _print_plan(study, run, model, gpu, args.patience, selected)
         else:
             _print_stage_plan(study, run, model, gpu, args)
         _log("dry-run: no stages executed")
@@ -509,7 +486,7 @@ def main(argv=None) -> int:
 
     write_experiment_manifest(study)
 
-    clean = lambda: _clean_partial(study, run)  # noqa: E731
+    clean = lambda: _clean_partial(study, run, selected)  # noqa: E731
 
     if args.stage != "full":
         if (args.stage in ("b", "recipe")
@@ -521,15 +498,15 @@ def main(argv=None) -> int:
             _log(f"prune: freed {freed:.2f} GiB")
             return 0
         if args.force:
-            _force_clean(study, run, args.stage, args.recipe)
+            _force_clean(study, run, args.stage, args.recipe, selected=selected)
         staged = {
             "parallel": lambda: _stage_parallel(
                 study, run, log_dir, gpu, args.patience, args.force),
-            "b": lambda: _stage_b(study, run, log_dir, gpu, args.force),
+            "b": lambda: _stage_b(study, run, log_dir, gpu, args.force, selected=selected),
             "recipe": lambda: _stage_train_recipe(
                 study, run, log_dir, gpu, args.recipe),
-            "y": lambda: _stage_y(study, run, log_dir, gpu, args.force),
-            "eval": lambda: _stage_eval(study, run, log_dir, gpu, model),
+            "y": lambda: _stage_y(study, run, log_dir, gpu, args.force, selected=selected),
+            "eval": lambda: _stage_eval(study, run, log_dir, gpu, model, selected),
         }
         _run_stage(
             f"stage-{args.stage}", staged[args.stage], args.retries, clean)
@@ -550,23 +527,23 @@ def main(argv=None) -> int:
         if args.force:
             _force_clean(study, run, "b")
         _run_stage("stage-b",
-                   lambda: _stage_b(study, run, log_dir, gpu, args.force),
+                   lambda: _stage_b(study, run, log_dir, gpu, args.force, selected=selected),
                    args.retries, clean)
         if args.force:
-            _force_clean(study, run, "recipe")
+            _force_clean(study, run, "recipe", selected=selected)
         _run_stage("stage-train",
-                   lambda: _stage_train(study, run, log_dir, gpu),
+                   lambda: _stage_train(study, run, log_dir, gpu, selected=selected),
                    args.retries, clean)
 
     if args.force:
         _force_clean(study, run, "y")
     _run_stage("stage-y",
-               lambda: _stage_y(study, run, log_dir, gpu, args.force),
+               lambda: _stage_y(study, run, log_dir, gpu, args.force, selected=selected),
                args.retries, clean)
     if args.force:
-        _force_clean(study, run, "eval")
+        _force_clean(study, run, "eval", selected=selected)
     _run_stage("stage-eval",
-               lambda: _stage_eval(study, run, log_dir, gpu, model),
+               lambda: _stage_eval(study, run, log_dir, gpu, model, selected),
                args.retries, clean)
 
     if args.keep_cache:

@@ -135,7 +135,7 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
     monkeypatch.setattr(refiner_training, "evaluate_refiner", evaluate)
     if kind == "dnn":
         monkeypatch.setattr(module, "create_tabular_loader", lambda *args, **kwargs: [(features, labels)])
-        recipe = "F1_embed"
+        recipe = "DNN-embed"
     else:
         class GraphModel(torch.nn.Linear):
             def forward(self, context, *args):
@@ -148,7 +148,7 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
         batch = {"context": features, "y": labels, "node_values": torch.zeros(6, 2, 2),
                  "pair_probs": torch.zeros(6, 2, 2), "track_mask": torch.ones(6, 2, dtype=torch.bool)}
         monkeypatch.setattr(module, "create_graph_loader", lambda *args, **kwargs: [batch])
-        recipe = "FG2"
+        recipe = "DNN-graph-2layer"
     module._train_one(study, run, recipe, 1, skip_complete=False)
     payload = json.loads((output / "training_history.json").read_text())
     rows = payload["epochs"]

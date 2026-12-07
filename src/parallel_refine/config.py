@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from src.lr_scheduler import resolve_lr_scheduler
-from src.refiner_names import canonical_refiner_name, refiner_output_id
 
 
 REQUIRED_SPLITS = ("a_train", "a_val", "b_train", "b_val", "y_test")
@@ -56,7 +55,7 @@ def allocation_config_path(total_m: int, a_percent: int) -> Path:
 def recipe_model_kind(recipe: str) -> str:
     """Return the downstream implementation selected by a recipe name."""
     try:
-        return RECIPE_MODEL_KIND[canonical_refiner_name(recipe)]
+        return RECIPE_MODEL_KIND[recipe]
     except KeyError as error:
         raise ValueError(f"unknown refiner recipe: {recipe}") from error
 
@@ -74,7 +73,7 @@ def graph_node_source(recipe: str) -> str:
         "DNN-graph-2layer-jet": "track_embedding",
     }
     try:
-        return sources[canonical_refiner_name(recipe)]
+        return sources[recipe]
     except KeyError as error:
         raise ValueError(f"{recipe} is not a graph recipe") from error
 
@@ -93,29 +92,9 @@ def graph_context_recipe(recipe: str) -> str:
         "DNN-graph-2layer-jet": "embed-origin-jet-context",
     }
     try:
-        return contexts[canonical_refiner_name(recipe)]
+        return contexts[recipe]
     except KeyError as error:
         raise ValueError(f"{recipe} is not a graph recipe") from error
-
-
-def canonical_graph_overrides(overrides: dict[str, Any]) -> dict[str, Any]:
-    canonical = {}
-    for name, override in overrides.items():
-        recipe = canonical_refiner_name(name)
-        if recipe in canonical and isinstance(canonical[recipe], dict) and isinstance(override, dict):
-            override = _deep_merge(canonical[recipe], override)
-        canonical[recipe] = override
-    return canonical
-
-
-def _canonical_refiners(refiners: dict[str, Any]) -> dict[str, Any]:
-    recipes = refiners.get("recipes", [])
-    graph = refiners.get("graph")
-    canonical = {**refiners, "recipes": [canonical_refiner_name(name) for name in recipes]}
-    if isinstance(graph, dict) and isinstance(graph.get("recipe_overrides"), dict):
-        overrides = canonical_graph_overrides(graph["recipe_overrides"])
-        canonical["graph"] = {**graph, "recipe_overrides": overrides}
-    return canonical
 
 
 def _deep_merge(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
@@ -304,8 +283,7 @@ class StudyConfig:
 
     @property
     def refiners(self) -> dict[str, Any]:
-        # Preserve the source names in values for the immutable manifest.
-        return _canonical_refiners(self.values["refiners"])
+        return self.values["refiners"]
 
     def selected_seeds(self, requested: Iterable[int] | None = None) -> tuple[SeedRun, ...]:
         if requested is None:
@@ -339,13 +317,13 @@ class StudyConfig:
     def refiner_directory(
             self, run: SeedRun, recipe: str, downstream_seed: int) -> Path:
         """Directory of one refiner replicate under its frozen Parallel seed."""
-        return (self.refiner_results_directory / run.output_name / refiner_output_id(recipe)
+        return (self.refiner_results_directory / run.output_name / recipe
                 / f"dnn_seed{int(downstream_seed)}")
 
     def evaluation_directory(
             self, run: SeedRun, recipe: str, downstream_seed: int) -> Path:
         """Locked-Y evaluation directory matching one refiner replicate."""
-        return (self.evaluation_results_directory / run.output_name / refiner_output_id(recipe)
+        return (self.evaluation_results_directory / run.output_name / recipe
                 / f"dnn_seed{int(downstream_seed)}")
 
     def parallel_evaluation_directory(self, run: SeedRun) -> Path:
@@ -691,7 +669,7 @@ def load_study_config(path: str | Path, *, relocate_paths: bool = True) -> Study
         raise ValueError("feature_cache.root must be a non-empty path")
     _require_positive_int(values["feature_cache"], "batch_size")
 
-    refiners = _canonical_refiners(values["refiners"])
+    refiners = values["refiners"]
     recipes = refiners.get("recipes", [])
     if not recipes or len(set(recipes)) != len(recipes) or set(recipes) - set(RECIPE_MODEL_KIND):
         raise ValueError(

@@ -14,17 +14,18 @@ from queue import Empty, Queue
 import re
 import shlex
 import shutil
-import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.parallel_refine.cache_workspace import PRIVATE_CACHE_ENV, cache_workspace
-from src.refiner_names import canonical_refiner_name
+from scripts.production import _commands
+from scripts.production._refiner_jobs import refiner_checkpoints, stage_complete
+from scripts.production._scheduler import run_command
+from src.parallel_refine.cache_workspace import cache_workspace
 from src.parallel_refine.config import (
-    GRAPH_107_RECIPE, GRAPH_RECIPES, active_parallel_config, allocation_config_path, load_study_config,
+    GRAPH_107_RECIPE, active_parallel_config, allocation_config_path, load_study_config,
     write_experiment_manifest,
 )
 from src.parallel_refine.data import prune_superseded_processed_caches
@@ -62,30 +63,24 @@ def extension(parent_path, suffix, recipes=RECIPES, *, output_root=None):
 
 def command_groups(path, seed, stage, recipes, parallel_downstream_seeds=()):
     """Run each group to completion on one GPU before starting the next."""
-    common = ["--config", str(path), "--seed", str(seed)]
     if stage in {"train", "all"}:
-        yield [("b_cache", ["scripts/generate_cache.py", *common,
-                            "--split", "b_train", "--split", "b_val"])]
+        yield [("b_cache", _commands.generate_cache(path, seed, ("b_train", "b_val")))]
         for recipe in recipes:
-            script = "train_graph_refiner.py" if recipe in GRAPH_RECIPES else "train_dnn.py"
-            base = [f"scripts/{script}", *common, "--recipe", recipe, "--skip-complete"]
             if parallel_downstream_seeds:
                 yield [
                     (f"{recipe}.dnn_seed{downstream_seed}",
-                     [*base, "--downstream-seed", str(downstream_seed)])
+                     _commands.train_refiner(path, seed, (recipe,), downstream_seed=downstream_seed))
                     for downstream_seed in parallel_downstream_seeds
                 ]
             else:
-                yield [(recipe, base)]
+                yield [(recipe, _commands.train_refiner(path, seed, (recipe,)))]
     if stage in {"evaluate", "all"}:
-        yield [("y_cache", ["scripts/generate_cache.py", *common, "--split", "y_test"])]
-        yield [("evaluate", ["scripts/evaluate.py", *common, "--model", "parallel_dnn"])]
+        yield [("y_cache", _commands.generate_cache(path, seed, ("y_test",)))]
+        yield [("evaluate", _commands.evaluate(path, seed=seed))]
 
 
-def commands(path, seed, stage):
-    """Sequential command stream used by the original supplementary runs."""
-    for group in command_groups(path, seed, stage, RECIPES):
-        yield from group
+def aggregate_command(path):
+    return _commands.evaluate(path, aggregate=True)
 
 
 def write_extension_config(path, raw):
@@ -106,49 +101,10 @@ def preflight(study, runs, stage):
                 raise FileNotFoundError(f"missing completed upstream artifact: {path}")
         if stage == "evaluate":
             for recipe in study.refiners["recipes"]:
-                marker = "last_graph_refiner.pt" if recipe in GRAPH_RECIPES else "last_dnn.pt"
                 for seed in study.downstream_seeds:
-                    path = study.refiner_directory(run, recipe, seed) / marker
+                    _, path = refiner_checkpoints(study, run, recipe, seed)
                     if not path.is_file():
                         raise FileNotFoundError(f"train refiners before evaluation: {path}")
-
-
-def stage_complete(study, run, stage, recipes):
-    """Recognize finished upstream-seed stages from their published artifacts."""
-    for recipe in recipes:
-        if stage == "evaluate":
-            recipe_dir = study.evaluation_directory(run, recipe, study.downstream_seeds[0]).parent
-            if not (recipe_dir / "rejection_comparison_dnn_seed_mean.json").is_file():
-                return False
-        for seed in study.downstream_seeds:
-            if stage == "train":
-                directory = study.refiner_directory(run, recipe, seed)
-                marker = "last_graph_refiner.pt" if recipe in GRAPH_RECIPES else "last_dnn.pt"
-                required = ("run_manifest.json", marker)
-            else:
-                directory = study.evaluation_directory(run, recipe, seed)
-                required = ("evaluation_manifest.json",)
-            if not all((directory / file).is_file() for file in required):
-                return False
-    return True
-
-
-def run_command(cmd, gpu, log_path, python, *, private_cache=False):
-    env = os.environ.copy()
-    env["CUDA_VISIBLE_DEVICES"] = str(gpu)
-    if private_cache:
-        env[PRIVATE_CACHE_ENV] = "1"
-    if "--downstream-seed" in cmd:
-        env["OMP_NUM_THREADS"] = "1"
-        env["MKL_NUM_THREADS"] = "1"
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    full = [python, *cmd]
-    print(f"GPU {gpu}: {shlex.join(full)}", flush=True)
-    with log_path.open("a", encoding="utf-8") as log:
-        log.write(f"\nCOMMAND: {shlex.join(full)}\n")
-        log.flush()
-        subprocess.run(full, cwd=ROOT, env=env, stdout=log,
-                       stderr=subprocess.STDOUT, check=True)
 
 
 def run_group(group, gpu, log_dir, python, workers, execute):
@@ -192,14 +148,14 @@ def main(argv=None):
                         help="Use an existing results root for upstream checkpoints and new extension outputs.")
     parser.add_argument("--gpus", nargs="+", default=["0"])
     parser.add_argument("--seed", type=int, action="append", help="Upstream seed; repeat.")
-    parser.add_argument("--recipe", type=canonical_refiner_name, choices=(*RECIPES, *PAIR_STATISTICS_RECIPES, GRAPH_107_RECIPE),
+    parser.add_argument("--recipe", choices=(*RECIPES, *PAIR_STATISTICS_RECIPES, GRAPH_107_RECIPE),
                         action="append",
                         help="Refiner recipe; repeat. Default: the original five supplementary recipes.")
     parser.add_argument("--downstream-workers", type=int, default=1,
                         help="Concurrent downstream seeds per GPU within one recipe. Default: 1.")
     parser.add_argument("--suffix", default="refine_inputs_v1")
-    parser.add_argument("--stage", choices=("train", "evaluate", "all"), default="train",
-                        help="Default train uses only B. evaluate/all explicitly enable locked Y.")
+    parser.add_argument("--stage", choices=("train", "evaluate", "all"), default="all",
+                        help="Train and evaluate by default. Use train for B only.")
     parser.add_argument("--prune-after-aggregate", action="store_true",
                         help="Run one config at a time and clean up its caches before advancing.")
     parser.add_argument("--log-base", type=Path,
@@ -259,10 +215,11 @@ def main(argv=None):
                     for group in command_groups(path, run.seed, stage, recipes, downstream):
                         for label, cmd in group:
                             print(f"  seed={run.seed} {label}: {shlex.join([args.python, *cmd])}")
-            if args.prune_after_aggregate:
-                if args.stage in {"evaluate", "all"} and len(runs) == len(parent.seeds):
-                    print("  Aggregate all upstream seeds on success.")
+            if args.stage in {"evaluate", "all"} and len(runs) == len(parent.seeds):
+                print(f"  Aggregate on success: {shlex.join([args.python, *aggregate_command(path)])}")
+                if args.prune_after_aggregate:
                     print("  Prune superseded processed B/Y caches after successful aggregation.")
+            if args.prune_after_aggregate:
                 print("  Release private feature caches before advancing to the next configuration.")
     if args.dry_run:
         print("Dry run: no files written; checkpoint/split availability not checked.")
@@ -343,9 +300,8 @@ def main(argv=None):
         if len(runs) != len(study.seeds):
             print(f"Skip cross-seed aggregate for {study.study_name}: subset of seeds selected")
             return False
-        execute(["scripts/evaluate.py", "--config", str(study.path),
-                 "--model", "parallel_dnn", "--aggregate-parallel-seeds"],
-                args.gpus[0], args.log_base / study.study_name / "aggregate.log", args.python)
+        execute(aggregate_command(study.path), args.gpus[0],
+                args.log_base / study.study_name / "aggregate.log", args.python)
         return True
 
     failed_studies = set()

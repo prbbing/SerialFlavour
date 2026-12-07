@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Barrier, Event
 
-from scripts.production import run_experiment1_ex_v2_refiner25 as runner
+from scripts.production import matched_reuse as runner
 from src.parallel_refine.cache_workspace import cache_workspace
 from src.parallel_refine.config import load_study_config
 

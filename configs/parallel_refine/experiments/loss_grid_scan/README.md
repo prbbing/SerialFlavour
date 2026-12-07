@@ -57,32 +57,30 @@ upstream seeds 1–5 和 downstream seeds 1–5 的 Cartesian 配对。
 
 ## GPU 集群训练入口
 
-入口为 `scripts/production/run_experiment3_full.sh`，复用现有的
-`scripts/production/run_experiment1_ex_recipe_queue.py` 和
-`scripts/production/run_experiment1_ex_seed.py`。部署时需同时包含这三个脚本、
-训练/评估入口和配置所引用的组件。
+入口为 `scripts/production/loss_grid.sh`，默认运行论文的 DNN-ori-pair 网格，使用生产队列完成训练、锁定 Y 评估和跨 seed 聚合。
 
 在 Linux GPU 节点激活训练环境后，从仓库根目录运行：
 
 ```bash
 # 检查配置和完整命令，不生成日志或数据，不启动训练。
-GPU_POOL="0 1 2 3" bash scripts/production/run_experiment3_full.sh --dry-run
+GPU_POOL="0 1 2 3" bash scripts/production/loss_grid.sh --dry-run
 
 # 先只准备数据；正式运行也会自动执行此阶段并复用已有缓存。
-PREPARE_WORKERS=8 bash scripts/production/run_experiment3_full.sh --prepare-only
+PREPARE_WORKERS=8 bash scripts/production/loss_grid.sh --prepare-only
 
 # 单节点示例：使用已分配给本次实验的四张 GPU。
-GPU_POOL="0 1 2 3" bash scripts/production/run_experiment3_full.sh
+GPU_POOL="0 1 2 3" bash scripts/production/loss_grid.sh
 
 # 后台运行示例。
 mkdir -p logs/parallel_refine/experiment3
 nohup env GPU_POOL="0 1 2 3" PYTHON=python \
-  bash scripts/production/run_experiment3_full.sh \
+  bash scripts/production/loss_grid.sh \
   > logs/parallel_refine/experiment3/launcher.log 2>&1 &
 ```
 
-16 个配置各训练 5 个 upstream seeds，共 80 个 Transformer；每个配置的
-11 个 downstream recipes 各训练 5 × 5 个 seed 配对，共 4,400 个 refiner。
+16 个配置各训练 5 个 upstream seeds，共 80 个 Transformer。默认每个配置运行
+5 × 5 个 DNN-ori-pair seed 配对，共 400 个 refiner。`--all-recipes` 使用配置里的
+全部 11 个配方，共 4,400 个 refiner，供扩展图表使用。
 队列按 `Parallel → B cache → recipe → Y cache → evaluation → prune`
 依赖调度，GPU 空闲后立即接收下一项任务。每张 GPU 同时接收一个调度单元；
 每个 recipe 单元沿用现有 production worker 的行为，在同一张 GPU 上
@@ -101,12 +99,12 @@ processed cache 和结果路径，并使用支持跨节点 `flock` 的共享文�
 
 ```bash
 NODE_COUNT=4 NODE_RANK=0 GPU_POOL="0 1 2 3" \
-  bash scripts/production/run_experiment3_full.sh
+  bash scripts/production/loss_grid.sh
 ```
 
 分片规则为固定的 origin/pair 网格序号对 `NODE_COUNT` 取模，每个节点获得
-互不重叠的完整配置。四节点时每节点为 4 个配置、20 个 upstream 和 600 个
-downstream 训练。共享数据准备加锁且顺序执行，防止多个节点同时生成同一
+互不重叠的完整配置。四节点时每节点为 4 个配置、20 个 upstream 和 100 个
+DNN-ori-pair 训练。共享数据准备加锁且顺序执行，防止多个节点同时生成同一
 split 或 processed cache；训练阶段无需等待其他节点完成准备。
 
 默认日志和状态目录为 `logs/parallel_refine/experiment3/full/node<RANK>/`：
@@ -127,6 +125,3 @@ processed cache 和评估结果。
 `LOG_BASE`、`MIN_FREE_GB`、`SPACE_PATH` 设置运行参数；完整说明见 `--help`。
 默认检查 `/data` 至少有 200 GiB 空闲，该阈值是启动门槛，不是整个实验所需
 空间的测量值。
-
-本地验证仅检查脚本语法、配置和调度命令；未进行实际数据准备、GPU 训练
-或 Y-test 评估。

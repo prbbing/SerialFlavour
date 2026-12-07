@@ -5,7 +5,6 @@ from pathlib import Path
 
 import numpy as np
 
-from src.refiner_names import refiner_output_id
 
 
 _JET_CLASS_NAMES = ("b-jet", "c-jet", "light-jet")
@@ -365,7 +364,7 @@ def write_parallel_seed_mean(study, recipes):
                 [_read_comparison_curves(path) for path in paths]))
         if len(per_parallel_seed) != len(study.seeds):
             continue
-        output_directory = study.evaluation_results_directory / refiner_output_id(recipe)
+        output_directory = study.evaluation_results_directory / recipe
         output_directory.mkdir(parents=True, exist_ok=True)
         _plot_rejection_curves(
             _mean_comparison_curves(per_parallel_seed), output_directory,

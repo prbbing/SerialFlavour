@@ -43,6 +43,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.production import _commands
 from src.parallel_refine.config import (
     FEATURE_RECIPES, GRAPH_RECIPES, load_study_config)
 
@@ -86,7 +87,7 @@ def read_cmdline(pid, proc_root=Path("/proc")):
 def parse_stage_parallel_cmdline(cmdline):
     """Return ``(config, seed, gpu)`` for an external stage-parallel runner."""
     if not cmdline or not any(
-            "run_experiment1_ex_seed.py" in part for part in cmdline):
+            "_seed_worker.py" in part for part in cmdline):
         return None
 
     def value(flag):
@@ -147,6 +148,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", action="append", required=True)
     parser.add_argument("--gpus", nargs="+", required=True)
+    parser.add_argument("--select-recipe", action="append", default=[],
+                        help="Queue only these refiners for nonzero B-train configurations.")
     parser.add_argument("--log-base", required=True)
     parser.add_argument("--state-dir", required=True)
     parser.add_argument("--force", action="store_true")
@@ -159,6 +162,11 @@ def main(argv=None) -> int:
               "keep training Parallel models.  Defaults to len(gpus)."))
     parser.add_argument("--python", default=sys.executable)
     args = parser.parse_args(argv)
+    if len(set(args.select_recipe)) != len(args.select_recipe):
+        parser.error("--select-recipe requires distinct recipes")
+    requested_recipes = tuple(args.select_recipe)
+    scope = ".recipes-" + "+".join(sorted(requested_recipes)) if requested_recipes else ""
+    recipe_options = [item for recipe in requested_recipes for item in ("--select-recipe", recipe)]
     max_refine = args.max_refine if args.max_refine is not None else len(args.gpus)
     max_refine = max(1, min(max_refine, len(args.gpus)))
 
@@ -172,6 +180,7 @@ def main(argv=None) -> int:
     completed: set[tuple[str, int]] = set()
     config_names: dict[str, str] = {}
     studies: dict[str, object] = {}
+    study_labels: dict[str, str] = {}
     study_total: dict[str, int] = {}
     study_done: dict[str, int] = {}
     aggregate_dir = log_base / "aggregate"
@@ -192,7 +201,13 @@ def main(argv=None) -> int:
             log(scheduler_log,
                 f"ignore recipe(s) not trainable for {study.study_name}: {dropped}")
         b_train = int(study.data["sizes"]["b_train"])
-        label = study.study_name.removeprefix("experiment1_ex_p122k_")
+        if b_train and requested_recipes:
+            missing = set(requested_recipes) - set(recipes)
+            if missing:
+                parser.error(f"{study.study_name} has no configured recipes {sorted(missing)}")
+            recipes = list(requested_recipes)
+        label = study.study_name.removeprefix("experiment1_ex_p122k_") + (scope if b_train else "")
+        study_labels[study.study_name] = label
         for run in study.seeds:
             key = (study.study_name, run.seed)
             states[key] = {"study": study, "run": run, "recipes": recipes,
@@ -231,16 +246,14 @@ def main(argv=None) -> int:
         # already saved their per-seed evaluation and have no DNN artifacts.
         if studies[name].data["sizes"]["b_train"] == 0:
             return
-        label = studies[name].study_name.removeprefix("experiment1_ex_p122k_")
+        label = study_labels[name]
         marker = aggregate_dir / f"{label}.done"
         if marker.is_file():
             return
         aggregate_dir.mkdir(parents=True, exist_ok=True)
         handle = (aggregate_dir / f"{label}.log").open("w", encoding="utf-8")
-        command = [
-            args.python, "scripts/evaluate.py", "--config",
-            str(studies[name].path), "--model", "parallel_dnn",
-            "--aggregate-parallel-seeds"]
+        command = [args.python, *_commands.evaluate(
+            studies[name].path, recipes=requested_recipes, aggregate=True)]
         process = subprocess.Popen(command, cwd=ROOT, stdout=handle,
                                    stderr=subprocess.STDOUT)
         aggregate_running[process.pid] = (name, process, handle)
@@ -253,7 +266,7 @@ def main(argv=None) -> int:
                 continue
             handle.close()
             del aggregate_running[pid]
-            label = studies[name].study_name.removeprefix("experiment1_ex_p122k_")
+            label = study_labels[name]
             if rc:
                 aggregate_failed.append(label)
                 log(failed_log, f"FAILED aggregate {label} rc={rc}")
@@ -297,13 +310,15 @@ def main(argv=None) -> int:
         label = stage if recipe is None else f"recipe_{recipe}"
         unit_log = unit_dir / f"{label}.log"
         command = [
-            args.python, "scripts/production/run_experiment1_ex_seed.py", "--config",
+            args.python, "scripts/production/_seed_worker.py", "--config",
             str(state["study"].path), "--seed", str(seed), "--gpus", gpu,
             "--log-dir", str(unit_dir), "--retries", str(args.retries),
             "--patience", str(args.patience), "--stage", stage,
         ]
         if recipe is not None:
             command += ["--recipe", recipe]
+        if state["b_train"]:
+            command.extend(recipe_options)
         if args.force:
             command.append("--force")
         handle = unit_log.open("w", encoding="utf-8")

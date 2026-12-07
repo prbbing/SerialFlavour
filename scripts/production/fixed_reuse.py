@@ -4,24 +4,23 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
-from functools import partial
 import json
 import os
 import posixpath
 from pathlib import Path
 import shlex
-import shutil
 import sys
 from tempfile import TemporaryDirectory
 
-from run_experiment1_ex_v2_refiner25 import (
-    EVALUATION_SPLITS, ROOT, TRAIN_SPLITS, Task,
-    cache_task, preflight, prepare_split, prune_feature_caches, read_jet_fields,
-    run_command, run_tasks, training_tasks,
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.production._refiner_jobs import (
+    EVALUATION_SPLITS, TRAIN_SPLITS, aggregate_path, build_phase, prune_feature_caches,
 )
-from run_experiment1_ex_v2_refine import stage_complete
-from src.refiner_names import canonical_refiner_name, refiner_output_id
+from scripts.production._scheduler import run_tasks
+from scripts.production.matched_reuse import preflight
 from src.parallel_refine.config import (
     EXPERIMENT_CONFIG_DIR, GRAPH_107_RECIPE, GRAPH_RECIPES,
     active_parallel_config, allocation_config_path, load_study_config,
@@ -36,13 +35,7 @@ CONFIG_RECIPES = (
     "DNN-embed", "DNN-ori-pair-104", "DNN-graph-104", "DNN-origin", "DNN-pair-no-statistics",
     "DNN-pair", "DNN-ori-pair", GRAPH_107_RECIPE,
 )
-TRAINING_ORDER = (
-    ("DNN-ori-pair (107)", "DNN-ori-pair"),
-    ("DNN-origin", "DNN-origin"),
-    ("DNN-pair", "DNN-pair"),
-    ("DNN-graph", GRAPH_107_RECIPE),
-    ("DNN-graph-104", "DNN-graph-104"),
-)
+PAPER_RECIPES = ("DNN-embed", "DNN-ori-pair")
 SCAN = f"{PARENT.stem}_reuse_scan_v2"
 # Keep the established sample and split identities when the recipe list changes.
 SPLIT_SCAN = f"{PARENT.stem}_reuse_scan_v1"
@@ -112,12 +105,14 @@ def derived_config(parent, percent, sample_file, target, index_hash, event_hash)
     return REUSE_CONFIG_DIR / f"{name}.json", raw
 
 
-def prepare_scan(parent):
+def prepare_scan(parent, percents=PERCENTS):
     import h5py
     import numpy as np
 
     from src.parallel_refine.config import write_json_atomic
-    from src.parallel_refine.splits import _hash, load_split_bundle
+    from src.parallel_refine.splits import (
+        _hash, load_split_bundle, prepare_reused_split, read_jet_fields,
+    )
 
     config = active_parallel_config(parent, parent.seeds[0], stage="data")
     source = load_split_bundle(config.split_dir, config=config)
@@ -146,6 +141,9 @@ def prepare_scan(parent):
     targets = [len(source.a_train) * percent // 100 for percent in PERCENTS]
     masks = nested_event_masks(counts, targets, SAMPLE_SEED)
     for percent, target, mask in zip(PERCENTS, targets, masks, strict=True):
+        # Evaluate every nested 5% step so the checked-in event hashes are independent of the subset requested.
+        if percent not in percents:
+            continue
         selected_rows = mask[inverse]
         indices, selected_events = source.a_train[selected_rows], events[mask]
         if len(indices) != target:
@@ -179,64 +177,9 @@ def prepare_scan(parent):
         if not path.exists():
             write_json_atomic(path, raw)
         study = load_study_config(path)
-        prepare_split(study)
+        active = active_parallel_config(study, study.seeds[0], stage="data")
+        prepare_reused_split(active, study.data["refiner_train_selection"])
         yield study
-
-
-def aggregate_path(study, recipe):
-    return (study.evaluation_results_directory / refiner_output_id(recipe)
-            / "rejection_comparison_parallel_seed_mean.json")
-
-
-def build_phase(study, recipe, log_base, *, prefetch_y_cache=False,
-                prepare_processed=None):
-    graph = recipe in GRAPH_RECIPES
-    evaluation = ["scripts/evaluate.py", "--config", str(study.path),
-                  "--model", "dnn", "--recipe", recipe]
-    tasks = []
-    completed = []
-    for run in study.seeds:
-        if stage_complete(study, run, "evaluate", (recipe,)):
-            continue
-        train = cache_task(study, run, TRAIN_SPLITS, log_base, (),
-                           label="b_cache", include_graph=graph)
-        models = list(training_tasks(study, run, recipe, train, log_base))
-        if models:
-            tasks.extend((train, *models))
-        models_done = tuple(model.name for model in models)
-        y_ready = (train.name,) if prefetch_y_cache and models else models_done
-        y_cache = cache_task(study, run, EVALUATION_SPLITS, log_base, y_ready,
-                             label="y_cache", include_graph=graph)
-        evaluation_ready = (y_cache.name,)
-        if prefetch_y_cache:
-            # Give B caches and runnable models priority over speculative Y work.
-            y_cache = replace(y_cache, priority=1)
-            evaluation_ready += models_done
-        command = [*evaluation, "--seed", str(run.seed)]
-        name = f"{study.study_name}/seed{run.seed}/evaluate"
-        tasks.extend((y_cache, Task(name, partial(
-            run_command, command, log_path=log_base / f"seed{run.seed}" / "evaluate.log"),
-            after=evaluation_ready, gpu=True, command=command)))
-        completed.append(name)
-
-    if prepare_processed is None:
-        prepare_processed = recipe == TRAINING_ORDER[0][1] or graph
-    if prepare_processed and tasks:
-        command = ["scripts/prepare_data.py", "--config", str(study.path),
-                   "--build-processed-caches"]
-        for split in (*TRAIN_SPLITS, *EVALUATION_SPLITS):
-            command.extend(("--processed-split", split))
-        name = f"{study.study_name}/prepare_processed"
-        tasks = [replace(task, after=(name, *task.after)) if task.cache_build else task
-                 for task in tasks]
-        tasks.insert(0, Task(name, partial(
-            run_command, command, None, log_base / "processed.log"), command=command))
-
-    command = [*evaluation, "--aggregate-parallel-seeds"]
-    tasks.append(Task(f"{study.study_name}/aggregate", partial(
-        run_command, command, None, log_base / "aggregate.log"),
-        after=tuple(completed), command=command))
-    return tasks
 
 
 def prune_processed_train(directory, study):
@@ -254,55 +197,84 @@ def prune_processed_train(directory, study):
             path.unlink()
 
 
-def run_scan(parent, studies, gpu_ids, log_root, *, training_order=TRAINING_ORDER):
+def run_scan(parent, studies, gpu_ids, log_root, *, recipes=PAPER_RECIPES):
     directory = processed_directory(parent)
-    for label, recipe in training_order:
-        last_recipe = recipe == training_order[-1][1]
-        print(f"Starting {label} ({recipe})", flush=True)
+    failed = []
+    for recipe in recipes:
+        last_recipe = recipe == recipes[-1]
+        completed = 0
+        print(f"Starting {recipe}", flush=True)
         for study in studies:
             percent = study.experiment_markers["variables"]["refiner_train_reuse_percent"]
+            label = f"{recipe} | {percent}%"
             aggregate = aggregate_path(study, recipe)
-            print(f"{label} | {percent}% | {aggregate}", flush=True)
-            if not aggregate.is_file():
-                tasks = build_phase(study, recipe, log_root / recipe / f"r{percent:03d}")
-                if not run_tasks(tasks, gpu_ids) or not aggregate.is_file():
-                    raise RuntimeError(f"Phase failed or aggregate missing: {label}, {percent}%")
-            if recipe in GRAPH_RECIPES or last_recipe:
-                for run in study.seeds:
-                    prune_feature_caches(
-                        study, run, (*TRAIN_SPLITS, *EVALUATION_SPLITS),
-                        graph_only=not last_recipe)
-            prune_processed_train(directory, study)
-        print(f"Completed {label}: {len(studies)}/{len(PERCENTS)} ratios", flush=True)
-    if directory.is_dir():
-        shutil.rmtree(directory)
+            print(f"{label} | {aggregate}", flush=True)
+            try:
+                if not aggregate.is_file():
+                    tasks = build_phase(
+                        study, recipe, log_root / recipe / f"r{percent:03d}",
+                        prepare_processed=recipe == "DNN-ori-pair" or recipe in GRAPH_RECIPES)
+                    if not run_tasks(tasks, gpu_ids) or not aggregate.is_file():
+                        raise RuntimeError("missing completed aggregate")
+            except (OSError, ValueError, RuntimeError) as error:
+                failed.append(label)
+                print(f"Failed {label}: {error}", file=sys.stderr, flush=True)
+            else:
+                completed += 1
+            try:
+                if recipe in GRAPH_RECIPES or last_recipe:
+                    for run in study.seeds:
+                        prune_feature_caches(
+                            study, run, (*TRAIN_SPLITS, *EVALUATION_SPLITS),
+                            graph_only=not last_recipe)
+                prune_processed_train(directory, study)
+            except (OSError, ValueError) as error:
+                print(f"Cache cleanup failed for {label}: {error}", file=sys.stderr, flush=True)
+        print(f"Completed {recipe}: {completed}/{len(studies)} ratios", flush=True)
+    if directory.is_dir() and not any(directory.iterdir()):
+        directory.rmdir()
+    for label in failed:
+        print(f"Failed reuse run: {label}", file=sys.stderr, flush=True)
+    return int(bool(failed))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gpus", nargs="+", default=None, help="Physical GPU IDs.")
-    parser.add_argument("--recipe", type=canonical_refiner_name, action="append", choices=CONFIG_RECIPES,
+    parser.add_argument("--recipe", action="append", choices=CONFIG_RECIPES,
                         help="Select one recipe. Repeat to train several in the given order.")
-    parser.add_argument("--prepare-only", action="store_true")
-    parser.add_argument("--dry-run", action="store_true")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--step", choices=(5, 10), type=int, default=10,
+                           help="Reuse grid spacing in percentage points (default: 10, as in the paper).")
+    selection.add_argument("--percent", choices=PERCENTS, type=int, action="append",
+                           help="Select an individual reused fraction; repeat as needed.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--prepare-only", action="store_true")
+    mode.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     gpu_ids = args.gpus or os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")
-    if any(not gpu.isdecimal() for gpu in gpu_ids) or len(set(gpu_ids)) != len(gpu_ids):
+    if any(not gpu.isdecimal() for gpu in gpu_ids) or len({int(gpu) for gpu in gpu_ids}) != len(gpu_ids):
         parser.error("--gpus requires distinct numeric device IDs")
 
-    labels = {recipe: label for label, recipe in TRAINING_ORDER}
-    training_order = TRAINING_ORDER
-    if args.recipe:
-        if len(set(args.recipe)) != len(args.recipe):
-            parser.error("--recipe requires distinct recipes")
-        training_order = tuple((labels.get(recipe, recipe), recipe) for recipe in args.recipe)
+    gpu_ids = [str(int(gpu)) for gpu in gpu_ids]
+    recipes = tuple(args.recipe) if args.recipe else PAPER_RECIPES
+    if len(set(recipes)) != len(recipes):
+        parser.error("--recipe requires distinct recipes")
+    if args.percent and len(set(args.percent)) != len(args.percent):
+        parser.error("--percent requires distinct fractions")
+    percents = tuple(sorted(args.percent)) if args.percent else tuple(range(args.step, 101, args.step))
 
     parent = load_study_config(PARENT)
     if args.dry_run:
-        train_size = parent.data["sizes"]["a_train"]
-        for label, recipe in training_order:
-            for percent in PERCENTS:
-                print(f"{label} | {percent:3}% | {train_size * percent // 100:,} jets")
+        print(f"Frozen upstream: {parent.study_name}; A-train is reused on the original Y-test split")
+        for percent in percents:
+            study = load_study_config(REUSE_CONFIG_DIR / f"{SCAN}_r{percent:03d}.json")
+            target = parent.data["sizes"]["a_train"] * percent // 100
+            if study.upstream_experiment_name != parent.study_name or study.data["sizes"]["b_train"] != target:
+                raise ValueError(f"Unexpected fixed reuse study: {study.path}")
+        for recipe in recipes:
+            for percent in percents:
+                print(f"{recipe} | {percent:3}% | {parent.data['sizes']['a_train'] * percent // 100:,} jets")
         return 0
 
     import fcntl
@@ -314,13 +286,13 @@ def main(argv=None):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             parser.exit(1, "The 3M reuse scan already has an active launcher.\n")
-        studies = list(prepare_scan(parent))
+        studies = list(prepare_scan(parent, percents))
+        if args.prepare_only:
+            return 0
         for study in studies:
             preflight(study, study.seeds, "train")
-        if not args.prepare_only:
-            print(f"Launcher: {shlex.join([sys.executable, *sys.argv])}", flush=True)
-            run_scan(parent, studies, gpu_ids, log_root, training_order=training_order)
-    return 0
+        print(f"Launcher: {shlex.join([sys.executable, *sys.argv])}", flush=True)
+        return run_scan(parent, studies, gpu_ids, log_root, recipes=recipes)
 
 
 if __name__ == "__main__":

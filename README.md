@@ -72,11 +72,10 @@ a `--recipe DNN-embed` option on the fixed-upstream reuse launcher. The
 [refiner reference](plots/README.md#refiner-names) lists the paper names,
 comparison variants, and their saved result directories.
 
-The training and evaluation commands accept the original recipe aliases.
-Saved checkpoint and evaluation directory names are stable. Start an
-experiment from the release configurations in a new run root. To resume a
-historical campaign in place, use the exact experiment and component files
-recorded by its manifest.
+The same refiner names appear in configuration, command-line arguments,
+checkpoint metadata, and output directories. For example, DNN-embed
+checkpoints are written under `refiner/<seed>/DNN-embed/` and their evaluation
+artifacts under `evaluation/<seed>/DNN-embed/`.
 
 The [figure notebook](plots/paper_figures.ipynb) displays a selection of seven bundled figures. Use the batch rendering command above for the full figure collection and its vector panels and legends.
 

@@ -22,7 +22,6 @@ from src.parallel_refine.downstream import (
     save_dnn_description, tabular_batch_inputs)
 from src.parallel_refine.refiner_training import (
     DNN_LAST_CHECKPOINT, prepare_refiner_output, train_refiner)
-from src.refiner_names import canonical_refiner_name
 from src.training import choose_device
 
 
@@ -67,7 +66,7 @@ def main(argv=None):
     parser.add_argument(
         "--downstream-seed", type=int, action="append",
         help="Train only this refiner initialization seed; repeat as needed.")
-    parser.add_argument("--recipe", type=canonical_refiner_name, action="append")
+    parser.add_argument("--recipe", action="append")
     parser.add_argument("--skip-complete", action="store_true")
     args = parser.parse_args(argv)
     study = load_study_config(args.config)

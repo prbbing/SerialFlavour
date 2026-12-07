@@ -18,10 +18,9 @@ from torch.utils.data import DataLoader, Dataset
 
 from src.parallel_refine.cache import FrozenFeatureCache
 from src.parallel_refine.config import (
-    GRAPH_107_RECIPE, canonical_graph_overrides, graph_node_source)
+    GRAPH_107_RECIPE, graph_node_source)
 from src.parallel_refine.downstream import build_refiner_classifier
 from src.parallel_refine.graph_cache import GraphFeatureCache
-from src.refiner_names import canonical_refiner_name
 
 
 def assert_cache_alignment(table: FrozenFeatureCache, graph: GraphFeatureCache):
@@ -44,9 +43,7 @@ def graph_node_values(graph: GraphFeatureCache, recipe: str, index: int):
 def resolve_graph_config(graph_config, graph: GraphFeatureCache, *, recipe=None):
     """Resolve one recipe's graph settings against a frozen checkpoint."""
     resolved = copy.deepcopy(graph_config)
-    recipe_overrides = canonical_graph_overrides(resolved.pop("recipe_overrides", {}))
-    if recipe is not None:
-        recipe = canonical_refiner_name(recipe)
+    recipe_overrides = resolved.pop("recipe_overrides", {})
     if recipe == GRAPH_107_RECIPE:
         resolved.update(recipe_overrides.get("DNN-graph-104", {}))
     if recipe is not None:
@@ -60,7 +57,7 @@ class CachedGraphDataset(Dataset):
     def __init__(self, table, graph, context_columns, recipe):
         assert_cache_alignment(table, graph)
         self.graph = graph
-        self.recipe = canonical_refiner_name(recipe)
+        self.recipe = recipe
         # Small per-jet fields are materialised once so each sample only reads
         # the two large arrays (pair_probs, track_embedding/origin_probs) from
         # the mmap-backed cache.  The context block is a few tens of megabytes

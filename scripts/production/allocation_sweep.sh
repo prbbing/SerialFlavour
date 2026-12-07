@@ -5,7 +5,7 @@ set -euo pipefail
 
 usage() {
     cat <<'HELP'
-Usage: bash scripts/production/run_experiment1_ex_v2_full.sh [--dry-run | --prepare-only]
+Usage: bash scripts/production/allocation_sweep.sh [--dry-run | --prepare-only]
 
 TOTAL_M=3            Total dataset size in millions: 1, 3 or 5; one size per run.
 GPU_POOL="0 1 2 3"   GPUs reserved for this run; one queue unit per GPU.
@@ -100,53 +100,16 @@ for gpu in "${gpu_pool[@]}"; do
     seen_gpus[$gpu]=1
 done
 
-case "$total_m" in
-    1)
-        all_configs=(
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a100_b000.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a095_b005.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a090_b010.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a085_b015.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a080_b020.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a075_b025.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a070_b030.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a065_b035.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a060_b040.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a055_b045.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n1m_a050_b050.json
-        )
-        ;;
-    3)
-        all_configs=(
-            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a100_b000.json
-            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a095_b005.json
-            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a090_b010.json
-            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a085_b015.json
-            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a080_b020.json
-            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a075_b025.json
-            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a070_b030.json
-            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a065_b035.json
-            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a060_b040.json
-            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a055_b045.json
-            configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a050_b050.json
-        )
-        ;;
-    5)
-        all_configs=(
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a100_b000.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a095_b005.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a090_b010.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a085_b015.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a080_b020.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a075_b025.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a070_b030.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a065_b035.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a060_b040.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a055_b045.json
-            configs/parallel_refine/experiments/data_size_scaling/experiment1_ex_v2_p122k_n5m_a050_b050.json
-        )
-        ;;
-esac
+config_list=$("$python_bin" - "$total_m" <<'PY'
+from pathlib import Path
+import sys
+from src.parallel_refine.config import allocation_config_path
+
+for percent in range(100, 49, -5):
+    print(allocation_config_path(int(sys.argv[1]), percent).relative_to(Path.cwd()).as_posix())
+PY
+)
+mapfile -t all_configs <<< "${config_list//$'\r'/}"
 configs=()
 for index in "${!all_configs[@]}"; do
     if ((index % node_count == node_rank)); then
@@ -216,7 +179,7 @@ for study in studies:
     cache_ids.add(study.cache_identity_name)
 if seen != expected or len(splits) != 11 or len(outputs) != 11 or len(cache_ids) != 11:
     raise ValueError('matrix must contain 11 distinct allocations and output identities')
-for helper in ('run_experiment1_ex_recipe_queue.py', 'run_experiment1_ex_seed.py'):
+for helper in ('_recipe_queue.py', '_seed_worker.py'):
     if not (Path('scripts/production') / helper).is_file():
         raise FileNotFoundError(helper)
 selected = [study for index, study in enumerate(studies) if index % node_count == node_rank]
@@ -251,7 +214,7 @@ build_prepare_command() {
         prepare_command+=(--processed-split b_train --processed-split b_val)
     fi
 }
-queue_args=("$python_bin" scripts/production/run_experiment1_ex_recipe_queue.py)
+queue_args=("$python_bin" scripts/production/_recipe_queue.py)
 for config in "${configs[@]}"; do
     queue_args+=(--config "$config")
 done

@@ -15,7 +15,6 @@ import numpy as np
 import torch
 
 from src.parallel_refine.cache import load_frozen_cache
-from src.refiner_names import canonical_refiner_name
 from src.parallel_refine.config import (
     GRAPH_RECIPES, graph_context_recipe, load_study_config,
     write_experiment_manifest, write_json_atomic)
@@ -116,7 +115,7 @@ def _evaluate_recipe(study, run, recipe, seeds, cache, parallel_probabilities, p
         if not checkpoint.is_file():
             raise FileNotFoundError(f"missing locked {recipe} checkpoint: {checkpoint}")
         model, description = load_model(model_directory, device)
-        if (canonical_refiner_name(description["recipe"]) != recipe
+        if (description["recipe"] != recipe
                 or not np.array_equal(columns, np.asarray(description[column_key], dtype=np.int64))):
             raise ValueError(f"{recipe} model/cache feature schema mismatch")
         directories.append(study.evaluation_directory(run, recipe, seed))
@@ -153,7 +152,7 @@ def main(argv=None):
     parser.add_argument(
         "--downstream-seed", type=int, action="append",
         help="Evaluate only this refiner initialization seed; repeat as needed.")
-    parser.add_argument("--recipe", type=canonical_refiner_name, action="append")
+    parser.add_argument("--recipe", action="append")
     parser.add_argument(
         "--model",
         choices=("parallel", "dnn", "parallel_dnn"),

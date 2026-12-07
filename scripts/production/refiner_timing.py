@@ -24,12 +24,12 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.production.run_experiment1_ex_v2_refiner25 import (
-    TRAIN_SPLITS, Task, refiner_checkpoints, run_tasks)
-from src.refiner_names import canonical_refiner_name, refiner_output_id
+from scripts.production import _commands
+from scripts.production._refiner_jobs import TRAIN_SPLITS, refiner_checkpoints
+from scripts.production._scheduler import Task, run_tasks
 from src.parallel_refine.config import (
     EXPERIMENT_CONFIG_DIR,
-    GRAPH_RECIPES, load_study_config, write_experiment_manifest, write_json_atomic)
+    load_study_config, write_experiment_manifest, write_json_atomic)
 
 
 CONFIG = (EXPERIMENT_CONFIG_DIR / "training_time"
@@ -141,14 +141,12 @@ def execute(command, log_path, stop, gpu=None, *, samples=None):
 
 
 def cache_command(study, run):
-    return ["scripts/generate_cache.py", "--config", str(study.path), "--seed", str(run.seed),
-            *[token for split in TRAIN_SPLITS for token in ("--split", split)]]
+    return _commands.generate_cache(study.path, run.seed, TRAIN_SPLITS)
 
 
 def train_command(study, run, recipe, seed):
-    trainer = "train_graph_refiner.py" if recipe in GRAPH_RECIPES else "train_dnn.py"
-    return [f"scripts/{trainer}", "--config", str(study.path), "--seed", str(run.seed),
-            "--recipe", recipe, "--downstream-seed", str(seed)]
+    return _commands.train_refiner(study.path, run.seed, (recipe,), downstream_seed=seed,
+                                   skip_complete=False)
 
 
 def run_training(study, run, recipe, seed, command, path, devices, stop, gpu):
@@ -207,8 +205,6 @@ def summarize(path, jobs):
             runs.append({key: value for key, value in record.items() if key != "samples"})
         else:
             runs.append({"status": "pending", "recipe": recipe, "upstream_seed": run.seed})
-    for row in runs:
-        row["recipe"] = canonical_refiner_name(row["recipe"])
     recipes = {}
     for recipe in dict.fromkeys(row["recipe"] for row in runs):
         times = [row["epoch_seconds"] for row in runs
@@ -233,8 +229,7 @@ def run_campaign(study, path, jobs, preparations, gpu_ids, stop):
         if not study.checkpoint(run).is_file():
             raise FileNotFoundError(study.checkpoint(run))
     write_experiment_manifest(study)
-    setup = ["scripts/prepare_data.py", "--config", str(study.path), "--build-processed-caches",
-             *[token for split in TRAIN_SPLITS for token in ("--processed-split", split)]]
+    setup = _commands.prepare_data(study.path, TRAIN_SPLITS)
     execute(setup, path / "prepare_processed.log", stop)
     # Complete feature preparation before timing so extraction cannot compete with training.
     prepare_tasks = [
@@ -267,7 +262,7 @@ def main(argv=None):
     seed, = study.downstream_seeds
     path = study.output_directory / "timing"
     preparations = [(run, cache_command(study, run)) for run in study.seeds]
-    jobs = [(run, recipe, path / refiner_output_id(recipe) / run.output_name, train_command(study, run, recipe, seed))
+    jobs = [(run, recipe, path / recipe / run.output_name, train_command(study, run, recipe, seed))
             for recipe in study.refiners["recipes"] for run in study.seeds]
     if args.dry_run:
         print(f"Output: {study.output_directory}")

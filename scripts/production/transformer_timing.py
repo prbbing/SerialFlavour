@@ -21,8 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.production.run_experiment1_ex_v2_refiner25 import Task, run_tasks
-from scripts.production.run_experiment1_ex_v2_refiner_timing import (
+from scripts.production import _commands
+from scripts.production._scheduler import Task, run_tasks
+from scripts.production.refiner_timing import (
     SAMPLE_SECONDS, THREAD_ENV, execute, gpu_jobs, gpu_rows)
 from src.parallel_refine.config import (
     EXPERIMENT_CONFIG_DIR,
@@ -34,13 +35,12 @@ CONFIG_DIR = EXPERIMENT_CONFIG_DIR / "training_time"
 
 
 def prepare_command(study):
-    return ["scripts/prepare_data.py", "--config", str(study.path), "--build-processed-caches",
-            "--processed-split", "a_train", "--processed-split", "a_val"]
+    return _commands.prepare_data(study.path, ("a_train", "a_val"))
 
 
 def train_command(study, seed):
-    return ["scripts/train_parallel.py", "--config", str(study.path), "--seed", str(seed),
-            "--patience", str(study.parallel["training"]["epochs"])]
+    return _commands.train_transformer(study.path, seed, study.parallel["training"]["epochs"],
+                                       skip_complete=False)
 
 
 def training_record(study, run, stop, directory, allocation, gpu_info, gpu):
