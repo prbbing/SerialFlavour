@@ -2,7 +2,7 @@
 import re
 
 
-def simplify(fig, name):
+def publication_style(fig, name):
     from pipeline_common import figure_identity
     name = figure_identity(name)+'.png'
     removed = []
@@ -50,15 +50,4 @@ def simplify(fig, name):
         fig.subplots_adjust(top=.82, bottom=.14)
         for legend in fig.legends:
             legend.set_bbox_to_anchor((.5, .995))
-    return removed
-
-
-def publication_style(fig, name):
-    from matplotlib.text import Text
-    from pipeline_common import display_name
-    for text in fig.findobj(match=Text):
-        text.set_text(display_name(text.get_text()))
-    removed = simplify(fig, name)
-    assert all(display_name(t.get_text()) == t.get_text()
-               for t in fig.findobj(match=Text) if t.get_visible())
     return removed

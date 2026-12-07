@@ -15,7 +15,7 @@ sys.path[:0] = [str(scripts), str(scripts / 'statistics_update')]
 from _figure_cli import pair_first_legend
 from figure_runtime import checked_input
 from figures.rejection_3m_refiner_comparison import KIND
-from pipeline_common import FIGURE, PAIR_99, SPECS, display_name, read_json, sha
+from pipeline_common import FIGURE, PAIR_99, SPECS, read_json, sha
 import rejection_3m_refiner_comparison_with_pair as rejection
 
 
@@ -59,7 +59,7 @@ def draw(data, *, light_only=True):
             ratio.tick_params(axis='x', pad=6)
 
     fig.legends[0].remove()
-    fig.legend(handles, [display_name(label) for label in labels], loc='upper center',
+    fig.legend(handles, labels, loc='upper center',
                bbox_to_anchor=(.5, .985 if light_only else .99), ncols=len(labels),
                frameon=False, fontsize=15, borderaxespad=.15, borderpad=.2,
                columnspacing=1.45 if light_only else 2.2, handlelength=1.8)

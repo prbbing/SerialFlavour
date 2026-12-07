@@ -6,7 +6,6 @@ import numpy as np
 from figure_runtime import checked_input
 from figures import rejection_3m_refiner_comparison as original
 from figures.overlay_1m_5m import refiner_evaluation
-from pipeline_common import refiner_output_id
 from pipeline_common import MODEL_COLORS, PAIR_99, PAIR_99_SUFFIX, SEEDS, SPECS, read_json
 
 FIGURE_ID = original.FIGURE_ID + '_with_pair_99'
@@ -27,13 +26,13 @@ def prepare_data():
     if data['version'] != 'own_upstream' or data['upstream_seeds'] != SEEDS:
         raise ValueError('Expected the original 75/25 baseline and upstream seeds 1–5')
     folder = refiner_evaluation(3, 75, PAIR_99_SUFFIX)
-    paths = [folder / f'parallel_seed{seed}' / refiner_output_id(PAIR_99) / 'rejection_comparison_dnn_seed_mean.json'
+    paths = [folder / f'parallel_seed{seed}' / PAIR_99 / 'rejection_comparison_dnn_seed_mean.json'
              for seed in SEEDS]
     groups = [read_json(path) for path in paths]
     for path, group in zip(paths, groups, strict=True):
         if 'mean over 5 downstream seeds' not in group['definition']['seed_aggregation']:
             raise ValueError(f'Expected a five-downstream-seed summary: {path}')
-    aggregate_path = folder / refiner_output_id(PAIR_99) / 'rejection_comparison_parallel_seed_mean.json'
+    aggregate_path = folder / PAIR_99 / 'rejection_comparison_parallel_seed_mean.json'
     aggregate = read_json(aggregate_path)
     if 'mean over 5 Parallel seeds' not in aggregate['definition']['seed_aggregation']:
         raise ValueError(f'Expected a five-upstream-seed summary: {aggregate_path}')

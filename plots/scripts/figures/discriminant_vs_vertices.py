@@ -4,7 +4,6 @@ import sys
 
 # Allow `python /absolute/path/to/this_script.py` from any working directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pipeline_common import model_name, refiner_output_id
 from pipeline_common import REPO, DATA, SEEDS, STRUCTURE, read_json
 from pipeline_common import MODEL_COLORS
 from figure_runtime import run_cli
@@ -63,7 +62,7 @@ def prepare_supplementary():
     for seed in SEEDS:
         original_dir = E1V2/EXPERIMENT/f'evaluation/parallel_seed{seed}'
         folder = E1V2/(EXPERIMENT+'_refine_inputs_v1')/f'evaluation/parallel_seed{seed}'
-        original_manifest = original_dir / refiner_output_id('DNN-embed') / 'dnn_seed1/evaluation_manifest.json'
+        original_manifest = original_dir / 'DNN-embed' / 'dnn_seed1/evaluation_manifest.json'
         original = read_json(original_manifest)['feature_cache']
         sources.append(original_manifest)
         upstream = load_scores(folder/'parallel/test_predictions.npz')
@@ -86,7 +85,7 @@ def prepare_supplementary():
         for model in SUPPLEMENTARY:
             delta = np.zeros_like(upstream)
             for downstream in SEEDS:
-                leaf = folder / refiner_output_id(model) / f'dnn_seed{downstream}'
+                leaf = folder / model / f'dnn_seed{downstream}'
                 manifest_path = leaf/'evaluation_manifest.json'
                 manifest = read_json(manifest_path)
                 assert manifest['recipe'] == model and manifest['parallel_seed'] == seed
@@ -123,7 +122,6 @@ def prepare_data():
                        ('discriminant_overall_a075', ['flavour', 'model', 'tag'])]:
         source = folder / f'{stem}_per_seed.csv'
         frame = pd.read_csv(source)
-        frame["model"] = frame.model.map(model_name)
         frame = frame[frame.upstream_seed.isin(SEEDS)]
         if 'feature' in frame:
             frame = frame[frame.feature == 'n_sv_ge2']
@@ -133,7 +131,6 @@ def prepare_data():
                                                         n_seeds=('mean_delta', 'count'), n_jets=('n_jets', 'first'))
         assert set(summary.n_seeds) <= {0, 5}
         reference = pd.read_csv(DATA / f'{stem}_seed1to5_summary.csv')
-        reference["model"] = reference.model.map(model_name)
         reference = reference.sort_values(keys, ignore_index=True)
         pd.testing.assert_frame_equal(summary, reference, check_exact=False, rtol=1e-12, atol=1e-12)
         combined = pd.concat([frame, extra if 'feature' in frame else extra_overall], ignore_index=True)

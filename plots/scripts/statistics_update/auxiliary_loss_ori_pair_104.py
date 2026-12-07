@@ -4,7 +4,6 @@ from math import isclose, isfinite
 from _figure_cli import run_cli
 import auxiliary_loss_ori_pair as original
 from figures.overlay_1m_5m import _select_wp, refiner_evaluation
-from pipeline_common import refiner_output_id
 from pipeline_common import MODEL_COLORS, ORI_PAIR_104, ORI_PAIR_104_SUFFIX, REPO, read_json
 
 FIGURE_ID = original.FIGURE_ID + '_with_ori_pair_104'
@@ -23,7 +22,7 @@ def prepare_data():
                     evaluation = refiner_evaluation(3, 75, ORI_PAIR_104_SUFFIX)
                 else:
                     evaluation = root / f'{experiment}_{ORI_PAIR_104_SUFFIX}' / 'evaluation'
-                path = evaluation / refiner_output_id(ORI_PAIR_104) / 'rejection_comparison_parallel_seed_mean.json'
+                path = evaluation / ORI_PAIR_104 / 'rejection_comparison_parallel_seed_mean.json'
                 summary = read_json(path)
                 if 'mean over 5 Parallel seeds' not in summary['definition']['seed_aggregation']:
                     raise ValueError(f'Expected a five-upstream-seed summary: {path}')
@@ -36,7 +35,7 @@ def prepare_data():
             mean, sd = cell['dnn_rejection'], cell['dnn_rejection_sample_sd']
             if not (isfinite(mean) and mean > 0 and isfinite(sd) and sd >= 0):
                 raise ValueError(f'{experiment}: invalid 104-feature rejection at {key}')
-            row.update(f3_104_rejection=mean, f3_104_sample_sd=sd)
+            row.update(ori_pair_104_rejection=mean, ori_pair_104_sample_sd=sd)
     return data, sources
 
 
@@ -44,12 +43,12 @@ def draw(data):
     fig, options = original.draw(data)
     for panel, ax in zip(data['panels'], fig.axes):
         rows = panel['rows']
-        ax.errorbar(range(len(rows)), [r['f3_104_rejection'] for r in rows],
-                    yerr=[r['f3_104_sample_sd'] for r in rows], capsize=3, elinewidth=1,
+        ax.errorbar(range(len(rows)), [r['ori_pair_104_rejection'] for r in rows],
+                    yerr=[r['ori_pair_104_sample_sd'] for r in rows], capsize=3, elinewidth=1,
                     capthick=1, color=MODEL_COLORS[ORI_PAIR_104], marker='D',
                     markersize=4.5, linewidth=1.8, label=ORI_PAIR_104)
-        fields = [('upstream_rejection', 'upstream_sample_sd'), ('f3_rejection', 'f3_sample_sd'),
-                  ('f3_104_rejection', 'f3_104_sample_sd')]
+        fields = [('upstream_rejection', 'upstream_sample_sd'), ('ori_pair_rejection', 'ori_pair_sample_sd'),
+                  ('ori_pair_104_rejection', 'ori_pair_104_sample_sd')]
         low = min(r[mean] - r[sd] for r in rows for mean, sd in fields)
         high = max(r[mean] + r[sd] for r in rows for mean, sd in fields)
         pad = .15 * (high - low)

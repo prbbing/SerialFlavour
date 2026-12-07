@@ -6,7 +6,6 @@ from figures.overlay_1m_5m import _select_wp
 from overlay_3m_width_scan_training_reuse_light_100_0_with_graph_107 import (
     BASE, GRAPH, KIND, RECIPES, WORKING_POINTS, prepare_data as prepare_reference,
 )
-from pipeline_common import refiner_output_id
 from pipeline_common import SEEDS, read_json
 
 
@@ -17,7 +16,7 @@ def prepare_data():
     data, sources = prepare_reference()
     for percent in range(55, 101, 5):
         for model, recipe in BASE.reference.SELECTED_RECIPES.items():
-            path = BASE.RESULTS / f'{BASE.SCAN}_r{percent:03d}' / 'evaluation' / refiner_output_id(recipe) / BASE.AGGREGATE
+            path = BASE.RESULTS / f'{BASE.SCAN}_r{percent:03d}' / 'evaluation' / recipe / BASE.AGGREGATE
             summary = read_json(path)
             if 'mean over 5 Parallel seeds' not in summary['definition']['seed_aggregation']:
                 raise ValueError(f'Expected a five-upstream-seed summary: {path}')

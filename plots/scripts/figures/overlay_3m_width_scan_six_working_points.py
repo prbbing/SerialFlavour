@@ -4,8 +4,7 @@ import sys
 
 # Allow `python /absolute/path/to/this_script.py` from any working directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pipeline_common import model_name, refiner_output_id
-from pipeline_common import REPO, DATA, SEEDS, OVERLAY_3M_WIDTHS, read_json
+from pipeline_common import REPO, DATA, SEEDS, read_json
 from pipeline_common import MODEL_COLORS, UPSTREAM_FIT_COLOR, WIDTH_REFERENCE_STYLE
 from figure_runtime import run_cli
 
@@ -56,7 +55,7 @@ def _prepare_input_refiners(parent):
         coverage[model] = []
         for a in range(95, 49, -5):
             folder = E1V2/f'experiment1_ex_v2_p122k_n3m_a{a:03d}_b{100-a:03d}_refine_inputs_v1/evaluation'
-            paths = {s: folder/f'parallel_seed{s}/{refiner_output_id(model)}/rejection_comparison_dnn_seed_mean.json' for s in SEEDS}
+            paths = {s: folder/f'parallel_seed{s}/{model}/rejection_comparison_dnn_seed_mean.json' for s in SEEDS}
             missing = [s for s, path in paths.items() if not path.exists()]
             if missing:
                 pending.append(dict(model=model, a_percent=a, b_percent=100-a, missing_upstream_seeds=missing))
@@ -64,7 +63,7 @@ def _prepare_input_refiners(parent):
             groups = {s: read_json(path) for s, path in paths.items()}
             for group in groups.values():
                 assert 'mean over 5 downstream seeds' in group['definition']['seed_aggregation']
-            aggregate_path = folder / refiner_output_id(model) / 'rejection_comparison_parallel_seed_mean.json'
+            aggregate_path = folder / model / 'rejection_comparison_parallel_seed_mean.json'
             aggregate = read_json(aggregate_path)
             sources.extend([*paths.values(), aggregate_path])
             coverage[model].append(a)
@@ -97,12 +96,12 @@ def _prepare_input_refiners(parent):
     # were regenerated and differ; retain the observed baseline differences above.
     identity_audit = []
     for seed in SEEDS:
-        original_path = E1V2/f'experiment1_ex_v2_p122k_n3m_a075_b025/evaluation/parallel_seed{seed}/{refiner_output_id("DNN-embed")}/dnn_seed1/evaluation_manifest.json'
+        original_path = E1V2/f'experiment1_ex_v2_p122k_n3m_a075_b025/evaluation/parallel_seed{seed}/DNN-embed/dnn_seed1/evaluation_manifest.json'
         if not original_path.exists():
             continue
         original = read_json(original_path)['feature_cache']
         for model in ('DNN-origin', 'DNN-pair-no-statistics'):
-            path = E1V2/f'experiment1_ex_v2_p122k_n3m_a075_b025_refine_inputs_v1/evaluation/parallel_seed{seed}/{refiner_output_id(model)}/dnn_seed1/evaluation_manifest.json'
+            path = E1V2/f'experiment1_ex_v2_p122k_n3m_a075_b025_refine_inputs_v1/evaluation/parallel_seed{seed}/{model}/dnn_seed1/evaluation_manifest.json'
             if not path.exists():
                 continue
             current = read_json(path)['feature_cache']
@@ -123,7 +122,6 @@ def prepare_data():
     """Read existing v2 summaries only; no prediction or Y evaluation is run."""
     source = E1V2/'analysis/data/rejection_log_values.csv'
     table = pd.read_csv(source)
-    table["model"] = table.model.map(model_name)
     table = table[table.baseline_version == 'own_upstream']
     rows, fits = [], []
     sources = [source]
@@ -217,23 +215,7 @@ def prepare_data():
     sources.extend([summary_source, b85_source])
     payload['reference_pending'] = b85['pending']
     payload['reference_definition'] = '100/0 Transformer mean over upstream seeds 1-5 at 122k/142k/164k/188k parameters. Shorter, denser dashes encode larger parameter counts.'
-    # Verify every existing top-row value and fit against the saved three-panel figure.
-    top_source = DATA/'prepared'/(OVERLAY_3M_WIDTHS+'.json')
-    top = read_json(top_source)['payload']
-    row_key = lambda r: (r['working_point'], r['a_percent'], r['source_model'])
-    indexed = {row_key(r): r for r in payload['rows']}
-    for original in top['rows']:
-        current = indexed[row_key(original)]
-        np.testing.assert_allclose([current['mean'], current['sample_sd']], [original['mean'], original['sample_sd']], rtol=1e-12)
-        np.testing.assert_allclose(list(current['per_upstream_seed_rejection'].values()), list(original['per_upstream_seed_rejection'].values()), rtol=1e-12)
-    for original in top['fits']:
-        current = next(f for f in fits if f['working_point']==original['working_point'])
-        np.testing.assert_allclose([r['fitted_rejection'] for r in current['curve']], [r['fitted_rejection'] for r in original['curve']], rtol=1e-12, atol=1e-10)
-    for original in top['reference_lines']:
-        current = next(r for r in payload['reference_lines'] if (r['working_point'],r['parameter_label'])==(original['working_point'],original['parameter_label']))
-        assert current == original
-    sources.append(top_source)
-    payload['caption'] = 'Six established working points at total 3M. Upstream seeds 1-5; each refiner group averages five downstream seeds. Error bars show upstream-seed sample SD; upstream fits are descriptive. Top row matches the existing light-background figure. Paired-cache differences for DNN-origin and DNN-pair-no-statistics are audited; no rescaling or imputation.'
+    payload['caption'] = 'Six established working points at total 3M. Upstream seeds 1-5; each refiner group averages five downstream seeds. Error bars show upstream-seed sample SD; upstream fits are descriptive. Paired-cache differences for DNN-origin and DNN-pair-no-statistics are audited; no rescaling or imputation.'
     return payload, sources
 
 # ======================================================================

@@ -4,7 +4,6 @@ import argparse
 import json
 from pathlib import Path
 from statistics import mean, stdev
-import sys
 
 import matplotlib
 
@@ -12,8 +11,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pipeline_common import model_name, refiner_output_id
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -34,7 +31,7 @@ def read(path):
 
 
 def refiner_results(results, study, recipe, model):
-    path = results / study / "evaluation" / refiner_output_id(recipe) / "rejection_comparison_parallel_seed_mean.json"
+    path = results / study / "evaluation" / recipe / "rejection_comparison_parallel_seed_mean.json"
     curves = read(path)["curves"]
     values = []
     for _, signal, efficiency, _ in WORKING_POINTS:
@@ -73,7 +70,7 @@ def load_groups(results_dir=None):
         if prepared["schema_version"] != 1 or prepared["working_points"] != [
                 key for key, *_ in WORKING_POINTS]:
             raise ValueError("Unexpected prepared parameter-budget schema")
-        return [(model_name(label), rows) for label, rows in prepared["groups"]]
+        return prepared["groups"]
 
     e1 = results_dir / "parallel_refine_e1_ex_v2"
     e2 = results_dir / "parallel_refine_e2_v2"

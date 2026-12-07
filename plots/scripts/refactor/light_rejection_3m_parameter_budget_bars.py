@@ -13,7 +13,7 @@ from matplotlib.ticker import MultipleLocator
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from figures.light_rejection_parameter_budget_bars import load_groups, Y_MINIMA
-from pipeline_common import FIGURE, MODEL_COLORS, display_name
+from pipeline_common import FIGURE, MODEL_COLORS
 
 
 PANEL_TITLES = ('b/light 70%', 'b/light 85%', 'c/light 30%')
@@ -74,7 +74,7 @@ def draw(groups, *, landscape=False):
     fig.subplots_adjust(left=.113, right=.981, top=top, bottom=bottom, hspace=panel_space)
     fig.supylabel('Light-jet rejection', x=.036, y=(bottom + top) / 2, fontsize=title_size)
 
-    refiners = [Patch(facecolor=color, label=f'{display_name(name)} (75/25)')
+    refiners = [Patch(facecolor=color, label=f'{name} (75/25)')
                 for name, color in REFINER_COLORS.items()]
     controls = [
         Patch(**TRANSFORMER_STYLES[0], label='122k Transformer'),
@@ -113,7 +113,7 @@ def draw(groups, *, landscape=False):
             if ax is axes[-1]:
                 ax.plot((start - BAR_WIDTH / 2, end + BAR_WIDTH / 2), (group_rule_y, group_rule_y),
                         transform=ax.get_xaxis_transform(), clip_on=False, color='#C5CDD4', lw=.6)
-                ax.text((start + end) / 2, group_label_y, display_name(name), ha='center', va='top',
+                ax.text((start + end) / 2, group_label_y, name, ha='center', va='top',
                         fontsize=group_size, transform=ax.get_xaxis_transform())
             start = end + 1.95
 

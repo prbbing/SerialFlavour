@@ -2,15 +2,9 @@
 from pathlib import Path
 import hashlib
 import json
-import re
-import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
-if str(REPO) not in sys.path:
-    sys.path.insert(0, str(REPO))
-
-from src.refiner_names import LEGACY_REFINER_NAMES, refiner_output_id
 
 DATA = ROOT / 'data'
 PREPARED = DATA / 'prepared'
@@ -45,47 +39,10 @@ WIDTH_REFERENCE_STYLE = {
     '164k': ('#636363', (0, (2.5, 3))),
     '188k': ('#404040', (0, (1, 2))),
 }
-_PLOT_ALIASES = {
-    **LEGACY_REFINER_NAMES,
-    'F1': 'DNN-embed',
-    'F3': 'DNN-ori-pair',
-    'DNN-graph-2layer_small': 'DNN-graph-2layer-32d',
-}
-MODEL_NAME_PATTERN = re.compile(
-    r'(?<![A-Za-z0-9_-])('
-    + '|'.join(re.escape(name) for name in sorted(_PLOT_ALIASES, key=len, reverse=True))
-    + r')(?![A-Za-z0-9_-])'
-)
-
-
-def model_name(value):
-    return _PLOT_ALIASES.get(value, value)
-
-
-def display_name(text):
-    return MODEL_NAME_PATTERN.sub(lambda match: model_name(match[0]), text)
-
-
-def _normalize_model_ids(value):
-    if isinstance(value, dict):
-        normalized = {model_name(key): _normalize_model_ids(item) for key, item in value.items()}
-        if len(normalized) != len(value):
-            raise ValueError("Plot data contains conflicting names for the same model")
-        return normalized
-    if isinstance(value, list):
-        return [_normalize_model_ids(item) for item in value]
-    if isinstance(value, str):
-        return model_name(value)
-    return value
-
 
 OVERLAY_123 = 'wp_rejection_summary_by_recipe_1m_3m_5m_with_upstream_fit_overlay_2026-11-02'
-OVERLAY_13 = 'wp_rejection_summary_by_recipe_1m_3m_with_upstream_fit_overlay_2026-10-28'
 OVERLAY_15_SIX_WP = 'wp_rejection_summary_by_recipe_1m_5m_with_upstream_fit_overlay_six_working_points_2026-11-11'
-OVERLAY_3M_WIDTHS = 'wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_2026-11-04'
 STRUCTURE = 'discriminant_change_vs_n_sv_ge2_a075'
-HEATMAP = 'four_experiments_absolute_rejection_heatmap_light_only_clean'
-E3 = 'parallel_fg2_absolute_rejection_sorted_by_upstream'
 # Stable scientific IDs map to concise, content-based image filenames.
 FIGURE_FILENAMES = {
     'discriminant_change_vs_n_sv_ge2_a075': 'discriminant_vs_vertices_3m_75_25.png',
@@ -94,13 +51,13 @@ FIGURE_FILENAMES = {
     'four_experiments_absolute_rejection_heatmap_light_only_clean': 'rejection_heatmap_3m_122k_variants.png',
     'p122_a075_b025_n3m_rejc': 'rejection_3m_75_25_embed_ori_ver_graph.png',
     'p122_a075_b025_n3m_rejc_100_baseline': 'rejection_3m_75_25_embed_ori_ver_graph_vs_100_0.png',
-    'p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04': 'rejection_3m_75_25_four_refiners.png',
-    'p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04_with_pair_99': 'rejection_3m_75_25_four_refiners_with_pair_99.png',
-    'p122_a075_b025_n3m_rejc_100_baseline_F1_F2origin_F2vertex_F3_2026-11-04': 'rejection_3m_75_25_four_refiners_vs_100_0.png',
-    'parallel_f3_absolute_rejection_sorted_by_upstream': 'rejection_aux_weights_ori_ver.png',
-    'parallel_f3_absolute_rejection_sorted_by_upstream_with_ori_pair_104': 'rejection_aux_weights_ori_ver_with_ori_pair_104.png',
-    'parallel_f3_absolute_rejection_sorted_by_upstream_with_pair_99': 'rejection_aux_weights_ori_ver_with_pair_99.png',
-    'parallel_fg2_absolute_rejection_sorted_by_upstream': 'rejection_aux_weights_graph_2layer.png',
+    'p122_a075_b025_n3m_rejection_four_refiners': 'rejection_3m_75_25_four_refiners.png',
+    'p122_a075_b025_n3m_rejection_four_refiners_with_pair_99': 'rejection_3m_75_25_four_refiners_with_pair_99.png',
+    'p122_a075_b025_n3m_rejection_four_refiners_vs_100_0': 'rejection_3m_75_25_four_refiners_vs_100_0.png',
+    'ori_pair_absolute_rejection_sorted_by_upstream': 'rejection_aux_weights_ori_ver.png',
+    'ori_pair_absolute_rejection_sorted_by_upstream_with_ori_pair_104': 'rejection_aux_weights_ori_ver_with_ori_pair_104.png',
+    'ori_pair_absolute_rejection_sorted_by_upstream_with_pair_99': 'rejection_aux_weights_ori_ver_with_pair_99.png',
+    'graph_2layer_absolute_rejection_sorted_by_upstream': 'rejection_aux_weights_graph_2layer.png',
     'pipeline': 'pipeline.png',
     'wp_rejection_summary_by_recipe_1m_3m_5m_with_upstream_fit_overlay_2026-11-02': 'wp_rejection_1m_3m_5m.png',
     'wp_rejection_summary_by_recipe_1m_3m_with_upstream_fit_overlay_2026-10-28': 'wp_rejection_1m_3m.png',
@@ -139,14 +96,15 @@ def sha(path):
 
 
 def read_json(path):
-    return _normalize_model_ids(json.loads(Path(path).read_text(encoding='utf-8-sig')))
+    return json.loads(Path(path).read_text(encoding='utf-8-sig'))
 
 
 def write_json(path, payload):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + '.tmp')
-    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + '\n',
+                         encoding='utf-8', newline='\n')
     temporary.replace(path)
 
 

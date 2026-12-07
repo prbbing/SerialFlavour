@@ -2,7 +2,6 @@
 from math import isclose, isfinite
 
 from figures.overlay_1m_5m import _select_wp, refiner_evaluation
-from pipeline_common import refiner_output_id
 from pipeline_common import PAIR_99, PAIR_99_SUFFIX, SEEDS, read_json
 
 
@@ -14,7 +13,7 @@ def add_pair_99(data, sources, working_points, model_styles):
                 for r in data['rows'] if r['source_model'] == 'Parallel'}
     for size in data['sizes']:
         for allocation in range(95, 49, -5):
-            path = refiner_evaluation(size, allocation, PAIR_99_SUFFIX) / refiner_output_id(PAIR_99) / SUMMARY
+            path = refiner_evaluation(size, allocation, PAIR_99_SUFFIX) / PAIR_99 / SUMMARY
             summary = read_json(path)
             if 'mean over 5 Parallel seeds' not in summary['definition']['seed_aggregation']:
                 raise ValueError(f'Expected a five-upstream-seed summary: {path}')
@@ -22,7 +21,7 @@ def add_pair_99(data, sources, working_points, model_styles):
             paired_reference = None
             if size == 5:
                 # The legacy upstream overlay and the 5M ablations evaluated different baselines.
-                paired_path = refiner_evaluation(size, allocation, 'refiner_ablation_v1') / refiner_output_id('DNN-pair-no-statistics') / SUMMARY
+                paired_path = refiner_evaluation(size, allocation, 'refiner_ablation_v1') / 'DNN-pair-no-statistics' / SUMMARY
                 paired_reference = read_json(paired_path)
                 sources.append(paired_path)
             for wp, label in working_points:

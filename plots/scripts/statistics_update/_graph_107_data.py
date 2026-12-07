@@ -2,7 +2,6 @@
 from math import isclose, isfinite
 
 from figures.overlay_1m_5m import _select_wp, refiner_evaluation
-from pipeline_common import refiner_output_id
 from pipeline_common import SEEDS, read_json
 
 GRAPH = 'DNN-graph'
@@ -11,7 +10,7 @@ AGGREGATE = 'rejection_comparison_parallel_seed_mean.json'
 
 
 def disjoint_summary(allocation, *, total_m=3):
-    return refiner_evaluation(total_m, allocation, SUFFIX) / refiner_output_id(GRAPH) / AGGREGATE
+    return refiner_evaluation(total_m, allocation, SUFFIX) / GRAPH / AGGREGATE
 
 
 def working_point_rows(path, working_points, baseline, *, require_same_baseline=True, total_m=3):

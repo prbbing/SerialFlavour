@@ -5,7 +5,6 @@ import sys
 
 # Allow `python /absolute/path/to/this_script.py` from any working directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pipeline_common import refiner_output_id
 from pipeline_common import (DATA, DEFAULT_GRAPH_REFINER, MODEL_COLORS, OVERLAY_123, REPO,
                              SEEDS, UPSTREAM_FIT_COLOR, WIDTH_REFERENCE_STYLE, WORKING_POINTS,
                              read_json)
@@ -87,9 +86,9 @@ def _select_wp(summary, key):
 
 
 def refiner_rows(evaluation, size, allocation, model, working_points):
-    seed_paths = [evaluation / f'parallel_seed{s}/{refiner_output_id(model)}/rejection_comparison_dnn_seed_mean.json'
+    seed_paths = [evaluation / f'parallel_seed{s}/{model}/rejection_comparison_dnn_seed_mean.json'
                   for s in SEEDS]
-    aggregate_path = evaluation / f'{refiner_output_id(model)}/rejection_comparison_parallel_seed_mean.json'
+    aggregate_path = evaluation / f'{model}/rejection_comparison_parallel_seed_mean.json'
     paths = [*seed_paths, aggregate_path]
     if not all(path.is_file() for path in paths):
         return [], []

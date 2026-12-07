@@ -1263,7 +1263,7 @@
             ]
           },
           {
-            "model": "F1",
+            "model": "DNN-embed",
             "x": [
               0.6,
               0.605,
@@ -2515,7 +2515,7 @@
             ]
           },
           {
-            "model": "F2_origin",
+            "model": "DNN-origin",
             "x": [
               0.6,
               0.605,
@@ -3767,7 +3767,7 @@
             ]
           },
           {
-            "model": "F2_vertex",
+            "model": "DNN-pair-no-statistics",
             "x": [
               0.6,
               0.605,
@@ -5019,7 +5019,7 @@
             ]
           },
           {
-            "model": "F3",
+            "model": "DNN-ori-pair",
             "x": [
               0.6,
               0.605,
@@ -7531,7 +7531,7 @@
             ]
           },
           {
-            "model": "F1",
+            "model": "DNN-embed",
             "x": [
               0.6,
               0.605,
@@ -8783,7 +8783,7 @@
             ]
           },
           {
-            "model": "F2_origin",
+            "model": "DNN-origin",
             "x": [
               0.6,
               0.605,
@@ -10035,7 +10035,7 @@
             ]
           },
           {
-            "model": "F2_vertex",
+            "model": "DNN-pair-no-statistics",
             "x": [
               0.6,
               0.605,
@@ -11287,7 +11287,7 @@
             ]
           },
           {
-            "model": "F3",
+            "model": "DNN-ori-pair",
             "x": [
               0.6,
               0.605,
@@ -13499,7 +13499,7 @@
             ]
           },
           {
-            "model": "F1",
+            "model": "DNN-embed",
             "x": [
               0.1,
               0.105,
@@ -14451,7 +14451,7 @@
             ]
           },
           {
-            "model": "F2_origin",
+            "model": "DNN-origin",
             "x": [
               0.1,
               0.105,
@@ -15403,7 +15403,7 @@
             ]
           },
           {
-            "model": "F2_vertex",
+            "model": "DNN-pair-no-statistics",
             "x": [
               0.1,
               0.105,
@@ -16355,7 +16355,7 @@
             ]
           },
           {
-            "model": "F3",
+            "model": "DNN-ori-pair",
             "x": [
               0.1,
               0.105,
@@ -18267,7 +18267,7 @@
             ]
           },
           {
-            "model": "F1",
+            "model": "DNN-embed",
             "x": [
               0.1,
               0.105,
@@ -19219,7 +19219,7 @@
             ]
           },
           {
-            "model": "F2_origin",
+            "model": "DNN-origin",
             "x": [
               0.1,
               0.105,
@@ -20171,7 +20171,7 @@
             ]
           },
           {
-            "model": "F2_vertex",
+            "model": "DNN-pair-no-statistics",
             "x": [
               0.1,
               0.105,
@@ -21123,7 +21123,7 @@
             ]
           },
           {
-            "model": "F3",
+            "model": "DNN-ori-pair",
             "x": [
               0.1,
               0.105,
@@ -22088,10 +22088,10 @@
     ],
     "models": [
       "Transformer",
-      "F1",
-      "F2_origin",
-      "F2_vertex",
-      "F3"
+      "DNN-embed",
+      "DNN-origin",
+      "DNN-pair-no-statistics",
+      "DNN-ori-pair"
     ],
     "aggregation": "Average five downstream seeds within each upstream seed, then mean and sample SD (ddof=1) across upstream seeds 1-5.",
     "ratio_definition": "Mean and sample SD of same-number upstream-seed ratios to the selected original Transformer baseline: 75/25 for own_upstream, 100/0 for 100_0. This is not a ratio of grand means.",
@@ -23877,6 +23877,6 @@
         "max_abs_relative_difference_vs_original_75_25": 0.04166666666666652
       }
     ],
-    "supplementary_upstream_note": "F2 paired upstream curves differ from the original 75/25 curve. They are recorded for auditing; all ratios use the selected original Transformer baseline, consistently with F1/F3. Absolute rejection is not rescaled."
+    "supplementary_upstream_note": "DNN-origin and DNN-pair-no-statistics paired upstream curves differ from the original 75/25 curve. They are recorded for auditing; all ratios use the selected original Transformer baseline, consistently with DNN-embed/DNN-ori-pair. Absolute rejection is not rescaled."
   }
 }

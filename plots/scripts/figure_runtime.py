@@ -15,12 +15,9 @@ def prepare_one(figure_id, kind, prepare, data_dir=PREPARED):
     if catalog['schema_version'] != 1:
         raise ValueError('Unsupported prepared data schema')
     data_dir.mkdir(parents=True, exist_ok=True)
-    filename = 'pipeline_source.svg' if kind == 'pipeline' else figure_id+'.json'
+    filename = figure_id + '.json'
     path = checked_child(data_dir, filename)
-    if kind == 'pipeline':
-        path.write_bytes(payload)
-    else:
-        write_json(path, dict(schema_version=1, kind=kind, figure=figure_filename(figure_id), payload=payload))
+    write_json(path, dict(schema_version=1, kind=kind, figure=figure_filename(figure_id), payload=payload))
     entry = dict(id=figure_id, kind=kind, data_file=filename, output=figure_filename(figure_id), sha256=sha(path), sources=records)
     entries = {e['id']: e for e in catalog['figures']}
     entries[figure_id] = entry
@@ -50,15 +47,21 @@ def checked_input(figure_id, kind, data_dir=PREPARED):
     return entry, source
 
 
-def read_prepared_payload(figure_id, kind, data_dir=PREPARED):
-    entry, source = checked_input(figure_id, kind, data_dir)
-    if sha(source) != entry['sha256']:
+def _verified_envelope(entry, source):
+    digest = sha(source)
+    if digest != entry['sha256']:
         raise ValueError(f'Prepared data do not match the catalog: {source}')
     envelope = read_json(source)
     if (envelope['schema_version'], envelope['kind'], envelope['figure']) != (
-        1, kind, entry['output']
+        1, entry['kind'], entry['output']
     ):
         raise ValueError(f'Unexpected prepared data metadata: {source}')
+    return envelope, digest
+
+
+def read_prepared_payload(figure_id, kind, data_dir=PREPARED):
+    entry, source = checked_input(figure_id, kind, data_dir)
+    envelope, _ = _verified_envelope(entry, source)
     return envelope
 
 
@@ -68,30 +71,21 @@ def render_one(figure_id, kind, draw, data_dir=PREPARED, output_dir=FIGURE, copy
     if output_dir == data_dir or output_dir.is_relative_to(data_dir):
         raise ValueError('Keep generated images outside the prepared input directory.')
     entry, source = checked_input(figure_id, kind, data_dir)
-    input_sha = sha(source)
-    if input_sha != entry['sha256']:
-        raise ValueError(f'Prepared data do not match the catalog: {source}')
-    if kind != 'pipeline':
-        envelope = read_json(source)
-        if envelope['schema_version'] != 1 or envelope['kind'] != kind or envelope['figure'] != entry['output']:
-            raise ValueError(f'Prepared data disagrees with this script: {source}')
+    envelope, input_sha = _verified_envelope(entry, source)
     output_dir.mkdir(parents=True, exist_ok=True)
     destination = checked_child(output_dir, filename or entry['output'])
-    removed = []
-    if kind == 'pipeline':
-        draw(source.read_text(encoding='utf-8'), output_dir)
-    else:
-        import matplotlib
-        matplotlib.use('Agg')
-        import matplotlib.pyplot as plt
-        from paper_style import publication_style
-        plt.rcdefaults()
-        fig, options = draw(envelope['payload'])
-        try:
-            removed = publication_style(fig, entry['output'])
-            fig.savefig(destination, **options)
-        finally:
-            plt.close(fig)
+
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from paper_style import publication_style
+    plt.rcdefaults()
+    fig, options = draw(envelope['payload'])
+    try:
+        removed = publication_style(fig, entry['output'])
+        fig.savefig(destination, **options)
+    finally:
+        plt.close(fig)
     report = dict(file=destination.name, input=entry['data_file'], input_sha256=input_sha,
                   output_sha256=sha(destination), removed_for_caption=removed)
     reports = DATA/'render_reports' if output_dir == FIGURE.resolve() else output_dir/'render_reports'

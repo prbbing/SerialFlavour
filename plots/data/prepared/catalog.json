@@ -10,11 +10,11 @@
   "scope": "Prepared data for the bundled figure renderers.",
   "figures": [
     {
-      "id": "p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04",
+      "id": "p122_a075_b025_n3m_rejection_four_refiners",
       "kind": "curves",
-      "data_file": "p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04.json",
+      "data_file": "p122_a075_b025_n3m_rejection_four_refiners.json",
       "output": "rejection_3m_75_25_four_refiners.png",
-      "sha256": "215db42e997f71bc825d4131d60925a3850295c9d9dea85c0096ede01c6de71a",
+      "sha256": "9c1c005ed1081e92afbcc073098e6201766b6704a669645dfa3ca7b08c378cb4",
       "sources": [
         {
           "path": "local/results/parallel_refine_e1_ex_v2/analysis/data/rejection_log_values.csv",
@@ -75,7 +75,7 @@
       "kind": "overlay",
       "data_file": "wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
       "output": "wp_rejection_3m_width_scan_6wp.png",
-      "sha256": "3d3427c18516dd75f805972371c4388f11dc37b196c4e565ca695633ae8db956",
+      "sha256": "61ef9637bcd3edc4cfc75f90d2ce05981fe4883fb73dfff5453d1d7fd1a9d5e1",
       "sources": [
         {
           "path": "local/results/parallel_refine_e1_ex_v2/analysis/data/rejection_log_values.csv",
@@ -648,11 +648,11 @@
       ]
     },
     {
-      "id": "parallel_f3_absolute_rejection_sorted_by_upstream",
+      "id": "ori_pair_absolute_rejection_sorted_by_upstream",
       "kind": "e3",
-      "data_file": "parallel_f3_absolute_rejection_sorted_by_upstream.json",
+      "data_file": "ori_pair_absolute_rejection_sorted_by_upstream.json",
       "output": "rejection_aux_weights_ori_ver.png",
-      "sha256": "ebcd91cb60aae2a2b95e916d9158731648a0cd1481d5c5f6664fbec8bad4792d",
+      "sha256": "758dba4366eec94bf511e0e01c375d268a36b0af29448f773341436492ad8c06",
       "sources": [
         {
           "path": "local/results/parallel_refine_e3_v2/analysis/data/f3_absolute_rejection_sorted_line.json",
@@ -733,7 +733,7 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver.json",
       "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver.png",
-      "sha256": "45b2ad122ae3587e821b43b68da6b8fe745f33ffe98da44314321ed584d388fc",
+      "sha256": "a58b1253fa47c7bb88032bb2be5330faa23f094e676979e5b51c3346672422c4",
       "sources": [
         {
           "path": "local/figures_rename/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
@@ -826,7 +826,7 @@
       "kind": "structure",
       "data_file": "discriminant_change_vs_n_sv_ge2_a075.json",
       "output": "discriminant_vs_vertices_3m_75_25.png",
-      "sha256": "20c5c711dff879d4bc6a9ca4729f2d01f1a58f969a9f380f3f15fe0f1e89b437",
+      "sha256": "0873d01056cf57fa6f540c2bab8a9826bf8ed95bb9f8d0ad60684877be2943f6",
       "sources": [
         {
           "path": "local/results/parallel_refine_e1_ex_v2/probe_substructure/tables/discriminant_vs_structure_a075_per_seed.csv",
@@ -1339,7 +1339,7 @@
       "kind": "overlay",
       "data_file": "wp_rejection_summary_by_recipe_1m_5m_with_upstream_fit_overlay_six_working_points_2026-11-11.json",
       "output": "wp_rejection_1m_5m_6wp.png",
-      "sha256": "233f4d64b4790c695d84b7ac0d554c4881ae9089f43473e5b0eddf4dffdd0b22",
+      "sha256": "28fd1693a4fe4ae883ca581d094ff91b6b85707a6f878a96ee33baa19138c3af",
       "sources": [
         {
           "path": "local/results/parallel_refine_e1_ex_v2/analysis/data/wp_rejection_summary_by_recipe_1m_3m_5m_with_upstream_fit_2026-11-02.json",
@@ -1836,11 +1836,11 @@
       ]
     },
     {
-      "id": "parallel_f3_absolute_rejection_sorted_by_upstream_with_ori_pair_104",
+      "id": "ori_pair_absolute_rejection_sorted_by_upstream_with_ori_pair_104",
       "kind": "e3",
-      "data_file": "parallel_f3_absolute_rejection_sorted_by_upstream_with_ori_pair_104.json",
+      "data_file": "ori_pair_absolute_rejection_sorted_by_upstream_with_ori_pair_104.json",
       "output": "rejection_aux_weights_ori_ver_with_ori_pair_104.png",
-      "sha256": "f1edbf20e9ad447cb385f1784834d865e7e11569134e9d620e61096fa72b70e0",
+      "sha256": "f77516f54e9442a7b6bae2eb149bee74336cfd3de34d3ba7e181bc2928b6a925",
       "sources": [
         {
           "path": "local/results/parallel_refine_e3_v2/analysis/data/f3_absolute_rejection_sorted_line.json",
@@ -1985,11 +1985,11 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver_with_ori_pair_104.json",
       "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver_with_ori_pair_104.png",
-      "sha256": "0404ff0459257d56b77b290930ffae606509e8823e796eaa0c0ecbd16df275c2",
+      "sha256": "75bf20534f3722389049867e963d2c3319330fb506061d3870acbc897ed2624a",
       "sources": [
         {
           "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
-          "sha256": "3d3427c18516dd75f805972371c4388f11dc37b196c4e565ca695633ae8db956"
+          "sha256": "61ef9637bcd3edc4cfc75f90d2ce05981fe4883fb73dfff5453d1d7fd1a9d5e1"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_refiner05/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
@@ -2114,11 +2114,11 @@
       ]
     },
     {
-      "id": "parallel_f3_absolute_rejection_sorted_by_upstream_with_pair_99",
+      "id": "ori_pair_absolute_rejection_sorted_by_upstream_with_pair_99",
       "kind": "e3",
-      "data_file": "parallel_f3_absolute_rejection_sorted_by_upstream_with_pair_99.json",
+      "data_file": "ori_pair_absolute_rejection_sorted_by_upstream_with_pair_99.json",
       "output": "rejection_aux_weights_ori_ver_with_pair_99.png",
-      "sha256": "f5fdfefbbee1904c7fd5d2c58ca471d01f7e069255ed34287846a761d10b4296",
+      "sha256": "9f06cd94a1e9c4527004f7bc91f68b5b67cdd1519b09d577e86e3ae4531e0f0a",
       "sources": [
         {
           "path": "local/results/parallel_refine_e3_v2/analysis/data/f3_absolute_rejection_sorted_line.json",
@@ -2199,11 +2199,11 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver_with_pair_99.json",
       "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver_with_pair_99.png",
-      "sha256": "96f6df64cd46db4ce215bc23788192fc871019468ef0898f2fd8a9243437c5d3",
+      "sha256": "cf75c0234084e6c3e0717eb4043782b236bb04f7ae66077fa589f365b7962824",
       "sources": [
         {
           "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
-          "sha256": "3d3427c18516dd75f805972371c4388f11dc37b196c4e565ca695633ae8db956"
+          "sha256": "61ef9637bcd3edc4cfc75f90d2ce05981fe4883fb73dfff5453d1d7fd1a9d5e1"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
@@ -2252,11 +2252,11 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0.json",
       "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0.png",
-      "sha256": "da9b4717e49f8fcbebdc43c2028882e496dc3662bb8c74710f55ceece95f6e7a",
+      "sha256": "d339bcef580e1a60207195128305da588c1943ad1777da92f74185ad43b13790",
       "sources": [
         {
           "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
-          "sha256": "3d3427c18516dd75f805972371c4388f11dc37b196c4e565ca695633ae8db956"
+          "sha256": "61ef9637bcd3edc4cfc75f90d2ce05981fe4883fb73dfff5453d1d7fd1a9d5e1"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r005/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
@@ -2345,11 +2345,11 @@
       "kind": "overlay",
       "data_file": "wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99.json",
       "output": "wp_rejection_3m_width_scan_6wp_with_pair_99.png",
-      "sha256": "21231c2f66105898e3c751ef59c9faa51b5dde61e8c6233358cdb76dc8897744",
+      "sha256": "1543323706f86fb3a2fd41454578631300d06a478eb17f4f310c4ab8c6922706",
       "sources": [
         {
           "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
-          "sha256": "3d3427c18516dd75f805972371c4388f11dc37b196c4e565ca695633ae8db956"
+          "sha256": "61ef9637bcd3edc4cfc75f90d2ce05981fe4883fb73dfff5453d1d7fd1a9d5e1"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
@@ -2398,11 +2398,11 @@
       "kind": "overlay",
       "data_file": "wp_rejection_summary_by_recipe_1m_5m_with_upstream_fit_overlay_six_working_points_2026-11-11_with_pair_99.json",
       "output": "wp_rejection_1m_5m_6wp_with_pair_99.png",
-      "sha256": "23bc9ec533485c94906fd6dddf0b143f4aaa269894e7226dabf31f7f863657b2",
+      "sha256": "72988c9eb41eaac4efda87fb873177ccc634ac6e8b3d99198402c4718ff4cd81",
       "sources": [
         {
           "path": "plots/data/prepared/wp_rejection_summary_by_recipe_1m_5m_with_upstream_fit_overlay_six_working_points_2026-11-11.json",
-          "sha256": "233f4d64b4790c695d84b7ac0d554c4881ae9089f43473e5b0eddf4dffdd0b22"
+          "sha256": "28fd1693a4fe4ae883ca581d094ff91b6b85707a6f878a96ee33baa19138c3af"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n1m_a095_b005_pair_statistics_ablation_v1_pair_99/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
@@ -2607,15 +2607,15 @@
       ]
     },
     {
-      "id": "p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04_with_pair_99",
+      "id": "p122_a075_b025_n3m_rejection_four_refiners_with_pair_99",
       "kind": "curves",
-      "data_file": "p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04_with_pair_99.json",
+      "data_file": "p122_a075_b025_n3m_rejection_four_refiners_with_pair_99.json",
       "output": "rejection_3m_75_25_four_refiners_with_pair_99.png",
-      "sha256": "a4af43d40d7b44841e0c1d2aae1f7ad403ec83aa42c24d77cea48a501721a46a",
+      "sha256": "193cfc8739ea20506a5241a379d45a49b0f5b715fa01d6c0b8fde225749adf9e",
       "sources": [
         {
-          "path": "plots/data/prepared/p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04.json",
-          "sha256": "215db42e997f71bc825d4131d60925a3850295c9d9dea85c0096ede01c6de71a"
+          "path": "plots/data/prepared/p122_a075_b025_n3m_rejection_four_refiners.json",
+          "sha256": "9c1c005ed1081e92afbcc073098e6201766b6704a669645dfa3ca7b08c378cb4"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_pair_statistics_ablation_v1_pair_99/evaluation/parallel_seed1/DNN-pair-99/rejection_comparison_dnn_seed_mean.json",
@@ -2648,11 +2648,11 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_without_reuse_baseline.json",
       "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0.png",
-      "sha256": "7bcbf5d22b74416d3360e74599ab7bd4ed7f191714cf121013f6bbcebfe3fe90",
+      "sha256": "4dfa2ae09656748acbd3cc43d9fa7fbd61ac2fddf273bc30f64f4504770faf52",
       "sources": [
         {
           "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
-          "sha256": "3d3427c18516dd75f805972371c4388f11dc37b196c4e565ca695633ae8db956"
+          "sha256": "61ef9637bcd3edc4cfc75f90d2ce05981fe4883fb73dfff5453d1d7fd1a9d5e1"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r005/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
@@ -2741,11 +2741,11 @@
       "kind": "overlay",
       "data_file": "wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99_and_graph_107.json",
       "output": "wp_rejection_3m_width_scan_6wp_with_pair_99_and_graph_107.png",
-      "sha256": "909606e05154c5de914fd310dc98da548dc8cf4e941de4a001ef8f49f7e84576",
+      "sha256": "a071fbdb8d8a5438701d734d6397f6d52297116f5995f85b32719c3ea7b566af",
       "sources": [
         {
           "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99.json",
-          "sha256": "21231c2f66105898e3c751ef59c9faa51b5dde61e8c6233358cdb76dc8897744"
+          "sha256": "1543323706f86fb3a2fd41454578631300d06a478eb17f4f310c4ab8c6922706"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
@@ -2794,11 +2794,11 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_with_graph_107.json",
       "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_with_graph_107.png",
-      "sha256": "4463834b60a5be659901740a6d754dc7a1436b6f705062ae49988df928656e6a",
+      "sha256": "c378d54e32433b1cc275bdeb9f376d84f2ce609e112d4fac294cd6a850a5323c",
       "sources": [
         {
           "path": "plots/data/prepared/wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_without_reuse_baseline.json",
-          "sha256": "7bcbf5d22b74416d3360e74599ab7bd4ed7f191714cf121013f6bbcebfe3fe90"
+          "sha256": "4dfa2ae09656748acbd3cc43d9fa7fbd61ac2fddf273bc30f64f4504770faf52"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
@@ -2887,11 +2887,11 @@
       "kind": "structure",
       "data_file": "discriminant_change_vs_n_sv_ge2_a075_with_graph_107.json",
       "output": "discriminant_vs_vertices_3m_75_25.png",
-      "sha256": "2bad3ca52fc2f0ce577abba226987f6df5324c64ce6b6fc0c9e277f8899f67ad",
+      "sha256": "1797fff52630cee5ad043006252d007bf0cab00d610334a19320c8c439c65845",
       "sources": [
         {
           "path": "plots/data/prepared/discriminant_change_vs_n_sv_ge2_a075.json",
-          "sha256": "20c5c711dff879d4bc6a9ca4729f2d01f1a58f969a9f380f3f15fe0f1e89b437"
+          "sha256": "0873d01056cf57fa6f540c2bab8a9826bf8ed95bb9f8d0ad60684877be2943f6"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/probe_substructure/tables/jet_level_features.npz",
@@ -2908,11 +2908,11 @@
       "kind": "structure",
       "data_file": "discriminant_change_vs_n_sv_ge2_a075_with_graph_107_and_pair_99.json",
       "output": "discriminant_vs_vertices_3m_75_25_with_pair_99.png",
-      "sha256": "8d81a765380c4277f74801a324576344bc8a755511ca1b1ae4cfbf9940af5d47",
+      "sha256": "2276be257491285cb8672e65348f9e6e6d90f9f9394f07bcdc6998914971fa34",
       "sources": [
         {
           "path": "plots/data/prepared/discriminant_change_vs_n_sv_ge2_a075_with_graph_107.json",
-          "sha256": "2bad3ca52fc2f0ce577abba226987f6df5324c64ce6b6fc0c9e277f8899f67ad"
+          "sha256": "1797fff52630cee5ad043006252d007bf0cab00d610334a19320c8c439c65845"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/probe_substructure/tables/jet_level_features.npz",
@@ -2929,11 +2929,11 @@
       "kind": "structure",
       "data_file": "discriminant_vs_vertices_3m_75_25_with_pair_and_jet_fractions.json",
       "output": "discriminant_vs_vertices_3m_75_25_with_pair_and_jet_fractions.png",
-      "sha256": "2532d6ae9bf49d67f1e2b8c99fee637876e6bad644a4e83068cf35b64f7b8f89",
+      "sha256": "313781aeb102a60cbfa15d39cc7905691842d9fb0c0dbffe7057d7c55a5757fe",
       "sources": [
         {
           "path": "plots/data/prepared/discriminant_change_vs_n_sv_ge2_a075_with_graph_107_and_pair_99.json",
-          "sha256": "8d81a765380c4277f74801a324576344bc8a755511ca1b1ae4cfbf9940af5d47"
+          "sha256": "2276be257491285cb8672e65348f9e6e6d90f9f9394f07bcdc6998914971fa34"
         }
       ]
     },
@@ -2942,11 +2942,11 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_with_graph_107.json",
       "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_with_graph_107.png",
-      "sha256": "a3dfe60c3cf97a73c6ef1fcc7ca20f2e0cd9fc463e1072d1559a61e34beaace4",
+      "sha256": "069d6624e5125dee2c069b30f67ff6b3f684b17579529aad05f98b337bacf2b0",
       "sources": [
         {
           "path": "plots/data/prepared/wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_without_reuse_baseline.json",
-          "sha256": "7bcbf5d22b74416d3360e74599ab7bd4ed7f191714cf121013f6bbcebfe3fe90"
+          "sha256": "4dfa2ae09656748acbd3cc43d9fa7fbd61ac2fddf273bc30f64f4504770faf52"
         },
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a095_b005_graph107_comparison_v1/evaluation/DNN-graph-107/rejection_comparison_parallel_seed_mean.json",
@@ -3115,11 +3115,11 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_ori_pair_10pct.json",
       "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_ori_pair_10pct.png",
-      "sha256": "be7bf7bd9648b96b609576481cc22fb72e6249d0818f1e502beba4865e8ded63",
+      "sha256": "41c57223c739ed985cc6dd0496bf6c876c967804615f0623867ad88d9f4e169f",
       "sources": [
         {
           "path": "plots/data/prepared/wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_with_graph_107.json",
-          "sha256": "a3dfe60c3cf97a73c6ef1fcc7ca20f2e0cd9fc463e1072d1559a61e34beaace4"
+          "sha256": "069d6624e5125dee2c069b30f67ff6b3f684b17579529aad05f98b337bacf2b0"
         }
       ]
     },
@@ -3128,7 +3128,7 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_6wp_100_0_to_5_95.json",
       "output": "wp_rejection_3m_width_scan_6wp_100_0_to_5_95.png",
-      "sha256": "29cfc58cfadbf921b25710086f1af604ff6ae5bc0c0e707a6b2f81d6e0d83183",
+      "sha256": "f0184d6bd2bcfaeb597ee07c72d2956406d923aedb3176e2ac1e7b2aeeee770d",
       "sources": [
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a005_b095/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
@@ -3276,7 +3276,7 @@
         },
         {
           "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99.json",
-          "sha256": "21231c2f66105898e3c751ef59c9faa51b5dde61e8c6233358cdb76dc8897744"
+          "sha256": "1543323706f86fb3a2fd41454578631300d06a478eb17f4f310c4ab8c6922706"
         }
       ]
     },
@@ -3285,7 +3285,7 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_scan.json",
       "output": "wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_scan.png",
-      "sha256": "9dee1caa87e554231ec2e1d88d803b0890b773f71e074f2c427b516eec41ce65",
+      "sha256": "a441f43b34f5b66169e416afe32256ba3e5148f1e01b65fc982b0ca0b75eeb4d",
       "sources": [
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a005_b095/evaluation/DNN-pair-99/rejection_comparison_parallel_seed_mean.json",
@@ -3513,7 +3513,7 @@
         },
         {
           "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07_with_pair_99.json",
-          "sha256": "21231c2f66105898e3c751ef59c9faa51b5dde61e8c6233358cdb76dc8897744"
+          "sha256": "1543323706f86fb3a2fd41454578631300d06a478eb17f4f310c4ab8c6922706"
         }
       ]
     },
@@ -3522,7 +3522,7 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_6wp_training_reuse_100_0_10pct.json",
       "output": "wp_rejection_3m_width_scan_6wp_training_reuse_100_0_10pct.png",
-      "sha256": "68dbeaba6aad8d541315efa61d2dc2a60cacaf44740764c0db11f88211d44713",
+      "sha256": "43f54ef463d4a82aac10fda3b34e6c4af681041ff51c34a901a3eb7ec2136035",
       "sources": [
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r010/evaluation/F3_embed_aux/rejection_comparison_parallel_seed_mean.json",
@@ -3566,11 +3566,11 @@
         },
         {
           "path": "plots/data/prepared/wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_ori_pair_10pct.json",
-          "sha256": "be7bf7bd9648b96b609576481cc22fb72e6249d0818f1e502beba4865e8ded63"
+          "sha256": "41c57223c739ed985cc6dd0496bf6c876c967804615f0623867ad88d9f4e169f"
         },
         {
           "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
-          "sha256": "3d3427c18516dd75f805972371c4388f11dc37b196c4e565ca695633ae8db956"
+          "sha256": "61ef9637bcd3edc4cfc75f90d2ce05981fe4883fb73dfff5453d1d7fd1a9d5e1"
         }
       ]
     },
@@ -3579,7 +3579,7 @@
       "kind": "overlay",
       "data_file": "wp_rejection_3m_width_scan_6wp_training_reuse_100_0_10pct_with_embed.json",
       "output": "wp_rejection_3m_width_scan_6wp_training_reuse_100_0_10pct_with_embed.png",
-      "sha256": "a94e349af294d4374ea4398fd6038db4b16bdab36cc5bad710d78ef1486eacf0",
+      "sha256": "bf32291cf087d328931c2facba63d922a3e5d88da4745a342a52ecd8bd8b9044",
       "sources": [
         {
           "path": "local/results/parallel_refine_e1_ex_v2/experiment1_ex_v2_p122k_n3m_a100_b000_reuse_scan_v2_r010/evaluation/F1_embed/rejection_comparison_parallel_seed_mean.json",
@@ -3663,11 +3663,11 @@
         },
         {
           "path": "plots/data/prepared/wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_range_ori_pair_10pct.json",
-          "sha256": "be7bf7bd9648b96b609576481cc22fb72e6249d0818f1e502beba4865e8ded63"
+          "sha256": "41c57223c739ed985cc6dd0496bf6c876c967804615f0623867ad88d9f4e169f"
         },
         {
           "path": "plots/data/prepared/wp_rejection_summary_by_recipe_3m_with_upstream_fit_overlay_width_scan_six_working_points_2026-11-07.json",
-          "sha256": "3d3427c18516dd75f805972371c4388f11dc37b196c4e565ca695633ae8db956"
+          "sha256": "61ef9637bcd3edc4cfc75f90d2ce05981fe4883fb73dfff5453d1d7fd1a9d5e1"
         }
       ]
     }

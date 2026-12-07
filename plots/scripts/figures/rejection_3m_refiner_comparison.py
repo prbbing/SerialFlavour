@@ -8,10 +8,8 @@ import sys
 
 # Allow `python /absolute/path/to/this_script.py` from any working directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pipeline_common import model_name, refiner_output_id
 from pipeline_common import (REPO, DATA, SEEDS, WORKING_POINTS, SPECS,
-                             OVERLAY_123, OVERLAY_13, OVERLAY_3M_WIDTHS,
-                             STRUCTURE, HEATMAP, E3, read_json)
+                             read_json)
 from pipeline_common import MODEL_COLORS
 from figure_runtime import run_cli
 
@@ -26,7 +24,7 @@ E1V2 = RESULTS/'parallel_refine_e1_ex_v2'
 MODELS = ('Transformer', 'DNN-embed', 'DNN-origin', 'DNN-pair-no-statistics', 'DNN-ori-pair')
 SUPPLEMENTARY = ('DNN-origin', 'DNN-pair-no-statistics')
 
-FIGURE_ID = 'p122_a075_b025_n3m_rejc_F1_F2origin_F2vertex_F3_2026-11-04'
+FIGURE_ID = 'p122_a075_b025_n3m_rejection_four_refiners'
 KIND = 'curves'
 
 # ======================================================================
@@ -35,9 +33,7 @@ KIND = 'curves'
 
 @lru_cache(maxsize=None)
 def curve_table():
-    table = pd.read_csv(E1V2 / 'analysis/data/rejection_log_values.csv')
-    table['model'] = table.model.map(model_name)
-    return table
+    return pd.read_csv(E1V2 / 'analysis/data/rejection_log_values.csv')
 
 def prepare_data():
     version = 'own_upstream'
@@ -48,11 +44,11 @@ def prepare_data():
     groups, aggregates = {}, {}
     sources = [source]
     for model in SUPPLEMENTARY:
-        paths = [folder/f'parallel_seed{s}/{refiner_output_id(model)}/rejection_comparison_dnn_seed_mean.json' for s in SEEDS]
+        paths = [folder/f'parallel_seed{s}/{model}/rejection_comparison_dnn_seed_mean.json' for s in SEEDS]
         groups[model] = [read_json(p) for p in paths]
         for group in groups[model]:
             assert 'mean over 5 downstream seeds' in group['definition']['seed_aggregation']
-        aggregate_path = folder / refiner_output_id(model) / 'rejection_comparison_parallel_seed_mean.json'
+        aggregate_path = folder / model / 'rejection_comparison_parallel_seed_mean.json'
         aggregates[model] = read_json(aggregate_path)
         sources.extend([*paths, aggregate_path])
 
