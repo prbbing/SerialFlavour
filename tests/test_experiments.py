@@ -11,9 +11,9 @@ import torch
 from scripts import prepare_data
 from src.parallel_refine.cache import FrozenFeatureCache, build_feature_table
 from src.parallel_refine.config import (
-    DEFAULT_EXPERIMENT_CONFIG, EXPERIMENT_CONFIG_DIR, RECIPE_MODEL_KIND,
+    DEFAULT_EXPERIMENT_CONFIG, EXPERIMENT_CONFIG_DIR, FEATURE_RECIPES,
     active_parallel_config, load_study_config)
-from src.parallel_refine.graph_cache import _GraphWriter, _load_graph_arrays
+from src.parallel_refine.graph_cache import graph_cache_writer, _load_graph_arrays
 from src.parallel_refine.graph_refiner import (
     GraphDNNRefiner, create_graph_loader, graph_batch_inputs, resolve_graph_config)
 
@@ -41,7 +41,7 @@ def test_paper_refiner_features_and_graph_architecture():
     origin = [f"origin_attention_{index}" for index in range(8)]
     pair = [f"pair_weighted_embedding_{index}" for index in range(48)]
     statistics = ["pair_match_mean", "pair_match_max", "pair_match_sum"]
-    assert list(RECIPE_MODEL_KIND) == list(PAPER_RECIPES)
+    assert list(FEATURE_RECIPES) == list(PAPER_RECIPES)
     assert cache.recipe_names("DNN-embed") == pooled
     assert cache.recipe_names("DNN-origin") == pooled + origin
     assert cache.recipe_names("DNN-pair") == pooled + pair + statistics
@@ -72,7 +72,7 @@ def test_paper_refiner_features_and_graph_architecture():
 
 
 def test_pair_graph_cache_loads_with_or_without_legacy_extra_arrays(tmp_path):
-    writer = _GraphWriter(tmp_path, length=1, tracks=2, embedding_dim=48, dtype="float32")
+    writer = graph_cache_writer(tmp_path, length=1, tracks=2, embedding_dim=48, dtype="float32")
     writer.write(
         pair_probs=np.full((1, 2, 2), 0.5), track_mask=np.ones((1, 2), dtype=bool),
         track_embedding=np.zeros((1, 2, 48)), labels=np.array([0]),
@@ -83,6 +83,43 @@ def test_pair_graph_cache_loads_with_or_without_legacy_extra_arrays(tmp_path):
     np.testing.assert_array_equal(_load_graph_arrays(tmp_path, manifest).source_index, [10])
     manifest["arrays"]["origin_probs"] = {"file": "unused.npy"}
     np.testing.assert_array_equal(_load_graph_arrays(tmp_path, manifest).source_index, [10])
+
+
+def test_failed_feature_cache_replacement_leaves_no_published_manifest(tmp_path, monkeypatch):
+    from src.parallel_refine import cache
+
+    fields = {"features": ((1, 1), "float32")}
+    arrays = dict(features=np.ones((1, 1)), labels=np.array([0]),
+                  source_index=np.array([10]), event_number=np.array([1]))
+    writer = cache.FeatureCacheWriter(tmp_path, 1, fields)
+    writer.write(**arrays)
+    writer.finalize({})
+    assert (tmp_path / "manifest.json").is_file()
+
+    replacement = cache.FeatureCacheWriter(tmp_path, 1, fields)
+    replacement.write(**arrays)
+    replace = cache.os.replace
+
+    def fail_after_first_array(source, destination):
+        if destination.name == "labels.npy":
+            raise OSError("simulated write failure")
+        return replace(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(cache.os, "replace", fail_after_first_array)
+        with pytest.raises(OSError, match="simulated write failure"):
+            replacement.finalize({})
+        replacement.abort()
+    assert not (tmp_path / "manifest.json").exists()
+    assert not (tmp_path / ".building").exists()
+    assert not list(tmp_path.glob(".*.npy"))
+
+    retry = cache.FeatureCacheWriter(tmp_path, 1, fields)
+    retry.write(**arrays)
+    retry.finalize({})
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    saved = cache.read_feature_cache_arrays(tmp_path, manifest, ("features",))
+    np.testing.assert_array_equal(saved["source_index"], arrays["source_index"])
 
 
 def test_two_public_configs():

@@ -5,9 +5,10 @@ from pathlib import Path
 
 import numpy as np
 
+from src.parallel_refine.config import write_json_atomic
+from src.parallel_refine.metrics import JET_CLASS_NAMES, REJECTION_SPECS, finite_or_none
 
 
-_JET_CLASS_NAMES = ("b-jet", "c-jet", "light-jet")
 _JET_COLOURS = {"b-jet": "#1f77b4", "c-jet": "#ff7f0e", "light-jet": "#2ca02c"}
 
 
@@ -28,10 +29,10 @@ def _plot_discriminant(plt, probabilities, labels, signal, weights, output, stem
     score = np.log(np.clip(probabilities[:, signal], 1e-12, None)
                    / np.clip(denominator, 1e-12, None))
     figure, (distribution_axis, roc_axis) = plt.subplots(1, 2, figsize=(12, 4.5))
-    figure.suptitle(f"{_JET_CLASS_NAMES[signal]} discriminant on locked Y", fontweight="bold")
+    figure.suptitle(f"{JET_CLASS_NAMES[signal]} discriminant on locked Y", fontweight="bold")
     finite = np.isfinite(score)
     limit = max(float(np.percentile(np.abs(score[finite]), 99)), 1e-12)
-    for index, name in enumerate(_JET_CLASS_NAMES):
+    for index, name in enumerate(JET_CLASS_NAMES):
         distribution_axis.hist(score[finite & (labels == index)], bins=80,
                                range=(-limit, limit), density=True, histtype="step",
                                linewidth=1.5, color=_JET_COLOURS[name], label=name)
@@ -43,9 +44,9 @@ def _plot_discriminant(plt, probabilities, labels, signal, weights, output, stem
         if curve is not None:
             false_positive, true_positive = curve
             roc_axis.plot(true_positive, false_positive, linewidth=1.5,
-                          color=_JET_COLOURS[_JET_CLASS_NAMES[index]],
-                          label=f"vs {_JET_CLASS_NAMES[index]}")
-    roc_axis.set(xlabel=f"{_JET_CLASS_NAMES[signal]} efficiency", ylabel="Background rate",
+                          color=_JET_COLOURS[JET_CLASS_NAMES[index]],
+                          label=f"vs {JET_CLASS_NAMES[index]}")
+    roc_axis.set(xlabel=f"{JET_CLASS_NAMES[signal]} efficiency", ylabel="Background rate",
                  yscale="log", ylim=(1e-4, 1.0))
     roc_axis.legend(fontsize=8)
     roc_axis.grid(True, which="both", linestyle="--", alpha=0.3)
@@ -65,11 +66,11 @@ def plot_jet_evaluation(labels, probabilities, output_directory):
     figure, axes = plt.subplots(1, 3, figsize=(15, 4.5))
     figure.suptitle("Jet output probabilities on locked Y", fontweight="bold")
     for predicted, axis in enumerate(axes):
-        for truth, name in enumerate(_JET_CLASS_NAMES):
+        for truth, name in enumerate(JET_CLASS_NAMES):
             axis.hist(probabilities[labels == truth, predicted], bins=50, range=(0, 1),
                       density=True, histtype="step", linewidth=1.5,
                       color=_JET_COLOURS[name], label=name)
-        axis.set(title=f"P({_JET_CLASS_NAMES[predicted]})", xlabel="Probability", ylabel="Density")
+        axis.set(title=f"P({JET_CLASS_NAMES[predicted]})", xlabel="Probability", ylabel="Density")
     axes[0].legend(fontsize=7)
     figure.tight_layout()
     figure.savefig(output_directory / "output_probabilities.png", dpi=150, bbox_inches="tight")
@@ -77,74 +78,14 @@ def plot_jet_evaluation(labels, probabilities, output_directory):
     _plot_discriminant(plt, probabilities, labels, 0, (0.2, 0.8), output_directory, "b")
     _plot_discriminant(plt, probabilities, labels, 1, (0.3, 0.7), output_directory, "c")
 
-# Locked-Y rejection comparison and seed-aggregation plots.
-from src.parallel_refine.metrics import (
-    _normalize_probabilities, b_discriminant, c_discriminant)
-from src.parallel_refine.config import write_json_atomic
 
-_JET_CLASS_NAMES = ("b-jet", "c-jet", "light-jet")
-_REJECTION_SPECS = (
-    (0, (1, 2), np.round(np.linspace(0.60, 1.00, 81), 6), 0.70, b_discriminant),
-    (1, (0, 2), np.round(np.linspace(0.10, 0.40, 61), 6), 0.30, c_discriminant),
-)
-
-
-def _finite_or_none(value):
-    value = float(value)
-    return value if np.isfinite(value) else None
-
-
-def _rejection_curve(labels, probabilities, signal, background, efficiencies,
-                     discriminant):
-    """Return rejection at fixed target signal efficiencies on one Y sample."""
-    labels = np.asarray(labels, dtype=np.int64)
-    score = discriminant(_normalize_probabilities(probabilities))
-    signal_scores = np.sort(score[labels == signal])
-    background_scores = np.sort(score[labels == background])
-    efficiencies = np.asarray(efficiencies, dtype=np.float64)
-    rejection = np.full(len(efficiencies), np.nan, dtype=np.float64)
-    passed = np.zeros(len(efficiencies), dtype=np.int64)
-    actual_efficiency = np.full(len(efficiencies), np.nan, dtype=np.float64)
-    thresholds = np.full(len(efficiencies), np.nan, dtype=np.float64)
-    if not len(signal_scores) or not len(background_scores):
-        return {
-            "target_signal_efficiency": efficiencies,
-            "actual_signal_efficiency": actual_efficiency,
-            "threshold": thresholds,
-            "background_pass": passed,
-            "background_total": int(len(background_scores)),
-            "rejection": rejection,
-        }
-    thresholds = np.quantile(signal_scores, 1.0 - efficiencies)
-    signal_pass = len(signal_scores) - np.searchsorted(
-        signal_scores, thresholds, side="left")
-    actual_efficiency = signal_pass / len(signal_scores)
-    passed = len(background_scores) - np.searchsorted(
-        background_scores, thresholds, side="left")
-    rejection = np.divide(
-        float(len(background_scores)), passed,
-        out=rejection, where=passed > 0)
-    return {
-        "target_signal_efficiency": efficiencies,
-        "actual_signal_efficiency": actual_efficiency,
-        "threshold": thresholds,
-        "background_pass": passed,
-        "background_total": int(len(background_scores)),
-        "rejection": rejection,
-    }
-
-
-def comparison_curves(labels, parallel_probabilities, dnn_probabilities):
-    """Build paired rejection curves for one Parallel/DNN seed combination."""
+def comparison_curves(parallel_curves, dnn_curves):
+    """Pair two precomputed model curves on the same Y-test sample."""
     curves = {}
-    for signal, backgrounds, efficiencies, working_point, discriminant in _REJECTION_SPECS:
+    for signal, backgrounds, efficiencies, working_point, _ in REJECTION_SPECS:
         for background in backgrounds:
-            parallel = _rejection_curve(
-                labels, parallel_probabilities, signal, background,
-                efficiencies, discriminant)
-            dnn = _rejection_curve(
-                labels, dnn_probabilities, signal, background,
-                efficiencies, discriminant)
+            parallel = parallel_curves[signal, background]
+            dnn = dnn_curves[signal, background]
             ratio = np.divide(
                 dnn["rejection"], parallel["rejection"],
                 out=np.full(len(efficiencies), np.nan),
@@ -217,23 +158,23 @@ def _plot_rejection_curves(curves, output_directory, *, title, aggregation,
         },
         "curves": [],
     }
-    for signal, backgrounds, efficiencies, _, _ in _REJECTION_SPECS:
+    for signal, backgrounds, efficiencies, _, _ in REJECTION_SPECS:
         for background in backgrounds:
             item = curves[signal, background]
             parallel, dnn, ratio = item["parallel"], item["dnn"], item["ratio"]
             for index, efficiency in enumerate(efficiencies):
                 row = {
-                    "signal": _JET_CLASS_NAMES[signal],
-                    "background": _JET_CLASS_NAMES[background],
+                    "signal": JET_CLASS_NAMES[signal],
+                    "background": JET_CLASS_NAMES[background],
                     "target_signal_efficiency": float(efficiency),
-                    "parallel_rejection": _finite_or_none(parallel["rejection"][index]),
-                    "dnn_rejection": _finite_or_none(dnn["rejection"][index]),
-                    "dnn_to_parallel_ratio": _finite_or_none(ratio[index]),
+                    "parallel_rejection": finite_or_none(parallel["rejection"][index]),
+                    "dnn_rejection": finite_or_none(dnn["rejection"][index]),
+                    "dnn_to_parallel_ratio": finite_or_none(ratio[index]),
                 }
                 if "rejection_std" in parallel:
-                    row["parallel_rejection_sample_sd"] = _finite_or_none(
+                    row["parallel_rejection_sample_sd"] = finite_or_none(
                         parallel["rejection_std"][index])
-                    row["dnn_rejection_sample_sd"] = _finite_or_none(
+                    row["dnn_rejection_sample_sd"] = finite_or_none(
                         dnn["rejection_std"][index])
                 if "background_pass" in parallel:
                     row["parallel_background_pass"] = int(parallel["background_pass"][index])
@@ -249,7 +190,7 @@ def _plot_rejection_curves(curves, output_directory, *, title, aggregation,
         figure.suptitle(title, fontweight="bold", y=0.97)
         figure.text(0.08, 0.925, "Thresholds are set independently for each model at every target signal efficiency.", fontsize=10)
         first_axis = None
-        for signal, backgrounds, efficiencies, _, _ in _REJECTION_SPECS:
+        for signal, backgrounds, efficiencies, _, _ in REJECTION_SPECS:
             for column, background in enumerate(backgrounds):
                 item = curves[signal, background]
                 inner = outer[signal, column].subgridspec(2, 1, height_ratios=(3, 1), hspace=0.06)
@@ -268,8 +209,8 @@ def _plot_rejection_curves(curves, output_directory, *, title, aggregation,
                             efficiencies, lower, rejection + model["rejection_std"],
                             color=colour, alpha=0.18, linewidth=0)
                 axis.axvline(item["working_point"], color="#666666", linestyle=":", linewidth=0.9)
-                axis.set(title=f"{_JET_CLASS_NAMES[signal]} tagging: {_JET_CLASS_NAMES[background]} rejection",
-                         ylabel=rf"$R_{{{_JET_CLASS_NAMES[background]}}}=1/\epsilon$",
+                axis.set(title=f"{JET_CLASS_NAMES[signal]} tagging: {JET_CLASS_NAMES[background]} rejection",
+                         ylabel=rf"$R_{{{JET_CLASS_NAMES[background]}}}=1/\epsilon$",
                          xlim=(efficiencies[0], efficiencies[-1]), yscale=scale)
                 axis.set_ylim(bottom=1 if scale == "log" else 0)
                 axis.tick_params(axis="x", labelbottom=False)
@@ -277,7 +218,7 @@ def _plot_rejection_curves(curves, output_directory, *, title, aggregation,
                 ratio_axis.plot(efficiencies, item["ratio"], color="#ff7f0e", linewidth=1.5)
                 ratio_axis.axhline(1, color="#555555", linestyle="--", linewidth=1)
                 ratio_axis.axvline(item["working_point"], color="#666666", linestyle=":", linewidth=0.9)
-                ratio_axis.set(xlabel=rf"$\epsilon_{{{_JET_CLASS_NAMES[signal]}}}$ (signal efficiency)",
+                ratio_axis.set(xlabel=rf"$\epsilon_{{{JET_CLASS_NAMES[signal]}}}$ (signal efficiency)",
                                ylabel="DNN / Parallel", xlim=(efficiencies[0], efficiencies[-1]))
                 ratio_axis.grid(axis="y", color="#dddddd", linewidth=0.5, alpha=0.7)
                 ratio_axis.yaxis.set_major_locator(plt.MaxNLocator(nbins=3))
@@ -296,11 +237,10 @@ def _plot_rejection_curves(curves, output_directory, *, title, aggregation,
         "data_json": data_json}
 
 
-def plot_rejection_comparison(
-        labels, parallel_probabilities, dnn_probabilities, output_directory):
+def plot_rejection_comparison(curves, output_directory):
     """Plot per-seed DNN/Parallel rejection and their fixed-efficiency ratio."""
     return _plot_rejection_curves(
-        comparison_curves(labels, parallel_probabilities, dnn_probabilities),
+        curves,
         output_directory, title="Locked Y rejection: Parallel vs DNN",
         aggregation="none; this artifact compares one paired seed")
 
@@ -312,9 +252,9 @@ def _read_comparison_curves(path):
     for row in payload["curves"]:
         rows[row["signal"], row["background"]].append(row)
     curves = {}
-    for signal, backgrounds, efficiencies, working_point, _ in _REJECTION_SPECS:
+    for signal, backgrounds, efficiencies, working_point, _ in REJECTION_SPECS:
         for background in backgrounds:
-            values = rows.get((_JET_CLASS_NAMES[signal], _JET_CLASS_NAMES[background]), [])
+            values = rows.get((JET_CLASS_NAMES[signal], JET_CLASS_NAMES[background]), [])
             if len(values) != len(efficiencies):
                 raise ValueError(f"{path}: incomplete rejection curve")
             if not np.allclose(

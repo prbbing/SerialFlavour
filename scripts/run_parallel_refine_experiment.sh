@@ -35,7 +35,7 @@ done
 metadata=$(
     "$python_bin" - "$config" <<'PY'
 import sys
-from src.parallel_refine.config import load_study_config, recipe_model_kind
+from src.parallel_refine.config import load_study_config
 
 sys.stdout.reconfigure(newline="\n")
 study = load_study_config(sys.argv[1])
@@ -45,7 +45,7 @@ if sizes["b_train"] <= 0:
 print(study.study_name)
 print(" ".join(str(run.seed) for run in study.seeds))
 print(" ".join(str(seed) for seed in study.downstream_seeds))
-print(" ".join(f"{name}:{recipe_model_kind(name)}" for name in study.refiners["recipes"]))
+print(" ".join(study.refiners["recipes"]))
 print("Reuse A-train" if "reuse_seed" in study.data else "Disjoint A/B")
 print(f"A-train={sizes['a_train']:,} B-train={sizes['b_train']:,} Y-test={sizes['y_test']:,}")
 print(study.data["train_file"])
@@ -131,15 +131,10 @@ echo "STAGE 3: cache frozen Transformer features for B-train and B-val"
 run_per_seed b_cache scripts/generate_cache.py --split b_train --split b_val
 
 echo "STAGE 4: train the refiners"
-for entry in "${recipes[@]}"; do
-    recipe="${entry%:*}"
-    trainer=scripts/train_dnn.py
-    if [[ ${entry#*:} == graph_dnn ]]; then
-        trainer=scripts/train_graph_refiner.py
-    fi
+for recipe in "${recipes[@]}"; do
     for downstream_seed in "${downstream_seeds[@]}"; do
         for seed in "${seeds[@]}"; do
-            launch_job "${recipe}_seed${seed}_dnn${downstream_seed}" "$trainer" \
+            launch_job "${recipe}_seed${seed}_dnn${downstream_seed}" scripts/train_refiner.py \
                 --seed "$seed" --downstream-seed "$downstream_seed" --recipe "$recipe" --skip-complete
         done
     done

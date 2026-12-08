@@ -101,9 +101,8 @@ def test_scheduler_change_cannot_reuse_an_existing_experiment_identity(tmp_path)
 
 @pytest.mark.parametrize("kind", ["dnn", "graph"])
 def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypatch, kind):
-    from scripts import train_dnn, train_graph_refiner
+    from scripts import train_refiner as module
     from src.parallel_refine import refiner_training
-    module = train_dnn if kind == "dnn" else train_graph_refiner
     config = {
         "learning_rate": 1e-3, "weight_decay": 1e-4, "hidden_dims": [4],
         "dropout": 0.0, "epochs": 20, "batch_size": 6, "early_stopping_patience": 10,

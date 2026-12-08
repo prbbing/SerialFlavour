@@ -141,91 +141,92 @@ class FrozenFeatureCache:
             raise ValueError(f"frozen cache has no fields for {prefixes}")
         return np.asarray(columns, dtype=np.int64)
 
-    def recipe_features(self, recipe: str) -> np.ndarray:
-        return self.features[:, self.recipe_columns(recipe)]
-
     def recipe_names(self, recipe: str) -> list[str]:
         return [self.manifest["feature_names"][index]
                 for index in self.recipe_columns(recipe)]
 
 
-class _Writer:
-    def __init__(self, directory: Path, length: int, feature_dim: int, dtype: str):
-        self.directory = directory
-        self.length = int(length)
-        self.cursor = 0
-        directory.mkdir(parents=True, exist_ok=True)
-        self.marker = directory / ".building"
-        descriptor = os.open(
-            self.marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(str(os.getpid()))
-        self.temporary = {
-            "features": directory / f".features.{os.getpid()}.npy",
-            "labels": directory / f".labels.{os.getpid()}.npy",
-            "source_index": directory / f".source_index.{os.getpid()}.npy",
-            "event_number": directory / f".event_number.{os.getpid()}.npy",
-        }
-        self.arrays = {
-            "features": np.lib.format.open_memmap(
-                self.temporary["features"], mode="w+", dtype=dtype,
-                shape=(length, feature_dim)),
-            "labels": np.lib.format.open_memmap(
-                self.temporary["labels"], mode="w+", dtype="int64", shape=(length,)),
-            "source_index": np.lib.format.open_memmap(
-                self.temporary["source_index"], mode="w+", dtype="int64", shape=(length,)),
-            "event_number": np.lib.format.open_memmap(
-                self.temporary["event_number"], mode="w+", dtype="int64", shape=(length,)),
-        }
-        self.hashers = {name: hashlib.sha256() for name in self.arrays}
+_CACHE_IDENTITY_FIELDS = ("labels", "source_index", "event_number")
 
-    def write(self, features, labels, source_index, event_number):
-        arrays = {
-            "features": np.asarray(features, dtype=self.arrays["features"].dtype),
-            "labels": np.asarray(labels, dtype=np.int64),
-            "source_index": np.asarray(source_index, dtype=np.int64),
-            "event_number": np.asarray(event_number, dtype=np.int64),
+
+class FeatureCacheWriter:
+    """Write independently mapped feature arrays and publish the manifest last."""
+
+    def __init__(self, directory: Path, length: int, fields: dict):
+        self.directory = directory
+        self.length = length
+        self.cursor = 0
+        self.marker = directory / ".building"
+        self.manifest_path = directory / "manifest.json"
+        self.manifest_tmp = directory / f".manifest.{os.getpid()}.json"
+        specifications = {
+            **fields, **{name: ((length,), "int64") for name in _CACHE_IDENTITY_FIELDS},
         }
-        batch_size = len(arrays["labels"])
-        stop = self.cursor + batch_size
+        self.temporary = {
+            name: directory / f".{name}.{os.getpid()}.npy" for name in specifications
+        }
+        self.arrays = {}
+        self.hashers = {name: hashlib.sha256() for name in specifications}
+
+        directory.mkdir(parents=True, exist_ok=True)
+        descriptor = os.open(self.marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        self._active = True
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(str(os.getpid()))
+            for name, (shape, dtype) in specifications.items():
+                self.arrays[name] = np.lib.format.open_memmap(
+                    self.temporary[name], mode="w+", dtype=dtype, shape=shape)
+        except BaseException:
+            self.abort()
+            raise
+
+    def write(self, **arrays):
+        stop = self.cursor + len(arrays["labels"])
         if stop > self.length:
-            raise ValueError("feature writer received too many rows")
-        for name, values in arrays.items():
-            self.arrays[name][self.cursor:stop] = values
+            raise ValueError("feature cache writer received too many rows")
+        for name, target in self.arrays.items():
+            values = np.asarray(arrays[name], dtype=target.dtype)
+            if values.shape != target[self.cursor:stop].shape:
+                raise ValueError(f"feature cache shape mismatch for {name}")
+            target[self.cursor:stop] = values
             self.hashers[name].update(np.ascontiguousarray(values).tobytes())
         self.cursor = stop
 
     def finalize(self, metadata):
         if self.cursor != self.length:
             raise ValueError(
-                f"feature writer expected {self.length} rows, got {self.cursor}")
-        specifications = {}
+                f"feature cache writer expected {self.length} rows, got {self.cursor}")
+        specs = {}
         for name in self.temporary:
-            values = self.arrays.pop(name)
-            values.flush()
-            specifications[name] = {
-                "file": f"{name}.npy",
-                "shape": list(values.shape),
-                "dtype": str(values.dtype),
-                "sha256": self.hashers[name].hexdigest(),
+            array = self.arrays.pop(name)
+            array.flush()
+            specs[name] = {
+                "file": f"{name}.npy", "shape": list(array.shape),
+                "dtype": str(array.dtype), "sha256": self.hashers[name].hexdigest(),
             }
-            # Close the memmap before replacing its file on Windows.
-            del values
-            os.replace(self.temporary[name], self.directory / f"{name}.npy")
-        manifest = {**metadata, "arrays": specifications}
-        temporary = self.directory / f".manifest.{os.getpid()}.json"
-        temporary.write_text(
-            json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+            # Release the memmap before moving its file on Windows.
+            del array
+        self.manifest_tmp.write_text(
+            json.dumps({**metadata, "arrays": specs}, indent=2, sort_keys=True) + "\n",
             encoding="utf-8")
-        os.replace(temporary, self.directory / "manifest.json")
-        self.marker.unlink(missing_ok=True)
-        return manifest
+        # An interrupted replacement must leave no manifest for mixed generations.
+        self.manifest_path.unlink(missing_ok=True)
+        for name, spec in specs.items():
+            os.replace(self.temporary[name], self.directory / spec["file"])
+        os.replace(self.manifest_tmp, self.manifest_path)
+        self.marker.unlink()
+        self._active = False
 
     def abort(self):
+        if not self._active:
+            return
         self.arrays.clear()
         for path in self.temporary.values():
             path.unlink(missing_ok=True)
+        self.manifest_tmp.unlink(missing_ok=True)
         self.marker.unlink(missing_ok=True)
+        self._active = False
 
 
 class ThreadedWriter:
@@ -318,20 +319,20 @@ class ThreadedWriter:
         self.writer.abort()
 
 
-def _load_arrays(directory: Path, manifest) -> FrozenFeatureCache:
-    arrays = {
-        name: np.load(directory / specification["file"], mmap_mode="r")
-        for name, specification in manifest["arrays"].items()
-    }
-    for name, values in arrays.items():
-        specification = manifest["arrays"][name]
-        if list(values.shape) != specification["shape"]:
-            raise ValueError(f"cached {name} shape does not match manifest")
-        if str(values.dtype) != specification["dtype"]:
-            raise ValueError(f"cached {name} dtype does not match manifest")
-    return FrozenFeatureCache(
-        directory, arrays["features"], arrays["labels"],
-        arrays["source_index"], arrays["event_number"], manifest)
+def read_feature_cache_arrays(directory, manifest, fields):
+    """Validate and load required fields, tolerating archived extra fields."""
+    required = (*fields, *_CACHE_IDENTITY_FIELDS)
+    specs = manifest["arrays"]
+    if not set(required).issubset(specs):
+        raise ValueError("feature cache field set mismatch")
+    arrays = {}
+    for name in required:
+        spec = specs[name]
+        values = np.load(directory / spec["file"], mmap_mode="r", allow_pickle=False)
+        if list(values.shape) != spec["shape"] or str(values.dtype) != spec["dtype"]:
+            raise ValueError(f"cached {name} shape or dtype does not match manifest")
+        arrays[name] = values
+    return arrays
 
 
 def load_frozen_cache(
@@ -372,54 +373,15 @@ def load_frozen_cache(
     }
     if mismatches:
         raise ValueError(f"frozen feature cache identity mismatch: {mismatches}")
-    result = _load_arrays(directory, manifest)
+    arrays = read_feature_cache_arrays(directory, manifest, ("features",))
+    result = FrozenFeatureCache(directory=directory, manifest=manifest, **arrays)
     if sha256_array(np.asarray(result.source_index)) != manifest["source_index_sha256"]:
         raise ValueError("cached source_index hash mismatch")
     return result
 
 
-@torch.no_grad()
-def generate_frozen_cache(
-        study: StudyConfig, run: SeedRun, split: str, device: torch.device,
-        *, force: bool = False) -> FrozenFeatureCache:
-    """Build (or load) only the structured-pool cache for one split."""
-    frozen, _ = generate_frozen_and_graph_cache(
-        study, run, split, device, force=force, include_graph=False)
-    return frozen
-
-
-def _frozen_metadata(
-        study, run, split, checkpoint, split_hash, active_config, raw,
-        feature_names, feature_groups):
-    return {
-        "version": FEATURE_SCHEMA_VERSION,
-        "study_name": study.study_name,
-        "experiment_config": str(study.path),
-        "experiment_config_sha256": study.source_sha256,
-        "experiment_markers": study.experiment_markers,
-        "parallel_seed": run.seed,
-        "parallel_output_name": run.output_name,
-        "split": split,
-        "checkpoint": str(checkpoint.resolve()),
-        "checkpoint_sha256": sha256_file(checkpoint),
-        "split_index_sha256": split_hash,
-        "source_index_sha256": sha256_array(np.asarray(raw["source_index"])),
-        "source_count": int(len(raw["source_index"])),
-        "top_k": int(active_config.top_k),
-        "track_fields": list(active_config.track_fields),
-        "jet_fields": list(active_config.jet_fields),
-        "normalization": active_config.normalization,
-        "kinematic_resampling": active_config.kinematic_resampling,
-        "truth_vertex": active_config.truth_vertex,
-        "storage_dtype": study.cache.get("dtype", "float32"),
-        "feature_names": feature_names,
-        "groups": feature_groups,
-        "recipes": {name: list(groups) for name, groups in FEATURE_RECIPES.items()},
-    }
-
-
-def _graph_metadata(
-        version, study, run, split, checkpoint, split_hash, active_config, raw):
+def _cache_metadata(study, run, split, checkpoint, split_hash, active_config, raw,
+                    *, version, dtype):
     return {
         "version": version,
         "study_name": study.study_name,
@@ -432,7 +394,26 @@ def _graph_metadata(
         "source_index_sha256": sha256_array(np.asarray(raw["source_index"])),
         "source_count": int(len(raw["source_index"])),
         "top_k": int(active_config.top_k),
-        "storage_dtype": study.cache.get("graph_dtype", "float32"),
+        "storage_dtype": dtype,
+    }
+
+
+def _frozen_metadata(study, run, split, checkpoint, split_hash, active_config, raw,
+                     feature_names, feature_groups):
+    return {
+        **_cache_metadata(study, run, split, checkpoint, split_hash, active_config, raw,
+                          version=FEATURE_SCHEMA_VERSION, dtype=study.cache.get("dtype", "float32")),
+        "experiment_config": str(study.path),
+        "experiment_config_sha256": study.source_sha256,
+        "experiment_markers": study.experiment_markers,
+        "track_fields": list(active_config.track_fields),
+        "jet_fields": list(active_config.jet_fields),
+        "normalization": active_config.normalization,
+        "kinematic_resampling": active_config.kinematic_resampling,
+        "truth_vertex": active_config.truth_vertex,
+        "feature_names": feature_names,
+        "groups": feature_groups,
+        "recipes": {name: list(groups) for name, groups in FEATURE_RECIPES.items()},
     }
 
 
@@ -444,7 +425,7 @@ def _threaded(writer, threaded):
 def generate_frozen_and_graph_cache(
         study: StudyConfig, run: SeedRun, split: str, device: torch.device,
         *, force: bool = False, threaded: bool = True, progress: bool = True,
-        include_frozen: bool = True, include_graph: bool | None = None):
+        include_graph: bool | None = None):
     """Build the structured-pool and (when configured) pair-graph caches.
 
     Both frozen caches are derived from the same ``frozen_parallel_outputs``
@@ -455,13 +436,11 @@ def generate_frozen_and_graph_cache(
 
     ``include_graph=None`` builds the graph table only when a graph recipe is
     configured; pass an explicit boolean to force or forbid it.  Returns
-    ``(frozen_cache, graph_cache)``; an entry is ``None`` when that cache is
-    excluded.  Splits whose manifest already exists are not rebuilt unless
-    ``force`` is set.  The produced files and manifests are identical to calling
-    :func:`generate_frozen_cache` and :func:`generate_graph_cache` separately.
+    ``(frozen_cache, graph_cache)``, with ``None`` for the graph cache when excluded.  Splits whose manifest already exists are not rebuilt unless
+    ``force`` is set.
     """
     from src.parallel_refine.graph_cache import (
-        GRAPH_CACHE_VERSION, _GraphWriter, graph_cache_directory,
+        GRAPH_CACHE_VERSION, graph_cache_directory, graph_cache_writer,
         load_graph_cache)
 
     checkpoint = study.checkpoint(run)
@@ -477,9 +456,7 @@ def generate_frozen_and_graph_cache(
             and GRAPH_RECIPE in study.refiners["recipes"])
     frozen_directory = cache_directory(
         study, run, split, checkpoint, split_hash)
-    need_frozen = (
-        include_frozen
-        and (force or not (frozen_directory / "manifest.json").is_file()))
+    need_frozen = force or not (frozen_directory / "manifest.json").is_file()
     graph_directory = None
     need_graph = False
     if include_graph:
@@ -488,7 +465,7 @@ def generate_frozen_and_graph_cache(
         need_graph = force or not (graph_directory / "manifest.json").is_file()
 
     if not need_frozen and not need_graph:
-        return (load_frozen_cache(study, run, split) if include_frozen else None,
+        return (load_frozen_cache(study, run, split),
                 load_graph_cache(study, run, split) if include_graph else None)
 
     loader, raw = create_loader(
@@ -507,14 +484,14 @@ def generate_frozen_and_graph_cache(
     feature_groups = None
     try:
         for raw_batch in loader:
-            batch = {name: values.to(device) for name, values in raw_batch.items()}
             output = frozen_parallel_outputs(
-                model, batch["X"], batch["jet_X"], batch["mask"])
+                model, raw_batch["X"].to(device), raw_batch["jet_X"].to(device),
+                raw_batch["mask"].to(device))
             table = build_feature_table(output) if need_frozen else None
             if need_frozen and frozen_writer is None:
-                frozen_writer = _threaded(_Writer(
-                    frozen_directory, total, table.values.shape[-1],
-                    study.cache.get("dtype", "float32")), threaded)
+                fields = {"features": ((total, table.values.shape[-1]),
+                                       study.cache.get("dtype", "float32"))}
+                frozen_writer = _threaded(FeatureCacheWriter(frozen_directory, total, fields), threaded)
                 feature_names = list(table.names)
                 feature_groups = {
                     name: list(bounds) for name, bounds in table.groups.items()}
@@ -525,17 +502,18 @@ def generate_frozen_and_graph_cache(
                         for name, bounds in table.groups.items()}):
                 raise ValueError("feature schema changed between batches")
             if need_graph and graph_writer is None:
-                graph_writer = _threaded(_GraphWriter(
+                graph_writer = _threaded(graph_cache_writer(
                     graph_directory, length=total,
-                    tracks=batch["mask"].shape[1],
+                    tracks=raw_batch["mask"].shape[1],
                     embedding_dim=output["track_embedding"].shape[-1],
                     dtype=study.cache.get("graph_dtype", "float32")), threaded)
+            identity = {
+                "labels": raw_batch["y"].numpy(),
+                "source_index": raw_batch["source_index"].numpy(),
+                "event_number": raw_batch["event_number"].numpy(),
+            }
             if need_frozen:
-                frozen_writer.write(
-                    table.values.detach().cpu().numpy(),
-                    batch["y"].cpu().numpy(),
-                    batch["source_index"].cpu().numpy(),
-                    batch["event_number"].cpu().numpy())
+                frozen_writer.write(features=table.values.detach().cpu().numpy(), **identity)
                 if progress:
                     print(f"  {run.output_name}/{split}: "
                           f"{frozen_writer.cursor:,}/{total:,}")
@@ -544,9 +522,7 @@ def generate_frozen_and_graph_cache(
                     pair_probs=output["pair_probs"].cpu().numpy(),
                     track_mask=output["track_mask"].cpu().numpy(),
                     track_embedding=output["track_embedding"].cpu().numpy(),
-                    labels=batch["y"].cpu().numpy(),
-                    source_index=batch["source_index"].cpu().numpy(),
-                    event_number=batch["event_number"].cpu().numpy())
+                    **identity)
                 if progress:
                     print(f"  graph {run.output_name}/{split}: "
                           f"{graph_writer.cursor:,}/{total:,}")
@@ -559,9 +535,9 @@ def generate_frozen_and_graph_cache(
                 study, run, split, checkpoint, split_hash, active_config, raw,
                 feature_names, feature_groups))
         if need_graph:
-            graph_writer.finalize(_graph_metadata(
-                GRAPH_CACHE_VERSION, study, run, split, checkpoint, split_hash,
-                active_config, raw))
+            graph_writer.finalize(_cache_metadata(
+                study, run, split, checkpoint, split_hash, active_config, raw,
+                version=GRAPH_CACHE_VERSION, dtype=study.cache.get("graph_dtype", "float32")))
     except BaseException:
         if frozen_writer is not None:
             frozen_writer.abort()
@@ -572,5 +548,5 @@ def generate_frozen_and_graph_cache(
         del model
         if device.type == "cuda":
             torch.cuda.empty_cache()
-    return (load_frozen_cache(study, run, split) if include_frozen else None,
+    return (load_frozen_cache(study, run, split),
             load_graph_cache(study, run, split) if include_graph else None)

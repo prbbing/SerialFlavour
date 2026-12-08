@@ -22,7 +22,7 @@ from src.parallel_refine.downstream import create_tabular_loader, load_dnn, tabu
 from src.parallel_refine.graph_cache import load_graph_cache
 from src.parallel_refine.graph_refiner import (
     create_graph_loader, graph_batch_inputs, load_graph_refiner)
-from src.parallel_refine.metrics import write_prediction_result
+from src.parallel_refine.metrics import rejection_curves, write_prediction_result
 from src.parallel_refine.plotting import (
     comparison_curves, plot_jet_evaluation, plot_rejection_comparison,
     write_dnn_seed_mean, write_parallel_seed_mean)
@@ -72,7 +72,7 @@ def _write_manifest(path, *, study, run, recipe, downstream_seed, model, cache,
     write_json_atomic(path, payload)
 
 
-def _evaluate_parallel(study, run, cache, probabilities, prediction_data):
+def _evaluate_parallel(study, run, cache, probabilities, prediction_data, curves):
     from src.parallel_refine.auxiliary_evaluation import evaluate_parallel_auxiliary
 
     directory = study.parallel_evaluation_directory(run)
@@ -86,10 +86,10 @@ def _evaluate_parallel(study, run, cache, probabilities, prediction_data):
         directory / "evaluation_manifest.json", study=study, run=run,
         recipe=None, downstream_seed=None, model="parallel", cache=cache,
         result=result, checkpoint=study.checkpoint(run))
-    write_json_atomic(directory / "rejection_scan.json", build_scan(directory))
+    write_json_atomic(directory / "rejection_scan.json", build_scan(directory, curves=curves))
 
 
-def _evaluate_recipe(study, run, recipe, seeds, cache, parallel_probabilities, prediction_data):
+def _evaluate_recipe(study, run, recipe, seeds, cache, parallel_curves, prediction_data):
     columns = cache.recipe_columns(recipe)
     if recipe == GRAPH_RECIPE:
         kind = "graph_dnn"
@@ -133,9 +133,9 @@ def _evaluate_recipe(study, run, recipe, seeds, cache, parallel_probabilities, p
             metadata={"parallel_seed": run.seed, "dnn_seed": seed, "recipe": recipe},
             **prediction_data)
         plot_jet_evaluation(y, probabilities, directory)
-        result["comparison_artifacts"] = plot_rejection_comparison(
-            y, parallel_probabilities, probabilities, directory)
-        curve_sets.append(comparison_curves(y, parallel_probabilities, probabilities))
+        curves = comparison_curves(parallel_curves, rejection_curves(y, probabilities))
+        result["comparison_artifacts"] = plot_rejection_comparison(curves, directory)
+        curve_sets.append(curves)
         _write_manifest(
             directory / "evaluation_manifest.json", study=study, run=run,
             recipe=recipe, downstream_seed=seed, model=kind, cache=cache,
@@ -185,12 +185,13 @@ def main(argv=None):
             "event_number": np.asarray(cache.event_number),
         }
         parallel_probabilities = _parallel_probabilities(cache)
+        parallel_curves = rejection_curves(prediction_data["y"], parallel_probabilities)
         if args.model in {"parallel", "parallel_dnn"}:
-            _evaluate_parallel(study, run, cache, parallel_probabilities, prediction_data)
+            _evaluate_parallel(study, run, cache, parallel_probabilities, prediction_data, parallel_curves)
         if args.model in {"dnn", "parallel_dnn"}:
             for recipe in recipes:
                 _evaluate_recipe(
-                    study, run, recipe, downstream_seeds, cache, parallel_probabilities, prediction_data)
+                    study, run, recipe, downstream_seeds, cache, parallel_curves, prediction_data)
     # A per-seed process must not write this shared aggregate: the parallel
     # runners launch one such process per Parallel seed.  The runner invokes
     # --aggregate-parallel-seeds once after its wait barrier instead.

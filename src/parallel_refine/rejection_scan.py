@@ -5,12 +5,11 @@ import json
 
 import numpy as np
 
-from src.parallel_refine.plotting import (
-    _JET_CLASS_NAMES, _REJECTION_SPECS, _finite_or_none, _rejection_curve,
-)
+from src.parallel_refine.metrics import (
+    JET_CLASS_NAMES, REJECTION_SPECS, finite_or_none, rejection_curves)
 
 
-def build_scan(directory):
+def build_scan(directory, *, curves=None):
     """Build a standalone scan from a completed upstream Y evaluation."""
     prediction = directory / "test_predictions.npz"
     metrics = json.loads((directory / "metrics.json").read_text(encoding="utf-8"))
@@ -31,6 +30,8 @@ def build_scan(directory):
         }
     if metrics["n_jets"] != len(y) or manifest["split"] != "y_test":
         raise ValueError(f"Prediction/metadata mismatch: {directory}")
+    if curves is None:
+        curves = rejection_curves(y, probabilities)
     payload = {
         "schema_version": "parallel_rejection_scan_v1",
         "model": "parallel",
@@ -61,22 +62,21 @@ def build_scan(directory):
             "experiment_config_sha256": manifest["experiment_config_sha256"],
             "split_index_sha256": manifest["feature_cache"]["split_index_sha256"],
             "sample_array_sha256": identity,
-            "scan_implementation": "src.parallel_refine.plotting._rejection_curve",
+            "scan_implementation": "src.parallel_refine.metrics.rejection_curves",
         },
         "curves": [],
     }
-    for signal, backgrounds, efficiencies, working_point, discriminant in _REJECTION_SPECS:
+    for signal, backgrounds, efficiencies, working_point, _ in REJECTION_SPECS:
         for background in backgrounds:
-            curve = _rejection_curve(
-                y, probabilities, signal, background, efficiencies, discriminant)
+            curve = curves[signal, background]
             for index, efficiency in enumerate(efficiencies):
                 payload["curves"].append({
-                    "signal": _JET_CLASS_NAMES[signal],
-                    "background": _JET_CLASS_NAMES[background],
+                    "signal": JET_CLASS_NAMES[signal],
+                    "background": JET_CLASS_NAMES[background],
                     "target_signal_efficiency": float(efficiency),
-                    "parallel_actual_signal_efficiency": _finite_or_none(curve["actual_signal_efficiency"][index]),
-                    "parallel_threshold": _finite_or_none(curve["threshold"][index]),
-                    "parallel_rejection": _finite_or_none(curve["rejection"][index]),
+                    "parallel_actual_signal_efficiency": finite_or_none(curve["actual_signal_efficiency"][index]),
+                    "parallel_threshold": finite_or_none(curve["threshold"][index]),
+                    "parallel_rejection": finite_or_none(curve["rejection"][index]),
                     "parallel_background_pass": int(curve["background_pass"][index]),
                     "parallel_background_total": curve["background_total"],
                     "parallel_zero_background_pass": bool(curve["background_pass"][index] == 0),
@@ -88,7 +88,7 @@ def build_scan(directory):
             for suffix, value in (
                     ("background_pass", int(curve["background_pass"][wp_index])),
                     ("background_total", curve["background_total"]),
-                    ("rejection", _finite_or_none(curve["rejection"][wp_index]))):
+                    ("rejection", finite_or_none(curve["rejection"][wp_index]))):
                 if metrics["metrics"][prefix + "_" + suffix] != value:
                     raise ValueError(f"Working-point mismatch: {directory}: {prefix}_{suffix}")
     if len(payload["curves"]) != 284:

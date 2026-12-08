@@ -22,30 +22,15 @@ COMPONENT_KEYS = {
     "parallel": {"parallel"},
     "refiner": {"feature_cache", "refiners"},
 }
-DNN_FEATURE_RECIPES = {
+GRAPH_RECIPE = "DNN-graph"
+FEATURE_RECIPES = {
     "DNN-embed": ("embedding",),
     "DNN-origin": ("embedding", "origin"),
     "DNN-pair": ("embedding", "pair_weighted_embedding", "pair_statistics"),
     "DNN-ori-pair": ("embedding", "origin", "pair_weighted_embedding", "pair_statistics"),
-}
-GRAPH_RECIPE = "DNN-graph"
-FEATURE_RECIPES = {
-    **DNN_FEATURE_RECIPES,
     GRAPH_RECIPE: ("embedding", "origin", "pair_statistics"),
 }
-RECIPE_MODEL_KIND = {
-    **dict.fromkeys(DNN_FEATURE_RECIPES, "dnn"),
-    GRAPH_RECIPE: "graph_dnn",
-}
 EXPERIMENT_MANIFEST_VERSION = "parallel_refine_experiment_manifest_v2"
-
-
-def recipe_model_kind(recipe: str) -> str:
-    """Return the downstream implementation selected by a recipe name."""
-    try:
-        return RECIPE_MODEL_KIND[recipe]
-    except KeyError as error:
-        raise ValueError(f"unknown refiner recipe: {recipe}") from error
 
 
 def _deep_merge(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
@@ -582,9 +567,9 @@ def load_study_config(path: str | Path) -> StudyConfig:
 
     refiners = values["refiners"]
     recipes = refiners.get("recipes", [])
-    if not recipes or len(set(recipes)) != len(recipes) or set(recipes) - set(RECIPE_MODEL_KIND):
+    if not recipes or len(set(recipes)) != len(recipes) or set(recipes) - set(FEATURE_RECIPES):
         raise ValueError(
-            f"refiners.recipes must be distinct names from {sorted(RECIPE_MODEL_KIND)}")
+            f"refiners.recipes must be distinct names from {sorted(FEATURE_RECIPES)}")
     if values["refiners"].get("seed_pairing") != "cartesian":
         raise ValueError(
             "refiners.seed_pairing must be 'cartesian' for independent "

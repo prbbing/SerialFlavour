@@ -52,9 +52,8 @@ def test_weighted_loss_cannot_reuse_historical_unweighted_manifest(tmp_path):
 @pytest.mark.parametrize("fail_validation_export", [False, True])
 def test_real_downstream_training_and_validation_use_weighted_ce(
         tmp_path, monkeypatch, kind, fail_validation_export):
-    from scripts import train_dnn, train_graph_refiner
+    from scripts import train_refiner as module
     from src.parallel_refine import refiner_training
-    module = train_dnn if kind == "dnn" else train_graph_refiner
     loss_metadata = {
         "name": "weighted_cross_entropy", "class_weights": [3, 1, 2],
         "class_weights_source": "parallel.class_weights.jet_class_weights"}
@@ -149,26 +148,29 @@ def test_real_downstream_training_and_validation_use_weighted_ce(
     assert metrics["loss"] == loss_metadata
 
 
-def test_tabular_cli_defaults_to_tabular_recipes(monkeypatch, tmp_path):
-    from scripts import train_dnn
+def test_refiner_cli_defaults_to_all_configured_recipes(monkeypatch, tmp_path):
+    from scripts import train_refiner
 
     run = SimpleNamespace(seed=1, output_name="parallel_seed1")
     study = SimpleNamespace(
         data={"sizes": {"b_train": 6}},
         refiners={"recipes": ["DNN-embed", "DNN-graph", "DNN-origin"]},
         selected_seeds=lambda _: (run,), selected_downstream_seeds=lambda _: (2,))
-    monkeypatch.setattr(train_dnn, "load_study_config", lambda _: study)
-    monkeypatch.setattr(train_dnn, "write_experiment_manifest", lambda _: tmp_path / "manifest.json")
+    monkeypatch.setattr(train_refiner, "load_study_config", lambda _: study)
+    monkeypatch.setattr(train_refiner, "write_experiment_manifest", lambda _: tmp_path / "manifest.json")
     selected = []
 
     def record_recipe(study, run, recipe, seed, *, skip_complete):
         selected.append((recipe, seed))
 
-    monkeypatch.setattr(train_dnn, "_train_one", record_recipe)
-    assert train_dnn.main(["--config", "study.json"]) == 0
-    assert selected == [("DNN-embed", 2), ("DNN-origin", 2)]
-    assert train_dnn.main(["--config", "study.json", "--recipe", "DNN-embed"]) == 0
+    monkeypatch.setattr(train_refiner, "_train_one", record_recipe)
+    assert train_refiner.main(["--config", "study.json"]) == 0
+    assert selected == [("DNN-embed", 2), ("DNN-graph", 2), ("DNN-origin", 2)]
+    assert train_refiner.main(["--config", "study.json", "--recipe", "DNN-embed"]) == 0
     assert selected[-1] == ("DNN-embed", 2)
+    with pytest.raises(SystemExit) as error:
+        train_refiner.main(["--config", "study.json", "--recipe", "DNN-pair"])
+    assert error.value.code == 2
 
 
 def test_refiner_artifact_directories_use_recipe_names():

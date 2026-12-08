@@ -43,7 +43,8 @@ bash scripts/run_parallel_refine_experiment.sh
 `GPU_SLOTS` defaults to GPU 0. Set `GPU_SLOTS="0 1"` to run two jobs in parallel,
 one per listed slot. The launcher prepares the splits, trains the Transformer
 and refiners, evaluates both stages on the same Y-test sample within the
-experiment, and aggregates the seed results.
+experiment, and aggregates the seed results. The default evaluation also
+reports Transformer track-origin and track-pair quality in `auxiliary_tasks/`.
 
 Each experiment writes `data/`, `parallel/`, `refiner/`, and `evaluation/`
 under `$SERIALFLAVOUR_RUN_ROOT/results/parallel_refine/<experiment.name>/`.

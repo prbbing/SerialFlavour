@@ -8,6 +8,9 @@ from pathlib import Path
 import numpy as np
 
 
+JET_CLASS_NAMES = ("b-jet", "c-jet", "light-jet")
+
+
 def _binary_auc(binary, score):
     """Return tie-aware Mann-Whitney AUC without a scikit-learn dependency."""
     binary = np.asarray(binary, dtype=np.int64)
@@ -47,12 +50,16 @@ def c_discriminant(probabilities):
         / np.clip(denominator, 1e-12, None))
 
 
+def _signal_thresholds(signal_scores, efficiencies):
+    return np.quantile(signal_scores, 1.0 - efficiencies)
+
+
 def _binary_metrics(y, score, signal, background, efficiency, prefix):
     selected = np.isin(y, (signal, background))
     binary = (y[selected] == signal).astype(np.int64)
     values = score[selected]
     signal_values = values[binary == 1]
-    threshold = float(np.quantile(signal_values, 1.0 - efficiency))
+    threshold = float(_signal_thresholds(signal_values, efficiency))
     passed = int(np.count_nonzero(values[binary == 0] >= threshold))
     background_count = int(np.count_nonzero(binary == 0))
     return {
@@ -83,15 +90,77 @@ def probability_metrics(y, probabilities):
         "accuracy": float(np.mean(y == probabilities.argmax(1))),
         "cross_entropy": float(-np.mean(np.log(probabilities[np.arange(len(y)), y]))),
     }
+    b_score = b_discriminant(probabilities)
+    c_score = c_discriminant(probabilities)
     result.update(_binary_metrics(
-        y, b_discriminant(probabilities), 0, 1, 0.70, "b_vs_c_at_b70"))
+        y, b_score, 0, 1, 0.70, "b_vs_c_at_b70"))
     result.update(_binary_metrics(
-        y, b_discriminant(probabilities), 0, 2, 0.70, "b_vs_light_at_b70"))
+        y, b_score, 0, 2, 0.70, "b_vs_light_at_b70"))
     result.update(_binary_metrics(
-        y, c_discriminant(probabilities), 1, 0, 0.30, "c_vs_b_at_c30"))
+        y, c_score, 1, 0, 0.30, "c_vs_b_at_c30"))
     result.update(_binary_metrics(
-        y, c_discriminant(probabilities), 1, 2, 0.30, "c_vs_light_at_c30"))
+        y, c_score, 1, 2, 0.30, "c_vs_light_at_c30"))
     return result
+
+
+REJECTION_SPECS = (
+    (0, (1, 2), np.round(np.linspace(0.60, 1.00, 81), 6), 0.70, b_discriminant),
+    (1, (0, 2), np.round(np.linspace(0.10, 0.40, 61), 6), 0.30, c_discriminant),
+)
+
+
+def finite_or_none(value):
+    value = float(value)
+    return value if np.isfinite(value) else None
+
+
+def _rejection_curve(signal_scores, background_scores, efficiencies):
+    efficiencies = np.asarray(efficiencies, dtype=np.float64)
+    rejection = np.full(len(efficiencies), np.nan, dtype=np.float64)
+    passed = np.zeros(len(efficiencies), dtype=np.int64)
+    actual_efficiency = np.full(len(efficiencies), np.nan, dtype=np.float64)
+    thresholds = np.full(len(efficiencies), np.nan, dtype=np.float64)
+    if not len(signal_scores) or not len(background_scores):
+        return {
+            "target_signal_efficiency": efficiencies,
+            "actual_signal_efficiency": actual_efficiency,
+            "threshold": thresholds,
+            "background_pass": passed,
+            "background_total": int(len(background_scores)),
+            "rejection": rejection,
+        }
+    thresholds = _signal_thresholds(signal_scores, efficiencies)
+    signal_pass = len(signal_scores) - np.searchsorted(
+        signal_scores, thresholds, side="left")
+    actual_efficiency = signal_pass / len(signal_scores)
+    passed = len(background_scores) - np.searchsorted(
+        background_scores, thresholds, side="left")
+    rejection = np.divide(
+        float(len(background_scores)), passed,
+        out=rejection, where=passed > 0)
+    return {
+        "target_signal_efficiency": efficiencies,
+        "actual_signal_efficiency": actual_efficiency,
+        "threshold": thresholds,
+        "background_pass": passed,
+        "background_total": int(len(background_scores)),
+        "rejection": rejection,
+    }
+
+
+def rejection_curves(labels, probabilities):
+    """Compute a model's four rejection curves on one held-out Y sample."""
+    labels = np.asarray(labels, dtype=np.int64)
+    probabilities = _normalize_probabilities(probabilities)
+    curves = {}
+    for signal, backgrounds, efficiencies, _, discriminant in REJECTION_SPECS:
+        score = discriminant(probabilities)
+        signal_scores = np.sort(score[labels == signal])
+        for background in backgrounds:
+            background_scores = np.sort(score[labels == background])
+            curves[signal, background] = _rejection_curve(
+                signal_scores, background_scores, efficiencies)
+    return curves
 
 
 def write_prediction_result(

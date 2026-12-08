@@ -374,49 +374,6 @@ def _process_selection(
     return out_pos + count
 
 
-def _load_raw_processed_split(
-        config, split_name, bundle, *, block_rows=None, progress=False):
-    indices = np.asarray(bundle.arrays[split_name], dtype=np.int64)
-    track_fields = list(config.track_fields)
-    jet_fields = list(config.jet_fields)
-    truth_vertex_field = config.truth_vertex["field"]
-    track_read_fields = _unique((
-        *TRACK_AUX_FIELDS, truth_vertex_field, *track_fields))
-    jet_read_fields = _unique((*JET_AUX_FIELDS, *jet_fields))
-    with h5py.File(config.train_file, "r") as handle:
-        jets = handle["jets"]
-        tracks = handle["tracks"]
-        n_rows = _row_count(jets, JET_AUX_FIELDS[0])
-        if _row_count(tracks, TRACK_AUX_FIELDS[0]) != n_rows:
-            raise ValueError("jets and tracks must have the same first dimension")
-        indices = _normalise_indices(indices, n_rows)
-        _require_fields(jets, jet_read_fields, "jets")
-        _require_fields(tracks, track_read_fields, "tracks")
-        source_k = (
-            tracks["valid"].shape[1]
-            if isinstance(tracks, h5py.Group) else tracks.shape[1])
-        output_k = min(config.top_k, source_k)
-        chunks = tracks["valid"].chunks if isinstance(tracks, h5py.Group) else tracks.chunks
-        chunk_rows = chunks[0] if chunks else min(2048, max(n_rows, 1))
-        outputs = _allocate(
-            len(indices), output_k, len(track_fields), len(jet_fields))
-        out_pos = 0
-
-        for begin, end, start, stop in _block_slices(
-                indices, n_rows, chunk_rows, block_rows):
-            selected = indices[begin:end]
-            jet_block = _read_fields(jets, jet_read_fields, start, stop)
-            track_block = _read_track_block(
-                tracks, track_read_fields, start, stop)
-            out_pos = _process_selection(
-                config, jet_block, track_block, selected, start, output_k,
-                outputs, out_pos, track_fields, truth_vertex_field)
-            if progress:
-                print(f"  {split_name}: {end:,}/{len(indices):,}")
-
-    return {name: value[:out_pos] for name, value in outputs.items()}
-
-
 def _index_union(split_indices):
     if len(split_indices) == 1:
         return next(iter(split_indices.values()))
@@ -624,72 +581,21 @@ def _validate_workers(workers) -> int:
     return workers
 
 
-def _normalization_statistics(
-        config, bundle, split_name, raw, *, force=False,
-        block_rows=None, progress=False):
-    path = _normalization_path(config, bundle)
-    source_split = config.normalization["source_split"]
-    if path.exists() and not (force and split_name == source_split):
-        return _load_statistics(path)
-    source = raw
-    if split_name != source_split:
-        source = _load_raw_processed_split(
-            config, source_split, bundle,
-            block_rows=block_rows, progress=progress)
-    statistics = _standardization_statistics(source, config)
-    _save_cache_atomic(str(path), statistics)
-    return statistics
-
-
-def load_processed_split(
-        config, split_name: str, *, force: bool = False,
-        block_rows: int | None = None, progress: bool = False,
-        fields: tuple[str, ...] | list[str] | None = None):
-    bundle = load_split_bundle(config.split_dir, config=config)
-    if split_name not in bundle.arrays:
-        raise KeyError(f"unknown Parallel Refine split {split_name!r}")
-    indices = np.asarray(bundle.arrays[split_name], dtype=np.int64)
-    path = _cache_path(config, split_name, indices)
-    if _processed_manifest_path(path).exists() and not force:
-        return _load_processed_cache(path, fields)
-
-    result = _load_raw_processed_split(
-        config, split_name, bundle,
-        block_rows=block_rows, progress=progress)
-    statistics = _normalization_statistics(
-        config, bundle, split_name, result, force=force,
-        block_rows=block_rows, progress=progress)
-    _apply_standardization(result, statistics)
-    _save_processed_cache_atomic(path, result, force=force)
-    if fields is None:
-        return result
-    missing = set(fields) - set(result)
-    if missing:
-        raise KeyError(f"processed cache is missing fields: {sorted(missing)}")
-    return {name: result[name] for name in fields}
-
-
-def load_processed_splits(
-        config, split_names, *, force: bool = False,
-        block_rows: int | None = None, progress: bool = False,
-        workers: int = 1):
-    """Build every requested processed split in one read pass.
-
-    Outputs are identical to calling :func:`load_processed_split` per split.
-    The normalization source split is materialised first (its statistics drive
-    every other split), then the remaining splits are read together.  This keeps
-    peak memory near the largest single split instead of the sum of all splits.
-    """
-    workers = _validate_workers(workers)
-    bundle = load_split_bundle(config.split_dir, config=config)
-    pending = []
+def _processed_split_entries(config, bundle, split_names):
+    entries = []
     for name in split_names:
         if name not in bundle.arrays:
             raise KeyError(f"unknown Parallel Refine split {name!r}")
         indices = np.asarray(bundle.arrays[name], dtype=np.int64)
-        path = _cache_path(config, name, indices)
-        if not (_processed_manifest_path(path).exists() and not force):
-            pending.append((name, indices, path))
+        entries.append((name, indices, _cache_path(config, name, indices)))
+    return entries
+
+
+def _build_processed_splits(config, bundle, entries, *, force, block_rows, progress, workers):
+    pending = [entry for entry in entries
+               if force or not _processed_manifest_path(entry[2]).exists()]
+    if not pending:
+        return
 
     stats_path = _normalization_path(config, bundle)
     source = config.normalization["source_split"]
@@ -727,16 +633,37 @@ def load_processed_splits(
             _save_processed_cache_atomic(path, arrays, force=force)
         del raw
 
-    summary = {}
-    for name in split_names:
-        indices = np.asarray(bundle.arrays[name], dtype=np.int64)
-        path = _cache_path(config, name, indices)
-        retained = int(len(_load_processed_cache(path, ("y",))["y"]))
-        summary[name] = {
-            "cache_directory": str(Path(config.cache_dir).resolve()),
-            "retained_after_track_selection": retained,
+def load_processed_split(
+        config, split_name: str, *, force: bool = False,
+        block_rows: int | None = None, progress: bool = False,
+        fields: tuple[str, ...] | list[str] | None = None):
+    bundle = load_split_bundle(config.split_dir, config=config)
+    entries = _processed_split_entries(config, bundle, (split_name,))
+    _build_processed_splits(
+        config, bundle, entries, force=force, block_rows=block_rows,
+        progress=progress, workers=1)
+    return _load_processed_cache(entries[0][2], fields)
+
+
+def load_processed_splits(
+        config, split_names, *, force: bool = False,
+        block_rows: int | None = None, progress: bool = False,
+        workers: int = 1):
+    """Read the normalization source first, then build the remaining splits together."""
+    workers = _validate_workers(workers)
+    bundle = load_split_bundle(config.split_dir, config=config)
+    entries = _processed_split_entries(config, bundle, split_names)
+    _build_processed_splits(
+        config, bundle, entries, force=force, block_rows=block_rows,
+        progress=progress, workers=workers)
+    cache_directory = str(Path(config.cache_dir).resolve())
+    return {
+        name: {
+            "cache_directory": cache_directory,
+            "retained_after_track_selection": len(_load_processed_cache(path, ("y",))["y"]),
         }
-    return summary
+        for name, _, path in entries
+    }
 
 
 class ParallelRefineDataset(Dataset):
