@@ -34,4 +34,4 @@ Allocation values are percentages, and dataset sizes are in millions of jets.
 `null` marks an unmeasured point in an allocation scan.
 
 For the two end-to-end training examples, see the
-[experiment configurations](../configs/post_refine/experiments/README.md).
+[experiment configurations](../configs/experiments/README.md).

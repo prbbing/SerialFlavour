@@ -56,7 +56,7 @@ def test_invalid_scheduler_is_rejected(options):
 
 
 def test_all_runtime_experiments_resolve_scheduler_defaults():
-    for path in Path("configs/post_refine/experiments").rglob("*.json"):
+    for path in Path("configs/experiments").rglob("*.json"):
         study = load_study_config(path)
         upstream = upstream_values(study, study.seeds[0], stage="upstream")
         assert upstream["lr_scheduler"]["patience"] == 8

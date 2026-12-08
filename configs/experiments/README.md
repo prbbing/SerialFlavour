@@ -1,6 +1,6 @@
 # Experiment examples
 
-Both examples use the same [training launcher](../../../scripts/run_post_refine_experiment.sh)
+Both examples use the same [training launcher](../../scripts/run_post_refine_experiment.sh)
 and 3M ATLAS JetSet jets. They share 300,000 validation jets between the two
 stages within each experiment and keep 600,000 jets for held-out evaluation.
 

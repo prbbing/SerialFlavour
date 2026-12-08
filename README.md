@@ -35,7 +35,7 @@ DNN-ori-pair train on a subset of 525,000 jets selected by event from the
 same pool. The launcher builds the subset directly from JetSet.
 
 ```bash
-export POST_REFINE_EXPERIMENT_CONFIG=configs/post_refine/experiments/3m_full_upstream_25_percent_reuse.json
+export POST_REFINE_EXPERIMENT_CONFIG=configs/experiments/3m_full_upstream_25_percent_reuse.json
 bash scripts/run_post_refine_experiment.sh --dry-run
 bash scripts/run_post_refine_experiment.sh
 ```
@@ -55,8 +55,8 @@ The experiment name matches its configuration filename without `.json`.
 If omitted, the run root defaults to `local/runs/` and the JetSet path
 defaults to `local/data/mc-flavtag-ttbar-medium.h5` in the repository.
 
-The [experiment configs](configs/post_refine/experiments/README.md) share
-the data, Transformer, and [refiner settings](configs/post_refine/downstream/refiners_default.json).
+The [experiment configs](configs/experiments/README.md) share
+the data, Transformer, and [refiner settings](configs/downstream/refiners_default.json).
 The five refiner names are DNN-embed, DNN-origin, DNN-pair, DNN-ori-pair, and DNN-graph.
 
 ## Reproduce the manuscript figures

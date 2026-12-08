@@ -19,7 +19,7 @@ esac
 
 cd "$(dirname "$0")/.."
 python_bin=${PYTHON:-python}
-config=${POST_REFINE_EXPERIMENT_CONFIG:-configs/post_refine/experiments/3m_75_25_disjoint_allocation.json}
+config=${POST_REFINE_EXPERIMENT_CONFIG:-configs/experiments/3m_75_25_disjoint_allocation.json}
 read -r -a gpu_slots <<< "${GPU_SLOTS:-0}"
 if (("${#gpu_slots[@]}" == 0)); then
     echo "GPU_SLOTS must contain at least one numeric GPU ID." >&2

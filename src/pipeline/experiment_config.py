@@ -19,7 +19,7 @@ from src.pipeline.data import SPLIT_NAMES, write_json_atomic
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-EXPERIMENT_CONFIG_DIR = REPO_ROOT / "configs/post_refine/experiments"
+EXPERIMENT_CONFIG_DIR = REPO_ROOT / "configs/experiments"
 DEFAULT_EXPERIMENT_CONFIG = EXPERIMENT_CONFIG_DIR / "3m_75_25_disjoint_allocation.json"
 COMPONENT_KEYS = {
     "data": {"data"},
