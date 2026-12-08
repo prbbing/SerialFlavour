@@ -40,9 +40,10 @@ python -m pip install -r requirements.txt
 python tests/test_checkpoint_evaluation.py
 ```
 
-This runs the 3M disjoint 75/25 Transformer, DNN-embed, and DNN-graph using
-seed 1 for both stages. To evaluate the reuse Transformer, DNN-embed, and
-DNN-ori-pair, run the same command with
+The example runs the 3M disjoint 75/25 Transformer and all five configured
+refiners. It pairs upstream seeds 1 and 2 with downstream seeds 1 and 2 so
+that both levels of seed aggregation can run. To evaluate the reuse
+configuration and its two refiners, run the same command with
 `--experiment 3m_full_upstream_25_percent_reuse`.
 
 The [bundled Y-test sample](../tests/jetset_y_test.h5) contains 256 jets drawn
@@ -50,8 +51,9 @@ from the original held-out split shared by both allocations. It includes the
 input normalization statistics from the corresponding upstream training
 splits. The example uses CPU and the included files.
 
-The command prints the results path after writing predictions, metrics, and
-plots to `local/runs/results/post_refine/<experiment>_y_test_sample/evaluation/`.
+The command prints the results path after writing predictions, jet and
+auxiliary metrics, plots, and seed-averaged rejection comparisons to
+`local/runs/results/post_refine/<experiment>_jetset_y_test/evaluation/`.
 Set `POST_REFINE_RUN_ROOT` to choose a different run root. The reported
 metrics describe the 256-jet sample.
 
