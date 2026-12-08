@@ -178,7 +178,9 @@ def prepare_data():
                      'b_c_70': 'b_vs_c_at_b70_rejection',
                      'c_light_30': 'c_vs_light_at_c30_rejection',
                      'c_b_30': 'c_vs_b_at_c30_rejection'}
-    for model in ('122K', '142K', '164K', '188K'):
+    # Parameter counts from the four archived Transformer width runs.
+    parameter_counts = {'122K': 122077, '142K': 142421, '164K': 164333, '188K': 187813}
+    for model, parameters in parameter_counts.items():
         width = int(model[:-1])
         wp_rows = summary['per_seed'][model]
         b_rows = [r for r in b85['rows'] if str(r['model']) == str(width)]
@@ -188,11 +190,6 @@ def prepare_data():
         for seed in SEEDS:
             for metric, cell in [('b_vs_light_at_b70_rejection', 'light_b70'), ('b_vs_c_at_b70_rejection', 'c_b70')]:
                 np.testing.assert_allclose(wp_index[seed][metric], b_index[seed][cell]['rejection'], rtol=1e-12)
-        config_source = REPO/f'configs/parallel_refine/experiments/upstream_model_complexity/experiment2_v2_p{142 if width == 122 else width}k_n3m_a100_b000.json'
-        config = read_json(config_source)['experiment']['markers']['variables']
-        assert config['total_dataset_jets'] == 3000000 and config['a_fraction_percent'] == 100 and config['b_fraction_percent'] == 0
-        parameters = config['baseline_parallel_parameters'] if width == 122 else config['parallel_parameters']
-        sources.append(config_source)
         for key, _ in WORKING_POINTS:
             if key in ('b_light_85', 'b_c_85'):
                 cell_name = 'light_b85' if key == 'b_light_85' else 'c_b85'

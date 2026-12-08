@@ -16,6 +16,7 @@ from src.lr_scheduler import resolve_lr_scheduler
 REQUIRED_SPLITS = ("a_train", "a_val", "b_train", "b_val", "y_test")
 COMPONENT_CONFIG_VERSION = "parallel_refine_component_refs_v3"
 EXPERIMENT_CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs/parallel_refine/experiments"
+DEFAULT_EXPERIMENT_CONFIG = EXPERIMENT_CONFIG_DIR / "disjoint_75_25.json"
 COMPONENT_KEYS = {
     "data": {"data"},
     "parallel": {"parallel"},
@@ -37,13 +38,6 @@ RECIPE_MODEL_KIND = {
     GRAPH_RECIPE: "graph_dnn",
 }
 EXPERIMENT_MANIFEST_VERSION = "parallel_refine_experiment_manifest_v2"
-
-
-def allocation_config_path(total_m: int, a_percent: int) -> Path:
-    """Find the 3M Results or 1M/5M Appendix disjoint-allocation config."""
-    section = "training_data_allocation" if total_m == 3 else "data_size_scaling"
-    filename = f"experiment1_ex_v2_p122k_n{total_m}m_a{a_percent:03d}_b{100-a_percent:03d}.json"
-    return EXPERIMENT_CONFIG_DIR / section / filename
 
 
 def recipe_model_kind(recipe: str) -> str:
@@ -143,12 +137,6 @@ class StudyConfig:
         return self.study_name
 
     @property
-    def upstream_experiment_name(self) -> str:
-        """Name owning frozen Parallel checkpoints and feature-cache identity."""
-        return str(self.values["experiment"].get(
-            "upstream_experiment_name", self.study_name))
-
-    @property
     def experiment_markers(self) -> dict[str, Any]:
         markers = self.values["experiment"].get("markers", {})
         return {
@@ -170,43 +158,16 @@ class StudyConfig:
         return self.output_directory / "data"
 
     @property
-    def upstream_output_directory(self) -> Path:
-        experiment = self.values["experiment"]
-        return Path(experiment["output_root"]) / self.upstream_experiment_name
-
-    @property
     def parallel_output_directory(self) -> Path:
-        """Directory owning the frozen Parallel checkpoints."""
-        return self.upstream_output_directory / "parallel"
-
-    @property
-    def cache_identity_name(self) -> str:
-        return self.upstream_experiment_name
-
-    @property
-    def refiner_output_experiment_name(self) -> str:
-        """Experiment directory receiving downstream-refiner artifacts.
-
-        An extension may keep its immutable manifest under a new study name
-        while deliberately placing an added recipe beside the parent study's
-        existing refiners.
-        """
-        return str(self.values["experiment"].get(
-            "refiner_output_experiment_name", self.study_name))
-
-    @property
-    def refiner_output_directory(self) -> Path:
-        experiment = self.values["experiment"]
-        return (Path(experiment["output_root"])
-                / self.refiner_output_experiment_name)
+        return self.output_directory / "parallel"
 
     @property
     def refiner_results_directory(self) -> Path:
-        return self.refiner_output_directory / "refiner"
+        return self.output_directory / "refiner"
 
     @property
     def evaluation_results_directory(self) -> Path:
-        return self.refiner_output_directory / "evaluation"
+        return self.output_directory / "evaluation"
 
     @property
     def downstream_seeds(self) -> tuple[int, ...]:
@@ -320,7 +281,7 @@ def runtime_path(path: str) -> str:
     return path
 
 
-def load_study_config(path: str | Path, *, relocate_paths: bool = True) -> StudyConfig:
+def load_study_config(path: str | Path) -> StudyConfig:
     source = Path(path).resolve()
     raw = json.loads(source.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
@@ -343,24 +304,15 @@ def load_study_config(path: str | Path, *, relocate_paths: bool = True) -> Study
             or Path(name).name != name
             or name in {".", ".."}):
         raise ValueError("experiment.name must be a safe directory name")
-        if not isinstance(experiment.get("output_root"), str) or not experiment[
-                "output_root"]:
-            raise ValueError("experiment.output_root must be a non-empty path")
-        upstream_name = experiment.get("upstream_experiment_name")
-        if upstream_name is not None and (
-                not isinstance(upstream_name, str)
-                or not upstream_name
-                or Path(upstream_name).name != upstream_name
-                or upstream_name in {".", ".."}):
-            raise ValueError(
-                "experiment.upstream_experiment_name must be a safe directory name")
+    if not isinstance(experiment.get("output_root"), str) or not experiment["output_root"]:
+        raise ValueError("experiment.output_root must be a non-empty path")
     markers = experiment.get("markers", {})
     if not isinstance(markers, dict):
         raise ValueError("experiment.markers must be an object")
-        if set(markers) - {"label", "tags", "comparison_group", "variables"}:
-            raise ValueError(
-                "experiment.markers may only define label, tags, comparison_group, "
-                "and variables")
+    if set(markers) - {"label", "tags", "comparison_group", "variables"}:
+        raise ValueError(
+            "experiment.markers may only define label, tags, comparison_group, "
+            "and variables")
     for key in ("label", "comparison_group"):
         value = markers.get(key)
         if value is not None and (not isinstance(value, str) or not value.strip()):
@@ -388,6 +340,12 @@ def load_study_config(path: str | Path, *, relocate_paths: bool = True) -> Study
             continue
         _require_positive_int(sizes, split)
     _require_nonnegative_int(sizes, "b_train")
+    if "reuse_seed" in values["data"]:
+        seed = values["data"]["reuse_seed"]
+        if type(seed) is not int or seed < 0:
+            raise ValueError("data.reuse_seed must be a non-negative integer")
+        if not 0 < sizes["b_train"] <= sizes["a_train"]:
+            raise ValueError("Data reuse requires 0 < b_train <= a_train")
     shared_validation = values["data"].get("shared_validation", False)
     if not isinstance(shared_validation, bool):
         raise ValueError("data.shared_validation must be a boolean")
@@ -398,10 +356,6 @@ def load_study_config(path: str | Path, *, relocate_paths: bool = True) -> Study
     for key in ("train_file", "split_dir", "processed_cache_dir"):
         if not isinstance(values["data"].get(key), str) or not values["data"][key]:
             raise ValueError(f"data.{key} must be a non-empty path")
-    if "y_test_reference_split_dir" in values["data"]:
-        reference = values["data"]["y_test_reference_split_dir"]
-        if not isinstance(reference, str) or not reference:
-            raise ValueError("data.y_test_reference_split_dir must be a non-empty path")
     _require_positive_int(values["data"], "top_k")
     jet_fields = values["data"].get("jet_fields")
     if (
@@ -735,17 +689,14 @@ def load_study_config(path: str | Path, *, relocate_paths: bool = True) -> Study
             if configured_loss is not None and configured_loss != loss:
                 raise ValueError(f"refiners.{kind}.loss must match the upstream jet objective")
             values["refiners"][kind]["loss"] = loss
-    if relocate_paths:
-        for section, keys in (
-            (experiment, ("output_root",)),
-            (values["data"], ("train_file", "split_dir", "processed_cache_dir",
-                              "y_test_reference_split_dir")),
-            (values["data"].get("refiner_train_selection", {}), ("parent_split_dir", "file")),
-            (values["feature_cache"], ("root", "graph_root")),
-        ):
-            for key in keys:
-                if isinstance(section, dict) and isinstance(section.get(key), str):
-                    section[key] = runtime_path(section[key])
+    for section, keys in (
+        (experiment, ("output_root",)),
+        (values["data"], ("train_file", "split_dir", "processed_cache_dir")),
+        (values["feature_cache"], ("root", "graph_root")),
+    ):
+        for key in keys:
+            if isinstance(section.get(key), str):
+                section[key] = runtime_path(section[key])
     return StudyConfig(source, values, tuple(runs))
 
 
@@ -788,8 +739,8 @@ def parallel_values(study: StudyConfig, run: SeedRun, *, stage: str) -> dict[str
         "shared_validation": data.get("shared_validation", False),
         **data["sizes"],
     })
-    if "y_test_reference_split_dir" in data:
-        values["y_test_reference_split_dir"] = data["y_test_reference_split_dir"]
+    if "reuse_seed" in data:
+        values["reuse_seed"] = data["reuse_seed"]
     values.update(parallel.get("model", {}))
     values.update(parallel.get("training", {}))
     tensorboard = parallel.get("training", {}).get("tensorboard", {})
@@ -854,8 +805,8 @@ def write_experiment_manifest(study: StudyConfig) -> Path:
     payload = {
         "version": EXPERIMENT_MANIFEST_VERSION,
         "study_name": study.study_name,
-        "upstream_experiment_name": study.upstream_experiment_name,
-        "refiner_output_experiment_name": study.refiner_output_experiment_name,
+        "upstream_experiment_name": study.study_name,
+        "refiner_output_experiment_name": study.study_name,
         "experiment_markers": study.experiment_markers,
         "experiment_config": str(study.path),
         "experiment_config_sha256": study.source_sha256,

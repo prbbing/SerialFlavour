@@ -1,91 +1,61 @@
 # SerialFlavour
 
-SerialFlavour studies post-hoc refinement of multi-task jet flavour tagging on ATLAS Open Data. It asks whether lightweight downstream classifiers can improve on a GN2-inspired Transformer by using its learned representations and auxiliary predictions about track origins and shared vertices. The experiments compare embedding-only, auxiliary-feature, and graph-based refiners across training-data sizes, upstream/downstream allocations, and tagging working points.
+SerialFlavour trains a GN2-inspired Transformer on ATLAS Open Data, freezes
+it, then trains lightweight jet-flavour refiners using its embeddings and
+auxiliary predictions. Both stages are evaluated on held-out jets.
 
-## Pipeline
-
-![Two-stage jet flavour tagging workflow with a frozen upstream Transformer and downstream refiners](plots/figure/pipeline.png)
-
-1. **Train the upstream Transformer.** A GN2-inspired Transformer learns a shared representation from jet and track features. It is trained jointly to classify jet flavour, predict each track's origin, and predict whether two tracks come from the same vertex.
-2. **Freeze the Transformer and train the refiners.** The selected upstream checkpoint produces fixed inputs for downstream training. The tabular refiners use the pooled jet embedding, with optional features derived from track-origin and track-pair predictions. The graph refiner uses frozen track embeddings as nodes and predicted pair probabilities as edge weights. All refiners train on jet-flavour labels.
-3. **Evaluate both stages on held-out jets.** The standard allocation scan uses disjoint upstream and downstream training partitions. The Transformer and refiners are evaluated on the same held-out Y-test sample within each configuration, comparing background rejection at fixed tagging efficiencies.
-
-## Reproduce the bundled figures
-
-Install the plotting dependencies, verify the prepared inputs, and render to a
-separate directory. The bundled data contain the numerical results needed for
-this step.
-
-```bash
-python -m pip install numpy pandas matplotlib
-python plots/scripts/reproduce_figures.py --check
-python plots/scripts/reproduce_figures.py --output-dir rendered
-```
-
-The [plotting guide](plots/README.md) maps the figures and their source data to
-the experiments, model recipes, and renderers.
+![Two-stage jet flavour tagging workflow](plots/figure/pipeline.png)
 
 ## Run a training experiment
 
-Install the dependencies with Python 3.11 or later from the repository root.
-Use Bash and a CUDA-enabled PyTorch environment for the GPU launchers. Download
-`mc-flavtag-ttbar-medium.h5` from the [CERN Open Data record for ATLAS JetSet](https://opendata.cern.ch/record/atlas-93940).
+From the repository root, use Python 3.11 or later, Bash, and a CUDA-enabled
+PyTorch environment. Download `mc-flavtag-ttbar-medium.h5` from the
+[CERN Open Data record for ATLAS JetSet](https://opendata.cern.ch/record/atlas-93940).
 
 ```bash
 python -m pip install -r requirements.txt
 export SERIALFLAVOUR_JETSET=/absolute/path/to/mc-flavtag-ttbar-medium.h5
 export SERIALFLAVOUR_RUN_ROOT=/absolute/path/to/serialflavour-runs
-mkdir -p "$SERIALFLAVOUR_RUN_ROOT"
-
-# List the configuration, resolved paths, seeds, recipes and GPU slots.
-GPU_SLOTS="0 1 1 2 2" bash scripts/run_parallel_refine_experiment.sh --dry-run
-
-# Choose GPU slots for your machine, then run the same command without --dry-run.
-GPU_SLOTS="0 1 1 2 2" bash scripts/run_parallel_refine_experiment.sh
 ```
 
-The [3M-jet, 75/25 configuration](configs/parallel_refine/experiments/training_data_allocation/experiment1_ex_v2_p122k_n3m_a075_b025.json)
-is the default. Select another experiment with `PARALLEL_REFINE_CONFIG`.
-`GPU_SLOTS` is a space-separated list of physical devices, repeated across seed
-assignments as needed. The [production launchers](scripts/production/) have
-their own `GPU_POOL` or `--gpus` controls and support dry runs. The published
-JSON files retain the run parameters and the original experiment identities.
-`SERIALFLAVOUR_JETSET` and `SERIALFLAVOUR_RUN_ROOT` resolve the original storage
-paths at launch time, including split references, selection files, cache roots
-and outputs. Reuse the same environment variables across stages of a campaign.
-Use a fresh run root when starting with the release configurations so the
-experiment manifests describe the recipe lists and settings for that run.
+### Disjoint 75/25 allocation
 
-The end-to-end launcher prepares the data, trains the Transformer and
-the five default refiners, and evaluates both stages on the held-out Y-test
-sample. The example has 1,575,000 A-train jets, 525,000 B-train jets, 300,000 shared
-validation jets, and 600,000 Y-test jets. The fixed 100/0 and
-allocation-matched reuse studies have separate launchers in the
-[experiment-to-figure map](plots/README.md#figure-inputs-and-experiment-families).
+The default example uses 3M jets. It trains the Transformer on 1,575,000 jets
+and the five refiners on 525,000 separate jets.
 
-## Experiment configurations
+```bash
+bash scripts/run_parallel_refine_experiment.sh --dry-run
+bash scripts/run_parallel_refine_experiment.sh
+```
 
-The [experiment index](configs/parallel_refine/experiments/README.md) follows
-the Results, Discussion, and Appendix sections. It links to the configuration
-directories and launchers for the manuscript and the full figure collection.
+### Reuse 25% of the upstream training pool
 
-Use `DNN-embed`, `DNN-origin`, `DNN-pair`, `DNN-ori-pair`, and `DNN-graph`
-in `refiners.recipes` and with `--recipe`.
+The Transformer trains on all 2,100,000 training jets. DNN-embed and
+DNN-ori-pair train on a subset of 525,000 jets selected by event from the
+same pool. The launcher builds the subset directly from JetSet.
 
-The same refiner names appear in configuration, command-line arguments,
-checkpoint metadata, and output directories. For example, DNN-embed
-checkpoints are written under `refiner/<seed>/DNN-embed/` and their evaluation
-artifacts under `evaluation/<seed>/DNN-embed/`.
+```bash
+export PARALLEL_REFINE_CONFIG=configs/parallel_refine/experiments/reuse_25.json
+bash scripts/run_parallel_refine_experiment.sh --dry-run
+bash scripts/run_parallel_refine_experiment.sh
+```
 
-The [figure notebook](plots/paper_figures.ipynb) displays a selection of seven bundled figures. Use the batch rendering command above for the full figure collection and its vector panels and legends.
+`GPU_SLOTS` defaults to GPU 0. Set `GPU_SLOTS="0 1"` to run two jobs in parallel,
+one per listed slot. The launcher prepares the splits, trains the Transformer
+and refiners, evaluates both stages on the same Y-test sample within the
+experiment, and aggregates the seed results.
 
-## Repository layout and outputs
+Each experiment writes `data/`, `parallel/`, `refiner/`, and `evaluation/`
+under `$SERIALFLAVOUR_RUN_ROOT/results/parallel_refine/<experiment.name>/`.
+Use a fresh run root for these example configurations. Logs are written
+under `logs/parallel_refine/<experiment.name>/`.
 
-| Path | Contents |
-| --- | --- |
-| [`src/`](src/) | Transformer, refiner models, data processing, and evaluation |
-| [`scripts/`](scripts/) | Training and evaluation entry points, including [production launchers](scripts/production/) |
-| [`configs/parallel_refine/`](configs/parallel_refine/) | Reusable components and experiment configurations |
-| [`plots/`](plots/) | Current paper PNGs, vector panels and legends, prepared plotting data, and drawing scripts |
+The [experiment configs](configs/parallel_refine/experiments/README.md) share
+the data, Transformer, and [refiner settings](configs/parallel_refine/refiner/dnn_default.json).
+The five refiner names are DNN-embed, DNN-origin, DNN-pair, DNN-ori-pair, and DNN-graph.
 
-For the example run, the launcher writes data manifests, upstream checkpoints, refiner checkpoints, and Y-test results under `<output_root>/<experiment.name>/`, in `data/`, `parallel/`, `refiner/`, and `evaluation/`, respectively. Launcher logs are written to `logs/parallel_refine/<experiment.name>/`.
+## Plot example results
+
+Open [the figure notebook](plots/paper_figures.ipynb) to view examples using
+the bundled results. See the [plotting guide](plots/README.md) for the
+prepared numerical data and standalone rendering commands.

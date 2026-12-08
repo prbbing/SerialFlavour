@@ -108,7 +108,7 @@ local/
 .track_cache/
 tests/*
 !tests/test_lr_scheduler.py
-!tests/test_ex_v2_refine_production.py
+!tests/test_experiments.py
 tmp/
 
 # Reports created when rendering the bundled figure inputs in place.

@@ -14,7 +14,6 @@ from typing import Any
 import numpy as np
 import torch
 
-from src.parallel_refine.cache_workspace import feature_cache_path
 from src.parallel_refine.config import (
     FEATURE_RECIPES, GRAPH_RECIPE, SeedRun, StudyConfig,
     active_parallel_config)
@@ -118,8 +117,7 @@ def cache_directory(
     identity = (
         f"{FEATURE_SCHEMA_VERSION}_{sha256_file(checkpoint)[:12]}_"
         f"{split_index_sha256[:12]}")
-    return feature_cache_path(study.cache["root"], study.study_name,
-                              Path(run.output_name) / split / identity)
+    return Path(study.cache["root"]) / run.output_name / split / identity
 
 
 @dataclass(frozen=True)
@@ -354,7 +352,7 @@ def load_frozen_cache(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     expected = {
         "version": FEATURE_SCHEMA_VERSION,
-        "study_name": study.cache_identity_name,
+        "study_name": study.study_name,
         "parallel_seed": run.seed,
         "parallel_output_name": run.output_name,
         "split": split,
@@ -395,7 +393,7 @@ def _frozen_metadata(
         feature_names, feature_groups):
     return {
         "version": FEATURE_SCHEMA_VERSION,
-        "study_name": study.cache_identity_name,
+        "study_name": study.study_name,
         "experiment_config": str(study.path),
         "experiment_config_sha256": study.source_sha256,
         "experiment_markers": study.experiment_markers,
@@ -424,7 +422,7 @@ def _graph_metadata(
         version, study, run, split, checkpoint, split_hash, active_config, raw):
     return {
         "version": version,
-        "study_name": study.cache_identity_name,
+        "study_name": study.study_name,
         "parallel_seed": run.seed,
         "parallel_output_name": run.output_name,
         "split": split,

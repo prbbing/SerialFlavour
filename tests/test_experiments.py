@@ -1,0 +1,160 @@
+"""Check the public refiner recipes and experiment data splits."""
+
+import json
+from types import SimpleNamespace
+
+import h5py
+import numpy as np
+import pytest
+import torch
+
+from scripts import prepare_data
+from src.parallel_refine.cache import FrozenFeatureCache, build_feature_table
+from src.parallel_refine.config import (
+    DEFAULT_EXPERIMENT_CONFIG, EXPERIMENT_CONFIG_DIR, RECIPE_MODEL_KIND,
+    active_parallel_config, load_study_config)
+from src.parallel_refine.graph_cache import _GraphWriter, _load_graph_arrays
+from src.parallel_refine.graph_refiner import (
+    GraphDNNRefiner, create_graph_loader, graph_batch_inputs, resolve_graph_config)
+
+
+PAPER_RECIPES = ("DNN-embed", "DNN-origin", "DNN-pair", "DNN-ori-pair", "DNN-graph")
+
+
+def test_paper_refiner_features_and_graph_architecture():
+    embeddings = torch.ones(1, 2, 48)
+    table = build_feature_table({
+        "track_mask": torch.ones(1, 2, dtype=torch.bool),
+        "flavour_probs": torch.full((1, 3), 1 / 3),
+        "track_embedding": embeddings,
+        "pool_attention": torch.full((1, 2, 1), 0.5),
+        "pooled_embedding": embeddings.mean(dim=1),
+        "origin_probs": torch.full((1, 2, 8), 1 / 8),
+        "pair_probs": torch.full((1, 2, 2), 0.5),
+    })
+    cache = FrozenFeatureCache(
+        directory=None, features=table.values.numpy(), labels=np.array([0]),
+        source_index=np.array([10]), event_number=np.array([1]),
+        manifest={"feature_names": table.names, "groups": table.groups},
+    )
+    pooled = [f"pooled_{index}" for index in range(48)]
+    origin = [f"origin_attention_{index}" for index in range(8)]
+    pair = [f"pair_weighted_embedding_{index}" for index in range(48)]
+    statistics = ["pair_match_mean", "pair_match_max", "pair_match_sum"]
+    assert list(RECIPE_MODEL_KIND) == list(PAPER_RECIPES)
+    assert cache.recipe_names("DNN-embed") == pooled
+    assert cache.recipe_names("DNN-origin") == pooled + origin
+    assert cache.recipe_names("DNN-pair") == pooled + pair + statistics
+    assert cache.recipe_names("DNN-ori-pair") == pooled + origin + pair + statistics
+    assert cache.recipe_names("DNN-graph") == pooled + origin + statistics
+
+    study = load_study_config(DEFAULT_EXPERIMENT_CONFIG)
+    assert tuple(study.refiners["recipes"]) == PAPER_RECIPES
+    graph = SimpleNamespace(
+        track_embedding=embeddings.numpy(), track_mask=np.ones((1, 2), dtype=bool),
+        pair_probs=np.full((1, 2, 2), 0.5, dtype=np.float32),
+        labels=cache.labels, source_index=cache.source_index, event_number=cache.event_number,
+    )
+    graph_config = resolve_graph_config(study.refiners["graph"], graph)
+    assert (graph_config["num_layers"], graph_config["hidden_dim"]) == (1, 48)
+    columns = cache.recipe_columns("DNN-graph")
+    width = len(columns)
+    model = GraphDNNRefiner(width, 48, graph_config, np.zeros(width), np.ones(width))
+    assert model.classifier[0].in_features == 107
+    assert sum(parameter.numel() for parameter in model.parameters()) == 40_867
+
+    loader = create_graph_loader(cache, graph, columns, batch_size=1,
+                                 shuffle=False, num_workers=0, seed=1)
+    inputs, labels = graph_batch_inputs(next(iter(loader)))
+    torch.testing.assert_close(inputs[1], embeddings)
+    assert labels.tolist() == [0]
+    assert model(*inputs).shape == (1, 3)
+
+
+def test_pair_graph_cache_loads_with_or_without_legacy_extra_arrays(tmp_path):
+    writer = _GraphWriter(tmp_path, length=1, tracks=2, embedding_dim=48, dtype="float32")
+    writer.write(
+        pair_probs=np.full((1, 2, 2), 0.5), track_mask=np.ones((1, 2), dtype=bool),
+        track_embedding=np.zeros((1, 2, 48)), labels=np.array([0]),
+        source_index=np.array([10]), event_number=np.array([1]))
+    writer.finalize({})
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert "origin_probs" not in manifest["arrays"]
+    np.testing.assert_array_equal(_load_graph_arrays(tmp_path, manifest).source_index, [10])
+    manifest["arrays"]["origin_probs"] = {"file": "unused.npy"}
+    np.testing.assert_array_equal(_load_graph_arrays(tmp_path, manifest).source_index, [10])
+
+
+def test_two_public_configs():
+    paths = {path.name for path in EXPERIMENT_CONFIG_DIR.glob("**/*.json")}
+    assert paths == {"disjoint_75_25.json", "reuse_25.json"}
+    disjoint = load_study_config(DEFAULT_EXPERIMENT_CONFIG)
+    reuse = load_study_config(EXPERIMENT_CONFIG_DIR / "reuse_25.json")
+    assert disjoint.data["sizes"]["a_train"] == 1_575_000
+    assert reuse.data["sizes"]["a_train"] == 2_100_000
+    assert reuse.data["sizes"]["b_train"] == disjoint.data["sizes"]["b_train"] == 525_000
+    assert "reuse_seed" not in disjoint.data
+    assert reuse.data["reuse_seed"] == 42
+    assert reuse.refiners["recipes"] == ["DNN-embed", "DNN-ori-pair"]
+    assert reuse.data["processed_cache_dir"] != disjoint.data["processed_cache_dir"]
+
+
+@pytest.mark.parametrize("reuse", [False, True], ids=["disjoint", "reuse"])
+def test_prepare_data_builds_event_safe_splits(tmp_path, reuse):
+    from src.parallel_refine.splits import build_split_indices, load_split_bundle
+
+    source = EXPERIMENT_CONFIG_DIR / ("reuse_25.json" if reuse else "disjoint_75_25.json")
+    raw = json.loads(source.read_text(encoding="utf-8"))
+    raw["components"] = {
+        key: str((source.parent / value).resolve())
+        for key, value in raw["components"].items()
+    }
+    raw["experiment"]["output_root"] = str(tmp_path / "outputs")
+    data_path = tmp_path / "jets.h5"
+    split_path = tmp_path / "split"
+    raw["overrides"]["data"].update(
+        train_file=str(data_path), split_dir=str(split_path),
+        sizes=dict(a_train=32 if reuse else 24, a_val=8, b_train=8, b_val=8, y_test=8),
+    )
+    config_path = tmp_path / "experiment.json"
+    config_path.write_text(json.dumps(raw), encoding="utf-8")
+
+    # Each candidate event contributes the complete 1:1:2 flavour group.
+    events = np.repeat(np.arange(40), 4)
+    flavours = np.tile([5, 4, 0, 0], 40)
+    # Include events with one jet so the whole-event subset can have any size.
+    events = np.concatenate([events, np.arange(40, 200)])
+    flavours = np.concatenate([flavours, np.tile([5, 4, 0, 0], 40)])
+    jet_pt = np.full(len(events), 50.0)
+    jet_eta = np.zeros(len(events))
+    with h5py.File(data_path, "w") as handle:
+        jets = handle.create_group("jets")
+        jets["eventNumber"] = events
+        jets["HadronConeExclTruthLabelID"] = flavours
+        jets["pt_btagJes"] = jet_pt
+        jets["eta_btagJes"] = jet_eta
+
+    assert prepare_data.main(["--config", str(config_path)]) == 0
+    study = load_study_config(config_path)
+    config = active_parallel_config(study, study.seeds[0])
+    bundle = load_split_bundle(split_path, config=config)
+    assert len(bundle.b_train) == 8
+    overlaps = bundle.summary["overlaps"]
+    for holdout in ("b_val", "y_test"):
+        assert overlaps[f"b_train_{holdout}"] == {"jet_overlap": 0, "event_overlap": 0}
+    np.testing.assert_array_equal(bundle.a_val, bundle.b_val)
+
+    if reuse:
+        assert bundle.summary["request"]["reuse_seed"] == 42
+        assert len(np.intersect1d(bundle.a_train, bundle.b_train)) == 8
+        from_upstream_events = np.isin(events[bundle.a_train], events[bundle.b_train])
+        np.testing.assert_array_equal(bundle.a_train[from_upstream_events], bundle.b_train)
+        # B selection does not change the full-pool Transformer or its holdouts.
+        del config.reuse_seed
+        config.b_train = 0
+        upstream = build_split_indices(config, flavours, events, jet_pt, jet_eta)
+        for name in ("a_train", "a_val", "b_val", "y_test"):
+            np.testing.assert_array_equal(bundle.arrays[name], upstream.arrays[name])
+    else:
+        assert overlaps["a_train_b_train"] == {"jet_overlap": 0, "event_overlap": 0}
+    assert prepare_data.main(["--config", str(config_path)]) == 0

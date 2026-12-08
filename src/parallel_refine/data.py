@@ -90,8 +90,7 @@ def _publish_processed_cache(
 
     The manifest is the commit marker. Field file names include a unique
     generation token, so a forced rebuild never exposes a mixed old/new cache
-    to a concurrent reader. The experiment runner prunes superseded
-    generations after successful evaluation and aggregation.
+    to a concurrent reader.
     """
     generation = f"{os.getpid()}_{uuid.uuid4().hex}"
     published = []

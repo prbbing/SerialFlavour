@@ -9,11 +9,11 @@ import pytest
 import torch
 
 from src.parallel_refine.config import (
-    allocation_config_path, load_study_config, write_experiment_manifest)
+    DEFAULT_EXPERIMENT_CONFIG, load_study_config, write_experiment_manifest)
 
 
 def _experiment(tmp_path, **overrides):
-    original = allocation_config_path(3, 75)
+    original = DEFAULT_EXPERIMENT_CONFIG
     source = json.loads(original.read_text())
     source["components"] = {
         kind: str((original.parent / reference).resolve())
@@ -172,7 +172,7 @@ def test_tabular_cli_defaults_to_tabular_recipes(monkeypatch, tmp_path):
 
 
 def test_refiner_artifact_directories_use_recipe_names():
-    study = load_study_config(allocation_config_path(3, 75))
+    study = load_study_config(DEFAULT_EXPERIMENT_CONFIG)
     run = study.seeds[0]
     for name in study.refiners["recipes"]:
         assert study.refiner_directory(run, name, 1).relative_to(

@@ -20,35 +20,19 @@ shared four-panel layout when rendered by the batch command.
 The plotted values come from the prepared files and the published images
 remain in `figure/`.
 
-## Figure inputs and experiment families
+## Figure inputs
 
-The [catalog](data/prepared/catalog.json) records the prepared JSON file, its
-checksum, and the source inputs used by each plot. Prepared JSON files use LF
-newlines for the catalog checksums. Source paths and hashes retain the
-identities of the recorded inputs. Render reports are generated with the
-figures. Figure variants share data
-and training configurations where appropriate. The
-[batch renderer](scripts/reproduce_figures.py) maps the image filenames to their
-individual rendering commands, and [the panel exporter](scripts/export_paper_panels.py)
-maps the vector panel folders to the same plotting functions.
+The [catalog](data/prepared/catalog.json) records the numerical input and
+original sources for each plot. The [batch renderer](scripts/reproduce_figures.py)
+maps image filenames to their drawing commands. For new training runs, see the
+[two training examples](../configs/parallel_refine/experiments/README.md).
+The prepared results include historical comparisons across allocations, dataset
+sizes, auxiliary-loss weights, and model sizes.
 
-| Outputs | Data and experiment |
-| --- | --- |
-| Allocation scans at 1M, 3M and 5M, including six working points and extended disjoint allocations | Prepared `wp_rejection_summary_*` and `wp_rejection_3m_width_scan_6wp_100_0_to_5_95.json`. Use the [3M allocation configs](../configs/parallel_refine/experiments/training_data_allocation/) or [1M/5M scaling configs](../configs/parallel_refine/experiments/data_size_scaling/), the [base sweep](../scripts/production/allocation_sweep.sh) and the [disjoint extension](../scripts/production/extend_allocations.py) for 3M or `--total-m 1 5`. The latter use each size’s 50/50 Y-test reference. |
-| 3M 75/25 rejection and secondary-vertex studies | Prepared `p122_a075_b025_n3m_rejection_*` and `discriminant_*`. Use the [default 3M 75/25 run](../README.md#run-a-training-experiment), which trains the refiner comparison in one run. |
-| Matched-allocation reuse, including the split-upstream variant | Prepared `wp_rejection_3m_width_scan_3wp_light_training_reuse_embed_ori_ver*`. Use the [reuse configs](../configs/parallel_refine/experiments/upstream_data_reuse/). The [matched-subset launcher](../scripts/production/matched_reuse.py) with `--allocation-sweep --stage all` uses A-train from the Transformer at each A/B allocation. |
-| Fixed-100/0 reuse, with full-range, light-only, six-working-point and DNN-embed variants | Prepared `wp_rejection_3m_width_scan_*training_reuse_100_0*`. Use the [reuse configs](../configs/parallel_refine/experiments/upstream_data_reuse/). First prepare the 3M 100/0 split and Transformer checkpoint. The [fixed-upstream launcher](../scripts/production/fixed_reuse.py) selects nested A-train subsets. The paper run selects DNN-embed and DNN-ori-pair at 10% intervals. Use `--step 5` to include the intermediate figure points and `--recipe` for other variants. |
-| Auxiliary-loss comparisons | Prepared `ori_pair_absolute_rejection_sorted_by_upstream*`. The [loss grid](../scripts/production/loss_grid.sh) trains the five default refiners at each weight point. |
-| Parameter-budget comparisons, including portrait and landscape layouts | [Parameter-budget data](data/prepared/light_rejection_3m_parameter_budget_bars.json) contain means, five-seed sample SDs and source hashes. The inputs are the 3M 75/25 refiner runs and 3M 100/0 [Transformer width](../configs/parallel_refine/experiments/upstream_model_complexity/) and [jet-only head](../configs/parallel_refine/experiments/downstream_model_complexity/) runs. The [capacity launcher](../scripts/production/upstream_capacity.sh) selects the jet heads with `--jet-heads`. The [budget renderer](scripts/figures/light_rejection_parameter_budget_bars.py) also accepts `--results-dir` for existing evaluation summaries. |
-| Pipeline diagram | [Vector source](data/prepared/pipeline_source.pdf) and [renderer](scripts/statistics_update/pipeline_with_pair_statistics.py). |
-
-The bundled prepared inputs are sufficient to redraw the full figure
-collection. To regenerate a payload from new evaluation results, use the
-figure script's `--prepare-only` route and keep the saved split manifests,
-Y-test predictions, and evaluation summaries under `local/results/`. Historical
-comparisons use the archived runs and checksums recorded in the catalog. Use `--data-dir` to write regenerated payloads to a
-separate directory. The [rejection scan exporter](../scripts/export_parallel_rejection.py)
-can rebuild upstream curves from saved locked-Y predictions.
+Use the bundled inputs with `--plot-only` to redraw an individual figure.
+The historical `--prepare-only` routes read the experiment results recorded
+in the catalog under `local/results/`. Use `--data-dir` to save the new payload
+to a separate directory.
 
 ## Training-time results
 
@@ -56,9 +40,6 @@ can rebuild upstream curves from saved locked-Y predictions.
 6 Transformer runs and 15 refiner runs. Group rows by stage, allocation and model
 and average `process_wall_seconds / 60` to recover the manuscript times.
 `epoch_seconds` records the sum over epochs separately.
-The [Transformer](../scripts/production/transformer_timing.py)
-and [refiner](../scripts/production/refiner_timing.py)
-launchers and their 3M configurations are in the repository.
 
 ## Refiner names
 

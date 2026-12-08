@@ -23,33 +23,23 @@ def prepare_data(results_dir=None):
     from figures.overlay_1m_5m import _select_wp
 
     root = Path(results_dir) if results_dir is not None else REPO / 'local/results/parallel_refine_e3_v2'
-    config_dir = REPO / 'configs/parallel_refine/experiments/loss_grid_scan'
-    configs = sorted(config_dir.glob('*.json'))
-    grid = set(product((.2, .5, 1., 1.5), repeat=2))
     fields = {
         'upstream_rejection': 'parallel_rejection',
         'upstream_sample_sd': 'parallel_rejection_sample_sd',
         'ori_pair_rejection': 'dnn_rejection',
         'ori_pair_sample_sd': 'dnn_rejection_sample_sd',
     }
-    sources, weights, study_rows = [], set(), []
-    for path in configs:
-        config = read_json(path)
-        losses = config['overrides']['parallel']['loss_weights']
-        weight = (losses['origin'], losses['pair'])
-        if weight not in grid or weight in weights:
-            raise ValueError(f'Unexpected loss weights in {path}')
-        weights.add(weight)
-        experiment = config['experiment']['name']
+    sources, study_rows = [], []
+    for origin, pair in product((.2, .5, 1., 1.5), repeat=2):
+        weights = f'origin{origin:.1f}_pair{pair:.1f}'.replace('.', 'p')
+        experiment = f'experiment3_p122k_n3m_a075_b025_{weights}'
         summary_path = (root / experiment / 'evaluation' / 'DNN-ori-pair'
                         / 'rejection_comparison_parallel_seed_mean.json')
         summary = read_json(summary_path)
         if 'mean over 5 Parallel seeds' not in summary['definition']['seed_aggregation']:
             raise ValueError(f'Expected a five-upstream-seed summary: {summary_path}')
-        sources.extend((path, summary_path))
-        study_rows.append((experiment, *weight, summary))
-    if weights != grid:
-        raise ValueError('Expected the complete 16-point auxiliary loss grid')
+        sources.append(summary_path)
+        study_rows.append((experiment, origin, pair, summary))
 
     panels = []
     for key, label in WORKING_POINTS:
