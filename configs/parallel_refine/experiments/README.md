@@ -6,8 +6,8 @@ stages within each experiment and keep 600,000 jets for held-out evaluation.
 
 | Config | Transformer training | Refiner training |
 | --- | --- | --- |
-| [Disjoint 75/25](disjoint_75_25.json) | 1,575,000 jets | 525,000 separate jets, all five refiners |
-| [25% reuse](reuse_25.json) | All 2,100,000 training jets | 525,000 jets from upstream training events, DNN-embed and DNN-ori-pair |
+| [3M disjoint 75/25 allocation](3m_75_25_disjoint_allocation.json) | 1,575,000 jets | 525,000 separate jets, all five refiners |
+| [3M full upstream, 25% reuse](3m_full_upstream_25_percent_reuse.json) | All 2,100,000 training jets | 525,000 jets from upstream training events, DNN-embed and DNN-ori-pair |
 
 The reuse example selects events deterministically using `data.reuse_seed`.
 The split manifest records the selected index and event hashes for both

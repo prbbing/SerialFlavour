@@ -87,9 +87,9 @@ def test_pair_graph_cache_loads_with_or_without_legacy_extra_arrays(tmp_path):
 
 def test_two_public_configs():
     paths = {path.name for path in EXPERIMENT_CONFIG_DIR.glob("**/*.json")}
-    assert paths == {"disjoint_75_25.json", "reuse_25.json"}
+    assert paths == {"3m_75_25_disjoint_allocation.json", "3m_full_upstream_25_percent_reuse.json"}
     disjoint = load_study_config(DEFAULT_EXPERIMENT_CONFIG)
-    reuse = load_study_config(EXPERIMENT_CONFIG_DIR / "reuse_25.json")
+    reuse = load_study_config(EXPERIMENT_CONFIG_DIR / "3m_full_upstream_25_percent_reuse.json")
     assert disjoint.data["sizes"]["a_train"] == 1_575_000
     assert reuse.data["sizes"]["a_train"] == 2_100_000
     assert reuse.data["sizes"]["b_train"] == disjoint.data["sizes"]["b_train"] == 525_000
@@ -103,7 +103,7 @@ def test_two_public_configs():
 def test_prepare_data_builds_event_safe_splits(tmp_path, reuse):
     from src.parallel_refine.splits import build_split_indices, load_split_bundle
 
-    source = EXPERIMENT_CONFIG_DIR / ("reuse_25.json" if reuse else "disjoint_75_25.json")
+    source = EXPERIMENT_CONFIG_DIR / ("3m_full_upstream_25_percent_reuse.json" if reuse else "3m_75_25_disjoint_allocation.json")
     raw = json.loads(source.read_text(encoding="utf-8"))
     raw["components"] = {
         key: str((source.parent / value).resolve())

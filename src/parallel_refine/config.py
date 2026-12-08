@@ -16,7 +16,7 @@ from src.lr_scheduler import resolve_lr_scheduler
 REQUIRED_SPLITS = ("a_train", "a_val", "b_train", "b_val", "y_test")
 COMPONENT_CONFIG_VERSION = "parallel_refine_component_refs_v3"
 EXPERIMENT_CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs/parallel_refine/experiments"
-DEFAULT_EXPERIMENT_CONFIG = EXPERIMENT_CONFIG_DIR / "disjoint_75_25.json"
+DEFAULT_EXPERIMENT_CONFIG = EXPERIMENT_CONFIG_DIR / "3m_75_25_disjoint_allocation.json"
 COMPONENT_KEYS = {
     "data": {"data"},
     "parallel": {"parallel"},

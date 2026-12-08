@@ -35,7 +35,7 @@ DNN-ori-pair train on a subset of 525,000 jets selected by event from the
 same pool. The launcher builds the subset directly from JetSet.
 
 ```bash
-export PARALLEL_REFINE_CONFIG=configs/parallel_refine/experiments/reuse_25.json
+export PARALLEL_REFINE_CONFIG=configs/parallel_refine/experiments/3m_full_upstream_25_percent_reuse.json
 bash scripts/run_parallel_refine_experiment.sh --dry-run
 bash scripts/run_parallel_refine_experiment.sh
 ```
