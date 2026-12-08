@@ -55,9 +55,11 @@ The experiment name matches its configuration filename without `.json`.
 If omitted, the run root defaults to `local/runs/` and the JetSet path
 defaults to `local/data/mc-flavtag-ttbar-medium.h5` in the repository.
 
-The [experiment configs](configs/experiments/README.md) share
+The [experiment configs](configs/README.md) share
 the data, Transformer, and [refiner settings](configs/downstream/refiners_default.json).
 The five refiner names are DNN-embed, DNN-origin, DNN-pair, DNN-ori-pair, and DNN-graph.
+See the [script guide](scripts/README.md) for individual stages and the
+[source guide](src/README.md) for the implementation.
 
 ## Reproduce the manuscript figures
 

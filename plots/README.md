@@ -1,37 +1,38 @@
 # Manuscript figures
 
-`figure/` contains PNG copies of the seven manuscript figures. Open
-[`paper_figures.ipynb`](paper_figures.ipynb) to reproduce the numerical plots
-and view the pipeline schematic in the order they appear in the paper.
+Open the [figure notebook](paper_figures.ipynb) to browse the seven figures
+in manuscript order. The notebook redraws the six numerical plots from the
+bundled data and displays the supplied pipeline schematic. Set
+`RENDER_FROM_DATA = False` in the notebook to display all seven supplied
+PNGs. The numerical figures can be redrawn without JetSet or model checkpoints.
 
-## Render the PNGs
+| Path | What it contains |
+| --- | --- |
+| [`figure/`](figure/) | The seven manuscript figures as PNGs, including the pipeline schematic. |
+| [`data/`](data/) | Six JSON files with the numerical values used in the plots. Allocation values are percentages, dataset sizes are in millions of jets, and `null` marks an unmeasured allocation point. |
+| [`scripts/`](scripts/) | The [PNG renderer](scripts/reproduce_figures.py), drawing functions by topic, and [shared styling](scripts/figure_style.py). The notebook uses the same renderer. |
 
-From the repository root, install NumPy and Matplotlib, then run
+## Render PNGs from the command line
+
+From the repository root, install NumPy and Matplotlib and run
 
 ```bash
 python -m pip install numpy matplotlib
 python plots/scripts/reproduce_figures.py --output-dir local/figures
 ```
 
-Use `--figure NAME` to render one PNG. `NAME` is the filename without `.png`.
-The renderer reads the included JSON data and copies the pipeline schematic
-from `figure/pipeline.png`.
+The command redraws the numerical plots and copies the pipeline schematic.
+To render a single figure, add `--figure` and its filename without
+`.png`, for example `--figure training_data_reuse`.
 
-## Figure inputs
+## Find a figure and its data
 
-| Figure | Data | Contents |
+| Figure | PNG | Plot data |
 | --- | --- | --- |
-| 1. Post-refinement pipeline | [PNG](figure/pipeline.png) | Transformer training and downstream refinement |
-| 2. Data allocation at 3M jets | [JSON](data/data_allocation_3m.json) | Rejection means, sample standard deviations, and upstream fits at six working points |
-| 3. Light-jet rejection at 75/25 | [JSON](data/light_jet_rejection_75_25.json) | Efficiency, rejection and ratios to the upstream Transformer, with sample standard deviations |
-| 4. Reuse of upstream training data | [JSON](data/training_data_reuse.json) | DNN-embed and DNN-ori-pair results for disjoint and reused downstream samples |
-| 5. Auxiliary-loss weights | [JSON](data/auxiliary_loss_weights.json) | Rejection for each of the 16 origin and pair loss-weight combinations |
-| 6. Light-jet rejection by model size | [JSON](data/light_jet_rejection_by_model_size.json) | Rejection and sample standard deviations at comparable parameter counts |
-| 7. Data allocation at 1M and 5M jets | [JSON](data/data_allocation_1m_5m.json) | Appendix allocation scans and upstream fits at six working points |
-
-The JSON files provide the numerical values used to draw the figures.
-Allocation values are percentages, and dataset sizes are in millions of jets.
-`null` marks an unmeasured point in an allocation scan.
-
-For the two end-to-end training examples, see the
-[experiment configurations](../configs/experiments/README.md).
+| 1. Post-refinement pipeline | [View](figure/pipeline.png) | |
+| 2. Data allocation at 3M jets | [View](figure/data_allocation_3m.png) | [Rejection and upstream fits at six working points](data/data_allocation_3m.json) |
+| 3. Light-jet rejection at 75/25 | [View](figure/light_jet_rejection_75_25.png) | [Efficiency, rejection, and ratios to the upstream Transformer](data/light_jet_rejection_75_25.json) |
+| 4. Reuse of upstream training data | [View](figure/training_data_reuse.png) | [DNN-embed and DNN-ori-pair results for disjoint and reused samples](data/training_data_reuse.json) |
+| 5. Auxiliary-loss weights | [View](figure/auxiliary_loss_weights.png) | [Rejection for 16 combinations of origin and pair loss weights](data/auxiliary_loss_weights.json) |
+| 6. Light-jet rejection by model size | [View](figure/light_jet_rejection_by_model_size.png) | [Rejection and sample standard deviations at comparable parameter counts](data/light_jet_rejection_by_model_size.json) |
+| 7. Data allocation at 1M and 5M jets | [View](figure/data_allocation_1m_5m.png) | [Appendix allocation scans and upstream fits at six working points](data/data_allocation_1m_5m.json) |
