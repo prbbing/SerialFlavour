@@ -1,13 +1,13 @@
 # Post-hoc refinement of multi-task jet flavour tagging with auxiliary readouts
 
-Post-refine studies how to divide a fixed sample of jets between two stages of flavour tagging and how reusing upstream training jets affects the downstream refiner.
+Can a small classifier improve an already trained jet tagger? We explore this question with a GN2-inspired Transformer that predicts jet flavour, the origins of individual tracks, and whether pairs of tracks share a decay vertex.
 
-![Two-stage jet-flavour tagging pipeline showing the frozen upstream Transformer and its inputs to the downstream refiner](plots/figure/pipeline.png)
+Once the Transformer is trained, we freeze it and train a lightweight classifier, called a refiner, to predict jet flavour. The refiner uses the jet embedding and can also draw on the Transformer's auxiliary predictions. This can improve tagging at selected operating points, even when the refiner trains on jets the Transformer has already seen.
 
-The upstream GN2-inspired Transformer jointly predicts jet flavour, track origin, and whether two tracks share a vertex. We freeze the Transformer and train lightweight refiners on its jet embedding and selected features from the auxiliary predictions. We evaluate the Transformer and refiners on the same held-out jets.
+![Two-stage jet-flavour tagging pipeline showing how the frozen Transformer feeds the downstream refiners](plots/figure/pipeline.png)
 
 ```text
-.
+Repo structure
 ├── scripts/      Experiment launcher and individual stage commands
 ├── src/          Models, training pipeline, and evaluation
 ├── configs/      Shared settings and example experiment configurations
@@ -18,9 +18,9 @@ The upstream GN2-inspired Transformer jointly predicts jet flavour, track origin
 
 ## Run a training experiment
 
-Download `mc-flavtag-ttbar-medium.h5` from the [ATLAS JetSet record on CERN Open Data](https://opendata.cern.ch/record/atlas-93940). Training requires Python 3.11 or later, Bash, and a CUDA-enabled PyTorch environment.
+Download `mc-flavtag-ttbar-medium.h5` from the [ATLAS JetSet record on CERN Open Data](https://opendata.cern.ch/record/atlas-93940). To train the models, you'll need Python 3.11 or later, Bash, and a CUDA-enabled installation of PyTorch.
 
-The commands below run the disjoint 75/25 example. From the repository root, replace the JetSet path with your download location. The dry run shows the split sizes, seeds, and output directory before training starts.
+Run these commands from the repository root to train the disjoint 75/25 example. Replace the example JetSet path with the location of your downloaded file. The dry run shows the data split, seeds, and output directory.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -30,32 +30,32 @@ bash scripts/run_post_refine_experiment.sh --dry-run
 bash scripts/run_post_refine_experiment.sh
 ```
 
-The launcher prepares the data, trains both stages, and evaluates them on the held-out Y-test split. It reports jet-flavour and auxiliary-task metrics and averages rejection results across seeds. The [script guide](scripts/README.md) lists the commands for running individual stages.
+The launcher prepares the data, trains both stages, and evaluates them on the same held-out jets. The [script guide](scripts/README.md) shows how to run each stage on its own.
 
-Find checkpoints, evaluation outputs, and logs under `local/runs/results/post_refine/3m_75_25_disjoint_allocation/`. Set `POST_REFINE_RUN_ROOT` to use a different run root.
+The example saves checkpoints, evaluation results, and logs in `local/runs/results/post_refine/3m_75_25_disjoint_allocation/`. To store runs elsewhere, set `POST_REFINE_RUN_ROOT`.
 
 ## Example configurations and pretrained checkpoints
 
-Both examples use a 3M-jet sample with the same 300,000 validation jets and 600,000 held-out test jets. They differ in how the remaining jets are allocated for training.
+Both examples use the same sample of three million jets, with shared validation and test sets.
 
-| Example | Upstream training | Downstream training |
-| --- | --- | --- |
-| [Disjoint 75/25 allocation](configs/experiments/3m_75_25_disjoint_allocation.json) | 1,575,000 jets | 525,000 separate jets, used to train all five refiners |
-| [Full upstream, 25% reuse](configs/experiments/3m_full_upstream_25_percent_reuse.json) | All 2,100,000 training jets | 525,000 jets selected by event from the upstream training pool, used to train DNN-embed and DNN-ori-pair |
+| Example                                                                           | Upstream training        | Downstream training           |
+| --------------------------------------------------------------------------------- | ------------------------ | ----------------------------- |
+| [Disjoint allocation](configs/experiments/3m_75_25_disjoint_allocation.json)      | 75% of the training pool | The remaining 25%             |
+| [Reuse upstream data](configs/experiments/3m_full_upstream_25_percent_reuse.json) | The full training pool   | A 25% subset of the same pool |
 
-To switch examples, set `POST_REFINE_EXPERIMENT_CONFIG` to the path of the corresponding JSON file before running the launcher. The [configuration guide](configs/README.md) explains which settings the examples share and which values they override.
+Choose an example by setting `POST_REFINE_EXPERIMENT_CONFIG` to its JSON path before running the launcher. The [configuration guide](configs/README.md) explains which settings the examples share and where they differ.
 
 ### Test the pretrained checkpoints
 
-Use the [pretrained checkpoints](checkpoints/README.md#evaluate-the-bundled-models) to evaluate both stages on CPU with the included sample of 256 held-out JetSet jets. From the repository root, run the disjoint example with the following commands.
+To try the full evaluation workflow on CPU, run these commands from the repository root. The script uses the included JetSet sample and the [pretrained checkpoints](checkpoints/README.md#evaluate-the-bundled-models) for the disjoint example.
 
 ```bash
 python -m pip install -r requirements.txt
 python tests/test_checkpoint_evaluation.py
 ```
 
-The script prints the results directory, which contains predictions, metrics, plots, and seed averages. Add `--experiment 3m_full_upstream_25_percent_reuse` to evaluate the reuse example. To check both allocations with pytest, run `python -m pytest tests/test_checkpoint_evaluation.py`.
+The script prints the path to the evaluation results. Add `--experiment 3m_full_upstream_25_percent_reuse` to evaluate the reuse checkpoints.
 
 ## Reproduce the manuscript figures
 
-Open the [figure notebook](plots/paper_figures.ipynb) to view the pipeline schematic and redraw the six numerical plots from the bundled data. The [plotting guide](plots/README.md) links to the PNGs and data and shows how to render the figures from the command line.
+Open the [figure notebook](plots/paper_figures.ipynb) to redraw the paper's plots from the bundled data. The [plotting guide](plots/README.md) links each figure to its data and shows how to render the plots from the command line.
