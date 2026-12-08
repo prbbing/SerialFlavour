@@ -7,7 +7,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import tempfile
 import uuid
 
@@ -197,41 +196,6 @@ def _load_processed_cache(
             if current == manifest:
                 raise
             manifest = current
-
-
-def prune_superseded_processed_caches(config, split_names) -> tuple[int, int]:
-    """Remove old generations of this configuration's existing split caches."""
-    bundle = load_split_bundle(config.split_dir, config=config)
-    files_removed = bytes_removed = 0
-    for split in split_names:
-        cache_stem = _cache_path(config, split, bundle.arrays[split])
-        manifest_path = _processed_manifest_path(cache_stem)
-        if not manifest_path.is_file():
-            continue
-        with _processed_cache_lock(cache_stem):
-            specifications = _processed_specifications(
-                manifest_path.read_text(encoding="utf-8"), manifest_path)
-            current = {_processed_field_path(cache_stem, name, spec)
-                       for name, spec in specifications.items()}
-            if not current or any(path.is_symlink() or not path.is_file() for path in current):
-                raise ValueError(f"processed cache manifest references missing data: {manifest_path}")
-            generation = re.compile(
-                rf"{re.escape(cache_stem.name)}\.\d+_[0-9a-f]{{32}}\.[^.]+\.npy")
-            for path in cache_stem.parent.glob(f"{cache_stem.name}.*.npy"):
-                if (path in current or not generation.fullmatch(path.name)
-                        or path.is_symlink() or not path.is_file()):
-                    continue
-                size = path.stat().st_size
-                try:
-                    path.unlink()
-                except PermissionError as error:
-                    # Windows keeps memory-mapped files locked until readers close them.
-                    if getattr(error, "winerror", None) in (5, 32, 33, 1224):
-                        continue
-                    raise
-                files_removed += 1
-                bytes_removed += size
-    return files_removed, bytes_removed
 
 
 def _allocate(

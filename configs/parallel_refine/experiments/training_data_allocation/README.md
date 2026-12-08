@@ -74,7 +74,7 @@ L = 1.0 * L_jet + 0.5 * L_origin + 1.5 * L_pair
 其余设置沿用组件，包括 `data_seed=42`、模型结构、类别权重、优化器、
 学习率调度、upstream seeds 1–5 和 downstream seeds 1–5 的 Cartesian 配对。
 非零 B-train 配置继承 recipes：
-`DNN-embed`、`DNN-embed-double`、`DNN-origin`、`DNN-pair-no-statistics`、`DNN-ori-pair`、`DNN-jet-embed-aux`、`DNN-graph-2layer`、`DNN-graph-1layer`、`DNN-graph-104`、`DNN-graph-2layer-32d`、`DNN-graph-2layer-jet`。
+`DNN-embed`、`DNN-embed-double`、`DNN-origin`、`DNN-pair-no-statistics`、`DNN-pair`、`DNN-ori-pair`、`DNN-ori-pair-104`、`DNN-jet-embed-aux`、`DNN-graph-2layer`、`DNN-graph-1layer`、`DNN-graph-104`、`DNN-graph-2layer-32d`、`DNN-graph-2layer-jet`。
 `DNN-graph-104` 使用一层消息传递、48 维 GNN 隐藏状态；图输出维度、上下文输入和分类器沿用 DNN-graph-1layer。在 48 维 track embedding 下共 40,483 个参数，比 DNN-graph-1layer 减少 19.1%。节点输入仍为 track embedding。
 `DNN-graph-2layer-32d` 沿用 DNN-graph-2layer 的两层消息传递，仅将 GNN 隐藏维度从 64 改为 32；其余设置不变。在 48 维 track embedding 下共 37,171 个参数。
 其中 `DNN-origin` 相对 `DNN-embed` 增加冻结 track-origin 概率的 attention 汇总，
@@ -193,92 +193,13 @@ NODE_COUNT=4 NODE_RANK=0 GPU_POOL="0 1 2 3" \
 跨总数据量的比较沿用各自的 70/10/20 划分；验证集和测试集大小随总量改变，
 现有 split 逻辑不保证不同总量或不同 A/B 配比的训练集嵌套。
 
-## 在已有 upstream 上补跑输入与 GNN 容量实验
 
-入口 `scripts/production/supplementary_refiners.py` 默认在 B 上训练 5 个新增配方，并在锁定的 Y 上评估：
-`DNN-embed-double`、`DNN-origin`、`DNN-pair-no-statistics`、`DNN-graph-104`、`DNN-graph-2layer-32d`。
-它不会调用 upstream 训练或数据重新划分，也不会修改原实验 manifest。
+## Refiner comparisons
 
-脚本在父配置同目录创建 `<parent.name>_refine_inputs_v1.json`，完整继承父配置
-的组件引用和 data/parallel overrides，显式指定 `upstream_experiment_name` 为原
-upstream 身份。新 manifest、refiner 和评估结果写入独立的扩展实验目录。
-运行前需要原 split 文件、所选 upstream seeds 的 `best_jet.pt`（或配置指定的
-checkpoint）和 `last.pt`；脚本在启动所有任务前检查它们存在。仍应核对历史
-resolved config 与当前共享组件的 upstream/data 设置一致，文件存在不代表配置一致。
+基础配置一次训练并评估 `dnn_default.json` 中的全部配方，每个有 B-train 的分配
+执行 5 个 upstream seeds × 5 个 downstream seeds。`DNN-pair`、
+`DNN-pair-no-statistics`、`DNN-ori-pair` 和 `DNN-ori-pair-104` 共用同一
+Transformer 和锁定的 Y-test。双 embedding 和图宽度对照也由同一次运行生成。
 
-```bash
-# 仓库根目录；只检查计划，不写配置、日志或缓存，也不检查远端 checkpoint。
-python scripts/production/supplementary_refiners.py --total-m 3 --gpus 0 1 2 3 \
-  --allocation 75 --dry-run
-
-# 先补跑 3M、75/25；每个配方包含 5 upstream × 5 downstream seeds。
-python scripts/production/supplementary_refiners.py --total-m 3 --gpus 0 1 2 3 \
-  --allocation 75
-
-# 省略 --allocation 时，补跑该总量的全部 10 个非零 B 分配。
-python scripts/production/supplementary_refiners.py --total-m 1 --gpus 0 1 2 3
-
-# 配置锁定后，显式生成 Y 缓存并评估；不会重复下游训练。
-python scripts/production/supplementary_refiners.py --total-m 3 --gpus 0 1 2 3 \
-  --allocation 75 --stage evaluate
-```
-
-`--allocation` 可以重复，例如 `--allocation 75 --allocation 80`；`100/0` 自动跳过。
-入口从本目录读取 3M 父配置，从 [Data Size Scaling](../data_size_scaling/) 读取 1M 和 5M 父配置。启动输出逐项列出所选父配置及扩展配置路径。
-`--seed` 可以重复以选择 upstream seeds；不指定时沿用父配置全部 seeds。
-每个配方始终沿用父配置的全部 downstream seeds。每个 allocation 共补跑 125 个
-refiner，全分配扫描为 1,250 个。`--total-m 1|3|5` 选择总数据量；也可用重复的
-`--config <parent.json>` 显式指定父配置。完整 CLI 见 Python 入口的 `--help`。
-
-每张 GPU 同时运行一个 upstream seed 的补跑流程，配方和 downstream seeds
-顺序执行；空闲 GPU 从队列领取下一 seed。缓存优先复用，已清理的缓存通过
-原 checkpoint 重新生成。独立训练阶段 `--stage train` 只生成 B-train/B-val 缓存。Shell 启动器默认
-使用 `--stage all` 完成训练和锁定 Y 评估。所有配置的所选 seed 流程成功后，
-评估阶段为选齐 upstream seeds 的配置生成跨 seed 聚合；seed 子集不生成聚合。
-
-日志默认写入 `logs/parallel_refine/experiment1_ex_v2/refine_inputs/<extension>/seed<N>/`，
-可用 `--log-base` 更改。共享冻结特征及图缓存保留，不自动 prune；不要同时运行会
-清理同一 upstream 缓存的旧 full 队列。重复执行使用 `--skip-complete` 跳过已完成
-refiner，不依赖旧队列的 `.done` 标记。中断留下的不完整 refiner 目录会由原 trainer
-拒绝覆盖，需先检查并移走该未完成目录后重跑。失败 seed 不再进入其后续阶段，
-其余 seed 继续执行，最终返回非零退出码。
-
-已有扩展 JSON 内容或 manifest 身份与当前配置不一致时拒绝运行；有意改变方案应
-使用新的 `--suffix`（默认 `refine_inputs_v1`）。新增实验使用独立结果目录。
-
-### 1M / 5M refiner ablation
-
-The 20 `*_refiner_ablation_v1.json` configs for 1M and 5M cover A/B 95/5
-through 50/50 and enable `DNN-embed-double`, `DNN-origin`,
-`DNN-pair-no-statistics`, and `DNN-graph-104`. They reuse the original
-Transformer checkpoints and split files. Each GPU builds or reuses the frozen
-and pair-graph B caches for one upstream seed, trains the five downstream seeds of one
-recipe concurrently, then does the same for the next recipe. Each downstream
-seed writes a separate log and completed seeds are skipped on reruns.
-
-The launcher attempts training, locked-Y evaluation, and the upstream-seed
-aggregate one configuration at a time. Independent jobs continue after a
-failure. Before advancing, the launcher releases the attempted configuration's
-private frozen and graph caches, which can be regenerated from the original
-inputs. Existing shared feature caches are reused and retained. Completed
-training and evaluation stages are reused on a retry. The launcher reports
-failed configurations and returns a nonzero status after the queue finishes.
-
-```bash
-# Review the full 1M + 5M training and evaluation plan.
-GPU_POOL="0 1 2 3" bash scripts/production/refiner_ablation.sh --dry-run
-
-# Train on B, evaluate on locked Y, and aggregate the five upstream seeds.
-GPU_POOL="0 1 2 3" bash scripts/production/refiner_ablation.sh
-
-# Run only one stage if needed.
-GPU_POOL="0 1 2 3" bash scripts/production/refiner_ablation.sh --stage train
-GPU_POOL="0 1 2 3" bash scripts/production/refiner_ablation.sh --stage evaluate
-```
-
-Set `PYTHON` to the server environment's interpreter as needed.
-`TOTAL_M=1` or `TOTAL_M=5` limits the run to one size.
-`--allocation 75` limits it to 75/25 and `--seed 1` limits it to one
-upstream seed. `--prepare-configs-only` materializes the selected configs
-without starting jobs. Per-seed logs are under
-`logs/parallel_refine/experiment1_ex_v2/refine_inputs/` by default.
+3M 75/25 使用[仓库根目录的默认实验](../../../../README.md#run-a-training-experiment)。
+1M 和 5M 用本页的分配扫描命令选择对应的 `TOTAL_M`，配方集合由对应的基础配置指定。

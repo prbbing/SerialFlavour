@@ -14,6 +14,18 @@ TRAIN_SPLITS = ("b_train", "b_val")
 EVALUATION_SPLITS = ("y_test",)
 
 
+def require_upstream_artifacts(study, runs):
+    """Check the frozen Transformer and split before scheduling downstream work."""
+    for filename in ("indices.npz", "split_manifest.json"):
+        path = Path(study.data["split_dir"]) / filename
+        if not path.is_file():
+            raise FileNotFoundError(f"missing original split: {path}")
+    for run in runs:
+        for path in (study.checkpoint(run), study.parallel_directory(run) / "last.pt"):
+            if not path.is_file():
+                raise FileNotFoundError(f"missing completed upstream artifact: {path}")
+
+
 def refiner_checkpoints(study, run, recipe, seed):
     kind = "graph_refiner" if recipe in GRAPH_RECIPES else "dnn"
     directory = study.refiner_directory(run, recipe, seed)

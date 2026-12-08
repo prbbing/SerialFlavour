@@ -19,13 +19,14 @@ if str(ROOT) not in sys.path:
 
 from scripts.production import _commands
 from scripts.production._recipe_queue import discover_external_parallels, pid_state
-from scripts.production._refiner_jobs import EVALUATION_SPLITS, TRAIN_SPLITS, aggregate_path, build_phase
+from scripts.production._refiner_jobs import (
+    EVALUATION_SPLITS, TRAIN_SPLITS, aggregate_path, build_phase, require_upstream_artifacts,
+)
 from scripts.production._scheduler import (
     MIN_FREE_GIB, Task, cache_filesystem, run_cache_with_retries,
     run_private_command as run_command, run_tasks,
 )
 from scripts.production.compare_graph import prune_allocation
-from scripts.production.supplementary_refiners import preflight
 from src.parallel_refine.config import GRAPH_107_RECIPE, allocation_config_path, load_study_config
 
 
@@ -89,14 +90,14 @@ def train_upstream(study, run, seed_log, retries, gpu):
                "--seed", str(run.seed), "--stage", "parallel", "--log-dir", str(seed_log),
                "--retries", str(retries), "--gpus", gpu]
     run_command(command, gpu, seed_log / "worker.log")
-    preflight(study, (run,), "train")
+    require_upstream_artifacts(study, (run,))
 
 
 def await_upstream(study, run, pid, gpu):
     print(f"Adopted {study.study_name} seed {run.seed} on GPU {gpu} (PID {pid})", flush=True)
     while pid_state(pid) not in (None, "Z", "X"):
         time.sleep(5)
-    preflight(study, (run,), "train")
+    require_upstream_artifacts(study, (run,))
 
 
 def report_invalid_configuration(error):

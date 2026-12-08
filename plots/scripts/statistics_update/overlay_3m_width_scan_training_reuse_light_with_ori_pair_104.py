@@ -6,24 +6,24 @@ from _figure_cli import run_cli
 import overlay_3m_width_scan_training_reuse_light as original
 from figures.overlay_1m_5m import _select_wp, refiner_evaluation
 from overlay_3m_width_scan_training_reuse import AGGREGATE, ALLOCATIONS
-from pipeline_common import ORI_PAIR_104, ORI_PAIR_104_SUFFIX, SEEDS, WORKING_POINTS, read_json
+from pipeline_common import ORI_PAIR_104, SEEDS, WORKING_POINTS, read_json
 from training_reuse_variants import draw
 
 FIGURE_ID = original.FIGURE_ID + '_with_ori_pair_104'
 RECIPES = {**original.SELECTED_RECIPES, ORI_PAIR_104: ORI_PAIR_104}
 
 
-def prepare_data(model=ORI_PAIR_104, suffix=ORI_PAIR_104_SUFFIX):
+def prepare_data():
     data, sources = original.prepare_data(recipes=original.SELECTED_RECIPES,
                                           working_points=WORKING_POINTS, include_100_0_reuse=False)
-    add_disjoint_recipe(data, sources, model, suffix)
+    add_disjoint_recipe(data, sources, ORI_PAIR_104)
     return data, sources
 
 
-def add_disjoint_recipe(data, sources, model, suffix):
+def add_disjoint_recipe(data, sources, model):
     upstream = {(r['a_percent'], r['working_point']): r for r in data['upstream']}
     for allocation in ALLOCATIONS[1:]:
-        path = refiner_evaluation(3, allocation, suffix) / model / AGGREGATE
+        path = refiner_evaluation(3, allocation) / model / AGGREGATE
         summary = read_json(path)
         if 'mean over 5 Parallel seeds' not in summary['definition']['seed_aggregation']:
             raise ValueError(f'Expected a five-upstream-seed summary: {path}')

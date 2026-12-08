@@ -31,7 +31,7 @@ def prepare_data(recipes=RECIPES, working_points=WORKING_POINTS, *, include_100_
     disjoint = [r for r in rows_at_wp if r['source_model'] in recipes]
     if DEFAULT_GRAPH_REFINER in recipes:
         for a in ALLOCATIONS[1:]:
-            evaluation = refiner_evaluation(3, a, 'refine_inputs_v1')
+            evaluation = refiner_evaluation(3, a)
             rows, paths = refiner_rows(evaluation, 3, a, DEFAULT_GRAPH_REFINER, working_points)
             if not rows:
                 raise FileNotFoundError(f'Missing complete {DEFAULT_GRAPH_REFINER} results: {evaluation}')

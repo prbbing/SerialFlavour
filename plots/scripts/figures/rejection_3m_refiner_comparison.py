@@ -40,7 +40,7 @@ def prepare_data():
     source = E1V2 / 'analysis/data/rejection_log_values.csv'
     table = curve_table()
     selected = table[(table.baseline_version == version) & (table.a_percent == 75)]
-    folder = E1V2/'experiment1_ex_v2_p122k_n3m_a075_b025_refine_inputs_v1/evaluation'
+    folder = E1V2/'experiment1_ex_v2_p122k_n3m_a075_b025/evaluation'
     groups, aggregates = {}, {}
     sources = [source]
     for model in SUPPLEMENTARY:
@@ -112,7 +112,7 @@ def prepare_data():
                 models=list(MODELS), aggregation='Average five downstream seeds within each upstream seed, then mean and sample SD (ddof=1) across upstream seeds 1-5.',
                 ratio_definition='Mean and sample SD of same-number upstream-seed ratios to the selected original Transformer baseline: 75/25 for own_upstream, 100/0 for 100_0. This is not a ratio of grand means.',
                 supplementary_upstream_audit=baseline_audit,
-                supplementary_upstream_note='Paired upstream curves for DNN-origin and DNN-pair-no-statistics differ from the original 75/25 curve. They are recorded for auditing; all ratios use the selected original Transformer baseline, consistently with DNN-embed/DNN-ori-pair. Absolute rejection is not rescaled.'), sources
+                supplementary_upstream_note='Paired upstream curves for DNN-origin and DNN-pair-no-statistics are recorded for auditing; all ratios use the selected original Transformer baseline, consistently with DNN-embed/DNN-ori-pair. Absolute rejection is not rescaled.'), sources
 
 # ======================================================================
 # 2. Drawing: consume only prepared data; do not aggregate or refit here.

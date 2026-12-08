@@ -41,7 +41,7 @@ upstream A-train / downstream B-train 比例。
 除实验标识、split 目录、A/B 样本数和上述 loss 系数外，其余设置继承
 现有 3M、75/25 配置，包括模型结构、类别权重、优化器、学习率调度、
 upstream seeds 1–5 和 downstream seeds 1–5 的 Cartesian 配对。
-下游 recipes 沿用 `DNN-embed`、`DNN-embed-double`、`DNN-origin`、`DNN-pair-no-statistics`、`DNN-ori-pair`、`DNN-jet-embed-aux`、`DNN-graph-2layer`、`DNN-graph-1layer`、`DNN-graph-104`、`DNN-graph-2layer-32d`、`DNN-graph-2layer-jet`。
+下游 recipes 沿用 `DNN-embed`、`DNN-embed-double`、`DNN-origin`、`DNN-pair-no-statistics`、`DNN-pair`、`DNN-ori-pair`、`DNN-ori-pair-104`、`DNN-jet-embed-aux`、`DNN-graph-2layer`、`DNN-graph-1layer`、`DNN-graph-104`、`DNN-graph-2layer-32d`、`DNN-graph-2layer-jet`。
 `DNN-graph-104` 使用一层消息传递、48 维 GNN 隐藏状态；图输出维度、上下文输入和分类器沿用 DNN-graph-1layer。在 48 维 track embedding 下共 40,483 个参数，比 DNN-graph-1layer 减少 19.1%。节点输入仍为 track embedding。
 `DNN-graph-2layer-32d` 沿用 DNN-graph-2layer 的两层消息传递，仅将 GNN 隐藏维度从 64 改为 32；其余设置不变。在 48 维 track embedding 下共 37,171 个参数。
 其中 `DNN-origin` 相对 `DNN-embed` 增加冻结 track-origin 概率的 attention 汇总，
@@ -57,7 +57,7 @@ upstream seeds 1–5 和 downstream seeds 1–5 的 Cartesian 配对。
 
 ## GPU 集群训练入口
 
-入口为 `scripts/production/loss_grid.sh`，默认运行论文的 DNN-ori-pair 网格，使用生产队列完成训练、锁定 Y 评估和跨 seed 聚合。
+入口为 `scripts/production/loss_grid.sh`，在每个权重点训练配置中的全部配方，并完成锁定 Y 评估和跨 seed 聚合。
 
 在 Linux GPU 节点激活训练环境后，从仓库根目录运行：
 
@@ -78,9 +78,9 @@ nohup env GPU_POOL="0 1 2 3" PYTHON=python \
   > logs/parallel_refine/experiment3/launcher.log 2>&1 &
 ```
 
-16 个配置各训练 5 个 upstream seeds，共 80 个 Transformer。默认每个配置运行
-5 × 5 个 DNN-ori-pair seed 配对，共 400 个 refiner。`--all-recipes` 使用配置里的
-全部 11 个配方，共 4,400 个 refiner，供扩展图表使用。
+16 个配置各训练 5 个 upstream seeds，共 80 个 Transformer。
+每个权重点运行 13 个 refiner 配方 × 5 个 upstream seeds × 5 个 downstream seeds，
+共 5,200 个 refiner。`DNN-ori-pair` 和 `DNN-ori-pair-104` 共用同一组上游检查点。
 队列按 `Parallel → B cache → recipe → Y cache → evaluation → prune`
 依赖调度，GPU 空闲后立即接收下一项任务。每张 GPU 同时接收一个调度单元；
 每个 recipe 单元沿用现有 production worker 的行为，在同一张 GPU 上
@@ -103,8 +103,8 @@ NODE_COUNT=4 NODE_RANK=0 GPU_POOL="0 1 2 3" \
 ```
 
 分片规则为固定的 origin/pair 网格序号对 `NODE_COUNT` 取模，每个节点获得
-互不重叠的完整配置。四节点时每节点为 4 个配置、20 个 upstream 和 100 个
-DNN-ori-pair 训练。共享数据准备加锁且顺序执行，防止多个节点同时生成同一
+互不重叠的完整配置。四节点时每节点为 4 个配置、20 个 upstream 和 1,300 个
+refiner 训练。共享数据准备加锁且顺序执行，防止多个节点同时生成同一
 split 或 processed cache；训练阶段无需等待其他节点完成准备。
 
 默认日志和状态目录为 `logs/parallel_refine/experiment3/full/node<RANK>/`：

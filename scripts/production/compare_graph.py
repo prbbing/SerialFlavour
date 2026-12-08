@@ -17,14 +17,14 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.production._refiner_jobs import (
-    EVALUATION_SPLITS, TRAIN_SPLITS, aggregate_path, build_phase, prune_feature_caches,
+    EVALUATION_SPLITS, TRAIN_SPLITS, aggregate_path, build_phase,
+    prune_feature_caches, require_upstream_artifacts,
 )
 from scripts.production._scheduler import (
     MIN_FREE_GIB, cache_filesystem, run_cache_with_retries, run_tasks,
 )
 from scripts.production.fixed_reuse import REUSE_CONFIG_DIR, SCAN, prune_processed_train
 from scripts.production.matched_reuse import preflight as preflight_reuse
-from scripts.production.supplementary_refiners import preflight, write_extension_config
 from src.parallel_refine.config import (
     GRAPH_107_RECIPE, allocation_config_path, load_study_config, runtime_path)
 
@@ -61,9 +61,15 @@ def plans_for(group, processed_cache, total_m=3, *, percents=PERCENTS):
         yield percent, path, raw
 
 
+def write_graph_config(path, raw):
+    if not path.exists():
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write(json.dumps(raw, indent=2, ensure_ascii=False) + "\n")
+
+
 def run_allocation(study, group, log_base, gpus, retries):
     result = aggregate_path(study, GRAPH_107_RECIPE)
-    preflight(study, study.seeds, "train")
+    require_upstream_artifacts(study, study.seeds)
     if group == "reused":
         preflight_reuse(study, study.seeds, "train")
     tasks = [
@@ -102,7 +108,7 @@ def run_campaign(plans, directory, log_root, gpus, retries):
             print(f"{allocation} | {path.stem}", flush=True)
             study = None
             try:
-                write_extension_config(path, raw)
+                write_graph_config(path, raw)
                 study = load_study_config(path)
                 if not aggregate_path(study, GRAPH_107_RECIPE).is_file():
                     free_bytes = shutil.disk_usage(space_path).free
@@ -204,7 +210,7 @@ def main(argv=None):
         for _, plans, _ in campaigns:
             for items in plans.values():
                 for _, path, raw in items:
-                    write_extension_config(path, raw)
+                    write_graph_config(path, raw)
                     load_study_config(path)
         return 0
 

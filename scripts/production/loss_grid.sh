@@ -5,7 +5,7 @@ set -euo pipefail
 
 usage() {
     cat <<'HELP'
-Usage: bash scripts/production/loss_grid.sh [--all-recipes] [--dry-run | --prepare-only]
+Usage: bash scripts/production/loss_grid.sh [--dry-run | --prepare-only]
 
 GPU_POOL="0 1 2 3"   GPUs reserved for this run; one queue unit per GPU.
                      Defaults to numeric CUDA_VISIBLE_DEVICES, else 0 1 2 3.
@@ -20,7 +20,6 @@ LOG_BASE=logs/parallel_refine/experiment3/full
 MIN_FREE_GB=200       Minimum free GiB before preparation and queue launch.
 SPACE_PATH            Filesystem to check (defaults to SERIALFLAVOUR_RUN_ROOT or /data).
 
---all-recipes        Include every configured supplementary refiner. Default: DNN-ori-pair.
 --dry-run            Validate all configs and print this shard's commands.
                      Does not create logs, caches, manifests or train models.
 --prepare-only       Prepare this shard's manifests and shared processed caches.
@@ -36,12 +35,10 @@ HELP
 
 dry_run=0
 prepare_only=0
-all_recipes=0
 for arg in "$@"; do
     case "$arg" in
         --dry-run) dry_run=1 ;;
         --prepare-only) prepare_only=1 ;;
-        --all-recipes) all_recipes=1 ;;
         --help|-h) usage; exit 0 ;;
         *) printf 'ERROR: unknown argument: %s\n' "$arg" >&2; exit 2 ;;
     esac
@@ -113,14 +110,13 @@ all_configs=(
 
 # Resolve the entire matrix before preparing data or launching any workers.
 # Command substitution preserves the validator's failure status.
-metadata=$("$python_bin" - "$all_recipes" "${all_configs[@]}" <<'PY'
+metadata=$("$python_bin" - "${all_configs[@]}" <<'PY'
 from itertools import product
 from pathlib import Path
 import sys
 from src.parallel_refine.config import load_study_config
 
-all_recipes = sys.argv[1] == "1"
-studies = [load_study_config(path) for path in sys.argv[2:]]
+studies = [load_study_config(path) for path in sys.argv[1:]]
 assert len(studies) == 16
 reference = studies[0]
 assert reference.data['sizes'] == dict(a_train=1575000, a_val=300000,
@@ -145,13 +141,9 @@ for helper in ('_recipe_queue.py', '_seed_worker.py'):
     assert (Path('scripts/production') / helper).is_file()
 print(reference.data['split_dir'])
 print(len(reference.seeds))
-assert 'DNN-ori-pair' in reference.refiners['recipes']
-recipes = len(reference.refiners['recipes']) if all_recipes else 1
-print(len(reference.seeds) * len(reference.downstream_seeds) * recipes)
+assert {'DNN-ori-pair', 'DNN-ori-pair-104'} <= set(reference.refiners['recipes'])
+print(len(reference.seeds) * len(reference.downstream_seeds) * len(reference.refiners['recipes']))
 PY
 )
-if ((!all_recipes)); then
-    extra_queue_args=(--select-recipe DNN-ori-pair)
-fi
 source scripts/production/_shared_split.sh
 run_shared_split_grid "Auxiliary loss grid" experiment3 a_train a_val b_train b_val y_test

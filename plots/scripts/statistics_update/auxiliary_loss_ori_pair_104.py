@@ -3,26 +3,23 @@ from math import isclose, isfinite
 
 from _figure_cli import run_cli
 import auxiliary_loss_ori_pair as original
-from figures.overlay_1m_5m import _select_wp, refiner_evaluation
-from pipeline_common import MODEL_COLORS, ORI_PAIR_104, ORI_PAIR_104_SUFFIX, REPO, read_json
+from figures.overlay_1m_5m import _select_wp
+from pipeline_common import MODEL_COLORS, ORI_PAIR_104, REPO, read_json
 
 FIGURE_ID = original.FIGURE_ID + '_with_ori_pair_104'
 
 
-def prepare_data():
-    data, sources = original.prepare_data()
-    root = REPO / 'local/results/parallel_refine_e3_v2'
+def prepare_data(results_dir=None):
+    root = results_dir or REPO / 'local/results/parallel_refine_e3_v2'
+    data, sources = original.prepare_data(root)
     summaries = {}
     for panel in data['panels']:
         key = panel['key']
         for row in panel['rows']:
             experiment = row['experiment']
             if experiment not in summaries:
-                if (row['origin_weight'], row['pair_weight']) == (.5, 1.5):
-                    evaluation = refiner_evaluation(3, 75, ORI_PAIR_104_SUFFIX)
-                else:
-                    evaluation = root / f'{experiment}_{ORI_PAIR_104_SUFFIX}' / 'evaluation'
-                path = evaluation / ORI_PAIR_104 / 'rejection_comparison_parallel_seed_mean.json'
+                path = (root / experiment / 'evaluation' / ORI_PAIR_104
+                        / 'rejection_comparison_parallel_seed_mean.json')
                 summary = read_json(path)
                 if 'mean over 5 Parallel seeds' not in summary['definition']['seed_aggregation']:
                     raise ValueError(f'Expected a five-upstream-seed summary: {path}')

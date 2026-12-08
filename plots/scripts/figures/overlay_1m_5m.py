@@ -112,16 +112,18 @@ def refiner_rows(evaluation, size, allocation, model, working_points):
     return rows, paths
 
 
-def refiner_evaluation(size, a, suffix):
+def refiner_evaluation(size, a, suffix=None):
     name = f'experiment1_ex_v2_p122k_n{size}m_a{a:03d}_b{100-a:03d}'
-    return E1V2 / f'{name}_{suffix}/evaluation'
+    if suffix is not None:
+        name = f'{name}_{suffix}'
+    return E1V2 / name / 'evaluation'
 
 
 def add_graph(payload, sources, working_points):
     payload['rows'] = [row for row in payload['rows'] if row['source_model'] != 'DNN-graph-2layer']
     for size in payload['sizes']:
         for a in range(95, 49, -5):
-            evaluation = refiner_evaluation(size, a, 'refiner_ablation_v1')
+            evaluation = refiner_evaluation(size, a)
             rows, paths = refiner_rows(evaluation, size, a, DEFAULT_GRAPH_REFINER, working_points)
             if not rows:
                 raise FileNotFoundError(f'Missing {DEFAULT_GRAPH_REFINER} summaries in {evaluation}')

@@ -54,7 +54,7 @@ def _prepare_input_refiners(parent):
     for model in ('DNN-origin', 'DNN-pair-no-statistics'):
         coverage[model] = []
         for a in range(95, 49, -5):
-            folder = E1V2/f'experiment1_ex_v2_p122k_n3m_a{a:03d}_b{100-a:03d}_refine_inputs_v1/evaluation'
+            folder = E1V2/f'experiment1_ex_v2_p122k_n3m_a{a:03d}_b{100-a:03d}/evaluation'
             paths = {s: folder/f'parallel_seed{s}/{model}/rejection_comparison_dnn_seed_mean.json' for s in SEEDS}
             missing = [s for s, path in paths.items() if not path.exists()]
             if missing:
@@ -92,8 +92,7 @@ def _prepare_input_refiners(parent):
                 rows.append(dict(total_m=3, working_point=key, label=label, a_percent=a, b_percent=100-a,
                     allocation=f'{a}/{100-a}', source_model=model, n_upstream_seeds=5,
                     mean=mean(values), sample_sd=stdev(values), per_upstream_seed_rejection=selected))
-    # The available 75/25 manifests verify checkpoint and Y identities. Cache values
-    # were regenerated and differ; retain the observed baseline differences above.
+    # Verify that the 75/25 refiners evaluated the same checkpoint and Y identities.
     identity_audit = []
     for seed in SEEDS:
         original_path = E1V2/f'experiment1_ex_v2_p122k_n3m_a075_b025/evaluation/parallel_seed{seed}/DNN-embed/dnn_seed1/evaluation_manifest.json'
@@ -101,7 +100,7 @@ def _prepare_input_refiners(parent):
             continue
         original = read_json(original_path)['feature_cache']
         for model in ('DNN-origin', 'DNN-pair-no-statistics'):
-            path = E1V2/f'experiment1_ex_v2_p122k_n3m_a075_b025_refine_inputs_v1/evaluation/parallel_seed{seed}/{model}/dnn_seed1/evaluation_manifest.json'
+            path = E1V2/f'experiment1_ex_v2_p122k_n3m_a075_b025/evaluation/parallel_seed{seed}/{model}/dnn_seed1/evaluation_manifest.json'
             if not path.exists():
                 continue
             current = read_json(path)['feature_cache']
@@ -167,7 +166,7 @@ def prepare_data():
     payload['rows'].extend(extra)
     payload.update(refiner_coverage=coverage, refiner_pending=pending,
         input_refiner_upstream_audit=baseline_audit, input_refiner_identity_audit=identity_audit,
-        input_refiner_baseline_note='DNN-origin and DNN-pair-no-statistics absolute rejections use their actual paired-regenerated-cache summaries without rescaling. Retain the original upstream curve; paired baseline differences are audited.')
+        input_refiner_baseline_note='DNN-origin and DNN-pair-no-statistics absolute rejections use their paired evaluation summaries without rescaling. Retain the original upstream curve; paired baseline differences are audited.')
     folder = RESULTS/'parallel_refine_e2_v2/analysis'
     summary_source, b85_source = folder/'width_scan_wp_summary.json', folder/'width_scan_b85.json'
     summary, b85 = read_json(summary_source), read_json(b85_source)
@@ -215,7 +214,7 @@ def prepare_data():
     sources.extend([summary_source, b85_source])
     payload['reference_pending'] = b85['pending']
     payload['reference_definition'] = '100/0 Transformer mean over upstream seeds 1-5 at 122k/142k/164k/188k parameters. Shorter, denser dashes encode larger parameter counts.'
-    payload['caption'] = 'Six established working points at total 3M. Upstream seeds 1-5; each refiner group averages five downstream seeds. Error bars show upstream-seed sample SD; upstream fits are descriptive. Paired-cache differences for DNN-origin and DNN-pair-no-statistics are audited; no rescaling or imputation.'
+    payload['caption'] = 'Six established working points at total 3M. Upstream seeds 1-5; each refiner group averages five downstream seeds. Error bars show upstream-seed sample SD; upstream fits are descriptive. The paired upstream values for DNN-origin and DNN-pair-no-statistics are audited; no rescaling or imputation.'
     return payload, sources
 
 # ======================================================================

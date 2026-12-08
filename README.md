@@ -53,9 +53,11 @@ JSON files retain the run parameters and the original experiment identities.
 `SERIALFLAVOUR_JETSET` and `SERIALFLAVOUR_RUN_ROOT` resolve the original storage
 paths at launch time, including split references, selection files, cache roots
 and outputs. Reuse the same environment variables across stages of a campaign.
+Use a fresh run root when starting with the release configurations so the
+experiment manifests describe the recipe lists and settings for that run.
 
 The end-to-end launcher prepares the data, trains the Transformer and
-configured refiners, and evaluates them on the held-out Y-test sample. The
+configured refiners, including DNN-pair, and evaluates them on the held-out Y-test sample. The
 example has 1,575,000 A-train jets, 525,000 B-train jets, 300,000 shared
 validation jets, and 600,000 Y-test jets. The fixed 100/0 and
 allocation-matched reuse studies have separate launchers in the

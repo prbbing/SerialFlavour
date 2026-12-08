@@ -12,9 +12,7 @@ FIGURE = ROOT / 'figure'
 SEEDS = [1, 2, 3, 4, 5]
 DEFAULT_GRAPH_REFINER = 'DNN-graph-104'
 ORI_PAIR_104 = 'DNN-ori-pair-104'
-ORI_PAIR_104_SUFFIX = 'pair_statistics_ablation_v1_f3_104'
 PAIR_99 = 'DNN-pair'
-PAIR_99_SUFFIX = 'pair_statistics_ablation_v1_pair_99'
 # One series palette for every current figure. Baselines remain neutral.
 MODEL_COLORS = {
     'Transformer': '#777777',

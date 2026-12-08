@@ -42,8 +42,8 @@ def discriminants(probabilities):
                      np.log(p[:, 1]/(.3*p[:, 0]+.7*p[:, 2]))), axis=1)
 
 
-def prepare_supplementary():
-    """Pair each new refiner with the upstream probabilities used in its evaluation."""
+def prepare_vertex_refiners(models):
+    """Pair each refiner with the upstream predictions from the same evaluation."""
     feature_path = E1V2/'probe_substructure/tables/jet_level_features.npz'
     with np.load(feature_path, allow_pickle=False) as f:
         identity = {key: f[key] for key in ('y', 'source_index', 'event_number')}
@@ -60,29 +60,16 @@ def prepare_supplementary():
         return result
 
     for seed in SEEDS:
-        original_dir = E1V2/EXPERIMENT/f'evaluation/parallel_seed{seed}'
-        folder = E1V2/(EXPERIMENT+'_refine_inputs_v1')/f'evaluation/parallel_seed{seed}'
-        original_manifest = original_dir / 'DNN-embed' / 'dnn_seed1/evaluation_manifest.json'
-        original = read_json(original_manifest)['feature_cache']
-        sources.append(original_manifest)
-        upstream = load_scores(folder/'parallel/test_predictions.npz')
-        upstream_manifest_path = folder/'parallel/evaluation_manifest.json'
-        paired = read_json(upstream_manifest_path)['feature_cache']
-        sources.append(upstream_manifest_path)
-        for field in ('checkpoint_sha256', 'source_index_sha256', 'split_index_sha256'):
-            assert paired[field] == original[field], (seed, field)
-        for field in ('labels', 'event_number'):
-            assert paired['arrays'][field]['sha256'] == original['arrays'][field]['sha256']
-        original_scores = load_scores(original_dir/'parallel/test_predictions.npz')
-        audit.append(dict(upstream_seed=seed, checkpoint_sha256=paired['checkpoint_sha256'],
+        folder = E1V2 / EXPERIMENT / 'evaluation' / f'parallel_seed{seed}'
+        upstream = load_scores(folder / 'parallel' / 'test_predictions.npz')
+        manifest_path = folder / 'parallel' / 'evaluation_manifest.json'
+        paired = read_json(manifest_path)['feature_cache']
+        sources.append(manifest_path)
+        audit.append(dict(
+            upstream_seed=seed, checkpoint_sha256=paired['checkpoint_sha256'],
             source_index_sha256=paired['source_index_sha256'],
-            original_feature_sha256=original['arrays']['features']['sha256'],
-            paired_feature_sha256=paired['arrays']['features']['sha256'],
-            max_abs_upstream_discriminant_difference=float(np.max(np.abs(upstream-original_scores))),
-            mean_upstream_discriminant_difference_by_flavour={
-                str(flavour): (upstream-original_scores)[y == flavour].mean(axis=0).tolist()
-                for flavour in range(3)}))
-        for model in SUPPLEMENTARY:
+            feature_sha256=paired['arrays']['features']['sha256']))
+        for model in models:
             delta = np.zeros_like(upstream)
             for downstream in SEEDS:
                 leaf = folder / model / f'dnn_seed{downstream}'
@@ -117,7 +104,7 @@ def prepare_supplementary():
 def prepare_data():
     folder = E1V2 / 'probe_substructure/tables'
     summaries, sources = [], []
-    extra, extra_overall, audit, extra_sources = prepare_supplementary()
+    extra, extra_overall, audit, extra_sources = prepare_vertex_refiners(SUPPLEMENTARY)
     for stem, keys in [('discriminant_vs_structure_a075', ['feature', 'count', 'flavour', 'model', 'tag']),
                        ('discriminant_overall_a075', ['flavour', 'model', 'tag'])]:
         source = folder / f'{stem}_per_seed.csv'
@@ -155,7 +142,7 @@ def prepare_data():
                 supplementary_overall_per_seed=finite_records(extra_overall),
                 supplementary_upstream_audit=audit,
                 aggregation='Mean of five downstream discriminant shifts per jet; mean and sample SD across upstream seeds 1-5.',
-                supplementary_baseline='Each supplementary refiner uses its own paired regenerated upstream predictions; original DNN-embed/DNN-ori-pair/DNN-graph-2layer values are preserved.',
+                supplementary_baseline='Refiners use the seed-matched upstream predictions from the base configuration.',
                 discriminant_coefficients={'f_c': .2, 'f_b': .3}), sources+extra_sources+[quantile_source]
 
 # ======================================================================
