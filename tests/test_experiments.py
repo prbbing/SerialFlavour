@@ -1,6 +1,7 @@
 """Check the public refiner recipes and experiment data splits."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import h5py
@@ -122,11 +123,24 @@ def test_failed_feature_cache_replacement_leaves_no_published_manifest(tmp_path,
     np.testing.assert_array_equal(saved["source_index"], arrays["source_index"])
 
 
-def test_two_public_configs():
+def test_two_public_configs(tmp_path, monkeypatch):
     paths = {path.name for path in EXPERIMENT_CONFIG_DIR.glob("**/*.json")}
     assert paths == {"3m_75_25_disjoint_allocation.json", "3m_full_upstream_25_percent_reuse.json"}
+    jetset = tmp_path / "input data" / "jetset.h5"
+    run_root = tmp_path / "experiment runs"
+    monkeypatch.setenv("SERIALFLAVOUR_JETSET", str(jetset))
+    monkeypatch.setenv("SERIALFLAVOUR_RUN_ROOT", str(run_root))
     disjoint = load_study_config(DEFAULT_EXPERIMENT_CONFIG)
     reuse = load_study_config(EXPERIMENT_CONFIG_DIR / "3m_full_upstream_25_percent_reuse.json")
+    for study in (disjoint, reuse):
+        assert study.study_name == study.path.stem
+        assert study.output_directory == run_root / "results" / "parallel_refine" / study.study_name
+        assert Path(study.data["train_file"]) == jetset
+        cache_dir = study.output_directory / "cache"
+        assert Path(study.data["split_dir"]) == cache_dir / "splits"
+        assert Path(study.data["processed_cache_dir"]) == cache_dir / "processed"
+        assert Path(study.cache["root"]) == cache_dir / "frozen_features"
+        assert Path(study.cache["graph_root"]) == cache_dir / "pair_graph"
     assert disjoint.data["sizes"]["a_train"] == 1_575_000
     assert reuse.data["sizes"]["a_train"] == 2_100_000
     assert reuse.data["sizes"]["b_train"] == disjoint.data["sizes"]["b_train"] == 525_000
@@ -175,6 +189,7 @@ def test_prepare_data_builds_event_safe_splits(tmp_path, reuse):
     study = load_study_config(config_path)
     config = active_parallel_config(study, study.seeds[0])
     bundle = load_split_bundle(split_path, config=config)
+    assert "split_version" not in bundle.summary
     assert len(bundle.b_train) == 8
     overlaps = bundle.summary["overlaps"]
     for holdout in ("b_val", "y_test"):
@@ -195,3 +210,10 @@ def test_prepare_data_builds_event_safe_splits(tmp_path, reuse):
     else:
         assert overlaps["a_train_b_train"] == {"jet_overlap": 0, "event_overlap": 0}
     assert prepare_data.main(["--config", str(config_path)]) == 0
+
+    manifest_path = split_path / "split_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["index_sha256"]["y_test"] = "incorrect"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="split index hash mismatch for y_test"):
+        load_split_bundle(split_path)

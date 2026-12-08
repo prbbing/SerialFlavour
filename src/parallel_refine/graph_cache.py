@@ -9,12 +9,9 @@ from pathlib import Path
 import numpy as np
 
 from src.parallel_refine.cache import (
-    FeatureCacheWriter, read_feature_cache_arrays, sha256_array, sha256_file)
+    FeatureCacheWriter, feature_cache_key, read_feature_cache_arrays, sha256_array, sha256_file)
 from src.parallel_refine.config import SeedRun, StudyConfig, active_parallel_config
 from src.parallel_refine.splits import load_split_bundle
-
-
-GRAPH_CACHE_VERSION = "parallel_refine_pair_graph_v1"
 
 
 @dataclass(frozen=True)
@@ -30,9 +27,7 @@ class GraphFeatureCache:
 
 
 def graph_cache_directory(study, run, split, checkpoint, split_index_sha256):
-    identity = (
-        f"{GRAPH_CACHE_VERSION}_{sha256_file(checkpoint)[:12]}_"
-        f"{split_index_sha256[:12]}")
+    identity = feature_cache_key("pair_graph", checkpoint, split_index_sha256)
     return Path(study.cache["graph_root"]) / run.output_name / split / identity
 
 
@@ -68,7 +63,6 @@ def load_graph_cache(study: StudyConfig, run: SeedRun, split: str) -> GraphFeatu
             f"missing graph cache: {directory}; run scripts/generate_cache.py")
     manifest = json.loads(path.read_text(encoding="utf-8"))
     expected = {
-        "version": GRAPH_CACHE_VERSION,
         "study_name": study.study_name,
         "parallel_seed": run.seed,
         "parallel_output_name": run.output_name,

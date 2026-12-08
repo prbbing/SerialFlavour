@@ -1,7 +1,5 @@
 {
   "feature_cache": {
-    "root": "/data/yuyang/SerialFlavour/parallel_refine/cache/frozen_structured_pool_v4",
-    "graph_root": "/data/yuyang/SerialFlavour/parallel_refine/cache/frozen_pair_graph_v1",
     "dtype": "float32",
     "graph_dtype": "float32",
     "batch_size": 1024,

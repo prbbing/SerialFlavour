@@ -236,7 +236,6 @@ def _train_seed(study, run, output, *, patience):
         "model": "parallel",
         "experiment_config": str(study.path),
         "experiment_config_sha256": study.source_sha256,
-        "experiment_markers": study.experiment_markers,
         "parallel_seed": run.seed,
         "parallel_output_name": run.output_name,
         "checkpoint_policy": history_metadata["checkpoint_policy"],

@@ -14,7 +14,6 @@ from src.parallel_refine.upstream import (
     build_parallel, checkpoint_config, frozen_parallel_outputs)
 
 
-AUXILIARY_EVALUATION_VERSION = "parallel_refine_auxiliary_y_v1"
 PAIR_BIN_EDGES = np.linspace(0.0, 1.0, 101, dtype=np.float64)
 
 
@@ -378,13 +377,11 @@ def evaluate_parallel_auxiliary(study, run, cache, directory, device):
     _write_pair_csv(
         directory / "pair_score_histogram.csv", metrics["track_pair"])
     write_json_atomic(directory / "auxiliary_metrics.json", {
-        "version": AUXILIARY_EVALUATION_VERSION,
         "split": "y_test",
         "n_jets": int(len(raw["y"])),
         "experiment_name": study.experiment_name,
         "experiment_config": str(study.path),
         "experiment_config_sha256": study.source_sha256,
-        "experiment_markers": study.experiment_markers,
         "parallel_seed": run.seed,
         "parallel_checkpoint": str(checkpoint.resolve()),
         "parallel_checkpoint_sha256": cache.manifest["checkpoint_sha256"],

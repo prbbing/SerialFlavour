@@ -46,10 +46,12 @@ and refiners, evaluates both stages on the same Y-test sample within the
 experiment, and aggregates the seed results. The default evaluation also
 reports Transformer track-origin and track-pair quality in `auxiliary_tasks/`.
 
-Each experiment writes `data/`, `parallel/`, `refiner/`, and `evaluation/`
-under `$SERIALFLAVOUR_RUN_ROOT/results/parallel_refine/<experiment.name>/`.
-Use a fresh run root for these example configurations. Logs are written
-under `logs/parallel_refine/<experiment.name>/`.
+Each experiment writes `data/`, `parallel/`, `refiner/`, `evaluation/`,
+`cache/`, and `logs/` under
+`$SERIALFLAVOUR_RUN_ROOT/results/parallel_refine/<experiment.name>/`.
+The experiment name matches its configuration filename without `.json`.
+If omitted, the run root defaults to `local/runs/` and the JetSet path
+defaults to `local/data/mc-flavtag-ttbar-medium.h5` in the repository.
 
 The [experiment configs](configs/parallel_refine/experiments/README.md) share
 the data, Transformer, and [refiner settings](configs/parallel_refine/refiner/dnn_default.json).

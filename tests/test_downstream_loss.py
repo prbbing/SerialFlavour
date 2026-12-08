@@ -66,7 +66,7 @@ def test_real_downstream_training_and_validation_use_weighted_ce(
     run = SimpleNamespace(seed=1, output_name="parallel_seed1")
     study = SimpleNamespace(
         refiners={kind: config}, path=tmp_path / "experiment.json",
-        source_sha256="test", experiment_markers={},
+        source_sha256="test",
         refiner_directory=lambda *args: output,
         checkpoint=lambda *args: tmp_path / "upstream.pt")
     features = torch.tensor([[1., 0.], [0., 1.], [1., 1.], [2., -1.], [-1., 2.], [-1., -1.]])

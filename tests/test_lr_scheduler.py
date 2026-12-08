@@ -113,7 +113,7 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
     output = tmp_path / kind
     study = SimpleNamespace(
         refiners={kind: config}, path=tmp_path / "experiment.json",
-        source_sha256="test", experiment_markers={},
+        source_sha256="test",
         refiner_directory=lambda *args: output,
         checkpoint=lambda *args: tmp_path / "upstream.pt")
     cache = SimpleNamespace(
@@ -174,7 +174,7 @@ def test_parallel_trainer_monitors_jet_loss_and_preserves_best_checkpoint(tmp_pa
     config.epochs = 12
     output = tmp_path / "parallel"
     fake_study = SimpleNamespace(
-        path=tmp_path / "experiment.json", experiment_name="test", experiment_markers={},
+        path=tmp_path / "experiment.json", experiment_name="test",
         source_sha256="test", selected_seeds=lambda *args: [run],
         parallel_directory=lambda *args: output)
     monkeypatch.setattr(module, "load_study_config", lambda *args: fake_study)

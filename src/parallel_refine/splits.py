@@ -15,7 +15,6 @@ import numpy as np
 from src.data import _read_fields, _require_fields, _row_count, _save_cache_atomic
 
 
-SPLIT_VERSION = "parallel_refine_event_v2"
 SPLIT_NAMES = ("a_train", "a_val", "b_train", "b_val", "y_test")
 
 
@@ -312,7 +311,6 @@ def build_split_indices(config, flavours, event_numbers, jet_pt, jet_eta) -> Par
         for name, indices in arrays.items()
     }
     summary = {
-        "split_version": SPLIT_VERSION,
         "data_seed": int(config.data_seed),
         "selected_jets": {name: int(len(value)) for name, value in arrays.items()},
         "unique_events": {name: int(len(value)) for name, value in event_sets.items()},
@@ -363,13 +361,17 @@ def load_split_bundle(
         arrays = {name: values[name] for name in SPLIT_NAMES}
     summary = json.loads(
         (directory / "split_manifest.json").read_text(encoding="utf-8"))
-    if summary.get("split_version") != SPLIT_VERSION:
-        raise ValueError("split bundle version mismatch")
+    index_hashes = summary.get("index_sha256")
+    split_sizes = summary.get("selected_jets")
+    if not isinstance(index_hashes, dict) or not isinstance(split_sizes, dict):
+        raise ValueError(f"split bundle is missing index hashes or sizes: {directory}")
     if config is not None and summary.get("request") != _split_request(config):
         raise ValueError(
             "split bundle does not match the active data configuration; "
             "use a new split_dir or regenerate with --force")
     for name, values in arrays.items():
-        if _hash(values) != summary["index_sha256"][name]:
+        if values.ndim != 1 or values.size != split_sizes.get(name):
+            raise ValueError(f"split index shape mismatch for {name}")
+        if _hash(values) != index_hashes.get(name):
             raise ValueError(f"split index hash mismatch for {name}")
     return ParallelRefineSplits(arrays, summary)

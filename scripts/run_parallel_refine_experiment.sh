@@ -49,7 +49,7 @@ print(" ".join(study.refiners["recipes"]))
 print("Reuse A-train" if "reuse_seed" in study.data else "Disjoint A/B")
 print(f"A-train={sizes['a_train']:,} B-train={sizes['b_train']:,} Y-test={sizes['y_test']:,}")
 print(study.data["train_file"])
-print(study.output_directory)
+print(study.output_directory.as_posix())
 PY
 )
 mapfile -t fields <<< "$metadata"
@@ -57,7 +57,7 @@ experiment="${fields[0]}"
 read -r -a seeds <<< "${fields[1]}"
 read -r -a downstream_seeds <<< "${fields[2]}"
 read -r -a recipes <<< "${fields[3]}"
-log_dir="logs/parallel_refine/$experiment"
+log_dir="${fields[7]}/logs"
 
 echo "CONFIG: $config"
 echo "EXPERIMENT: $experiment"

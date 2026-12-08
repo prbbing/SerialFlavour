@@ -1,2 +1,4 @@
 # Prepared figure inputs have byte-level checksums in the catalog.
 plots/data/prepared/*.json text eol=lf
+
+scripts/*.sh text eol=lf

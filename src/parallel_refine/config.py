@@ -14,8 +14,8 @@ from src.lr_scheduler import resolve_lr_scheduler
 
 
 REQUIRED_SPLITS = ("a_train", "a_val", "b_train", "b_val", "y_test")
-COMPONENT_CONFIG_VERSION = "parallel_refine_component_refs_v3"
-EXPERIMENT_CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs/parallel_refine/experiments"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+EXPERIMENT_CONFIG_DIR = REPO_ROOT / "configs/parallel_refine/experiments"
 DEFAULT_EXPERIMENT_CONFIG = EXPERIMENT_CONFIG_DIR / "3m_75_25_disjoint_allocation.json"
 COMPONENT_KEYS = {
     "data": {"data"},
@@ -30,7 +30,6 @@ FEATURE_RECIPES = {
     "DNN-ori-pair": ("embedding", "origin", "pair_weighted_embedding", "pair_statistics"),
     GRAPH_RECIPE: ("embedding", "origin", "pair_statistics"),
 }
-EXPERIMENT_MANIFEST_VERSION = "parallel_refine_experiment_manifest_v2"
 
 
 def _deep_merge(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
@@ -79,7 +78,6 @@ def _resolve_experiment(source: Path, raw: dict[str, Any]) -> dict[str, Any]:
         "config_kind": "experiment",
         "experiment": copy.deepcopy(raw.get("experiment")),
         "composition": {
-            "version": COMPONENT_CONFIG_VERSION,
             "experiment_file_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "sources": {},
         },
@@ -120,17 +118,6 @@ class StudyConfig:
     @property
     def experiment_name(self) -> str:
         return self.study_name
-
-    @property
-    def experiment_markers(self) -> dict[str, Any]:
-        markers = self.values["experiment"].get("markers", {})
-        return {
-            "experiment_id": self.study_name,
-            "label": markers.get("label", self.study_name),
-            "tags": list(markers.get("tags", [])),
-            "comparison_group": markers.get("comparison_group"),
-            "variables": copy.deepcopy(markers.get("variables", {})),
-        }
 
     @property
     def output_directory(self) -> Path:
@@ -253,17 +240,32 @@ def _require_increasing_numeric_list(mapping: dict[str, Any], key: str) -> None:
         raise ValueError(f"{key} must be a strictly increasing numeric list")
 
 
-def runtime_path(path: str) -> str:
-    """Resolve the published configurations' storage paths at run time."""
-    jetset = os.environ.get("SERIALFLAVOUR_JETSET")
-    if jetset and path == "/data/yuyang/opendata/gn2_tt/mc-flavtag-ttbar-medium.h5":
-        return Path(jetset).expanduser().resolve().as_posix()
-    run_root = os.environ.get("SERIALFLAVOUR_RUN_ROOT")
-    prefix = "/data/yuyang/SerialFlavour/"
-    if run_root and path.startswith(prefix):
-        relative = path.removeprefix(prefix)
-        return (Path(run_root).expanduser().resolve() / relative).as_posix()
-    return path
+def _absolute_path(value: str | Path, base: Path, key: str) -> str:
+    if not isinstance(value, (str, Path)) or not str(value).strip():
+        raise ValueError(f"{key} must be a non-empty path")
+    return (base / Path(value).expanduser()).resolve().as_posix()
+
+
+def _resolve_storage(values: dict[str, Any]) -> None:
+    run_root = Path(os.environ.get("SERIALFLAVOUR_RUN_ROOT") or REPO_ROOT / "local/runs")
+    run_root = run_root.expanduser().resolve()
+    experiment = values["experiment"]
+    experiment["output_root"] = _absolute_path(
+        experiment.get("output_root", "results/parallel_refine"),
+        run_root, "experiment.output_root")
+    cache_dir = Path(experiment["output_root"]) / experiment["name"] / "cache"
+
+    data = values["data"]
+    jetset = os.environ.get("SERIALFLAVOUR_JETSET") or (
+        REPO_ROOT / "local/data/mc-flavtag-ttbar-medium.h5")
+    data["train_file"] = _absolute_path(data.get("train_file", jetset), Path.cwd(), "data.train_file")
+    for section, defaults in (
+        ("data", {"split_dir": cache_dir / "splits", "processed_cache_dir": cache_dir / "processed"}),
+        ("feature_cache", {"root": cache_dir / "frozen_features", "graph_root": cache_dir / "pair_graph"}),
+    ):
+        storage = values[section]
+        for key, default in defaults.items():
+            storage[key] = _absolute_path(storage.get(key, default), run_root, f"{section}.{key}")
 
 
 def load_study_config(path: str | Path) -> StudyConfig:
@@ -289,35 +291,7 @@ def load_study_config(path: str | Path) -> StudyConfig:
             or Path(name).name != name
             or name in {".", ".."}):
         raise ValueError("experiment.name must be a safe directory name")
-    if not isinstance(experiment.get("output_root"), str) or not experiment["output_root"]:
-        raise ValueError("experiment.output_root must be a non-empty path")
-    markers = experiment.get("markers", {})
-    if not isinstance(markers, dict):
-        raise ValueError("experiment.markers must be an object")
-    if set(markers) - {"label", "tags", "comparison_group", "variables"}:
-        raise ValueError(
-            "experiment.markers may only define label, tags, comparison_group, "
-            "and variables")
-    for key in ("label", "comparison_group"):
-        value = markers.get(key)
-        if value is not None and (not isinstance(value, str) or not value.strip()):
-            raise ValueError(f"experiment.markers.{key} must be a non-empty string")
-    tags = markers.get("tags", [])
-    if (
-            not isinstance(tags, list)
-            or any(not isinstance(tag, str) or not tag.strip() for tag in tags)
-            or len({tag.strip() for tag in tags}) != len(tags)):
-        raise ValueError(
-            "experiment.markers.tags must be a list of unique non-empty strings")
-    variables = markers.get("variables", {})
-    allowed_variable_types = (str, int, float, bool, type(None))
-    if (
-            not isinstance(variables, dict)
-            or any(not isinstance(key, str) or not key.strip() for key in variables)
-            or any(not isinstance(value, allowed_variable_types)
-                   for value in variables.values())):
-        raise ValueError(
-            "experiment.markers.variables must map non-empty strings to JSON scalars")
+    _resolve_storage(values)
 
     sizes = values["data"].get("sizes", {})
     for split in REQUIRED_SPLITS:
@@ -338,9 +312,6 @@ def load_study_config(path: str | Path) -> StudyConfig:
         raise ValueError(
             "shared validation requires data.sizes.a_val == data.sizes.b_val")
     _require_positive_int(values["data"], "data_seed")
-    for key in ("train_file", "split_dir", "processed_cache_dir"):
-        if not isinstance(values["data"].get(key), str) or not values["data"][key]:
-            raise ValueError(f"data.{key} must be a non-empty path")
     _require_positive_int(values["data"], "top_k")
     jet_fields = values["data"].get("jet_fields")
     if (
@@ -560,9 +531,6 @@ def load_study_config(path: str | Path) -> StudyConfig:
     if not required_downstream.issubset(cache_splits):
         raise ValueError(
             "feature_cache.splits does not include the splits required by this route")
-    if not isinstance(values["feature_cache"].get("root"), str) or not values[
-            "feature_cache"]["root"]:
-        raise ValueError("feature_cache.root must be a non-empty path")
     _require_positive_int(values["feature_cache"], "batch_size")
 
     refiners = values["refiners"]
@@ -618,10 +586,6 @@ def load_study_config(path: str | Path) -> StudyConfig:
             "refiners.dnn.tensorboard.subdir must be a safe relative path")
 
     if GRAPH_RECIPE in recipes:
-        graph_root = values["feature_cache"].get("graph_root")
-        if not isinstance(graph_root, str) or not graph_root:
-            raise ValueError(
-                "feature_cache.graph_root is required for graph refiners")
         graph_dtype = values["feature_cache"].get("graph_dtype", "float32")
         if graph_dtype not in {"float16", "float32"}:
             raise ValueError(
@@ -674,14 +638,6 @@ def load_study_config(path: str | Path) -> StudyConfig:
             if configured_loss is not None and configured_loss != loss:
                 raise ValueError(f"refiners.{kind}.loss must match the upstream jet objective")
             values["refiners"][kind]["loss"] = loss
-    for section, keys in (
-        (experiment, ("output_root",)),
-        (values["data"], ("train_file", "split_dir", "processed_cache_dir")),
-        (values["feature_cache"], ("root", "graph_root")),
-    ):
-        for key in keys:
-            if isinstance(section.get(key), str):
-                section[key] = runtime_path(section[key])
     return StudyConfig(source, values, tuple(runs))
 
 
@@ -698,7 +654,6 @@ def parallel_values(study: StudyConfig, run: SeedRun, *, stage: str) -> dict[str
     parallel = study.parallel
     values = copy.deepcopy(_DEFAULTS)
     values.update({
-        "runtime_config_version": "parallel_refine_runtime_v3",
         "experiment_config": str(study.path),
         "experiment_config_sha256": study.source_sha256,
         "experiment_name": run.output_name,
@@ -788,11 +743,7 @@ def write_experiment_manifest(study: StudyConfig) -> Path:
     """Write one immutable-identity manifest shared by all study stages."""
     path = study.data_directory / "experiment_manifest.json"
     payload = {
-        "version": EXPERIMENT_MANIFEST_VERSION,
         "study_name": study.study_name,
-        "upstream_experiment_name": study.study_name,
-        "refiner_output_experiment_name": study.study_name,
-        "experiment_markers": study.experiment_markers,
         "experiment_config": str(study.path),
         "experiment_config_sha256": study.source_sha256,
         "experiment_file_sha256": study.experiment_file_sha256,

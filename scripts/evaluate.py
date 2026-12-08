@@ -51,11 +51,9 @@ def _probability_table(models, loader, device, batch_inputs):
 def _write_manifest(path, *, study, run, recipe, downstream_seed, model, cache,
                     result, checkpoint, graph_cache=None):
     payload = {
-        "evaluation_version": "parallel_refine_y_v1",
         "study_name": study.study_name,
         "experiment_config": str(study.path),
         "experiment_config_sha256": study.source_sha256,
-        "experiment_markers": study.experiment_markers,
         "parallel_seed": run.seed,
         "downstream_seed": downstream_seed,
         "parallel_output_name": run.output_name,

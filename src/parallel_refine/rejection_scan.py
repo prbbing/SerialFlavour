@@ -33,7 +33,6 @@ def build_scan(directory, *, curves=None):
     if curves is None:
         curves = rejection_curves(y, probabilities)
     payload = {
-        "schema_version": "parallel_rejection_scan_v1",
         "model": "parallel",
         "study_name": manifest["study_name"],
         "parallel_seed": manifest["parallel_seed"],

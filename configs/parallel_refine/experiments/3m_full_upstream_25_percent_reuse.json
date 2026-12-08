@@ -1,44 +1,19 @@
 {
   "components": {
-    "data": "../data/experiment1_ex_n3m.json",
-    "parallel": "../parallel/experiment1_p122k.json",
+    "data": "../data/jetset_3m.json",
+    "parallel": "../parallel/transformer_122k.json",
     "refiner": "../refiner/dnn_default.json"
   },
   "config_kind": "experiment",
   "experiment": {
-    "name": "experiment1_ex_v2_p122k_n3m_a100_reuse25",
-    "output_root": "/data/yuyang/SerialFlavour/results/parallel_refine",
-    "markers": {
-      "label": "3M | Transformer on the full training pool | 25% reused by refiners",
-      "tags": [
-        "upstream-train-reuse"
-      ],
-      "variables": {
-        "parallel_parameters": 122077,
-        "total_dataset_jets": 3000000,
-        "train_pool_jets": 2100000,
-        "validation_jets": 300000,
-        "test_jets": 600000,
-        "a_train_jets": 2100000,
-        "b_train_jets": 525000,
-        "a_fraction_percent": 100,
-        "b_fraction_percent": 0,
-        "dnn_enabled": true,
-        "lambda_jet": 1.0,
-        "lambda_origin": 0.5,
-        "lambda_pair": 1.5,
-        "refiner_train_reuse_percent": 25
-      }
-    }
+    "name": "3m_full_upstream_25_percent_reuse"
   },
   "overrides": {
     "data": {
-      "split_dir": "/data/yuyang/SerialFlavour/parallel_refine/cache/splits/experiment1_ex_v2_n3m_a100_reuse25",
       "sizes": {
         "a_train": 2100000,
         "b_train": 525000
       },
-      "processed_cache_dir": "/data/yuyang/SerialFlavour/parallel_refine/cache/processed/reuse25",
       "reuse_seed": 42
     },
     "parallel": {

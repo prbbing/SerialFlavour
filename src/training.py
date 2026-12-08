@@ -125,7 +125,6 @@ def save_history(history, output_dir, *, metadata=None):
     output.mkdir(parents=True, exist_ok=True)
     rows = [{"epoch": epoch, **row} for epoch, row in enumerate(history, 1)]
     payload = {
-        "history_version": "parallel_training_history_v1",
         "metadata": metadata or {},
         "epochs": rows,
     }

@@ -132,7 +132,6 @@ def train_refiner(study, run, recipe, downstream_seed, *, model, config, device,
                 })
             save_history_csv(history, output / "training_history.csv")
             write_json_atomic(output / "training_history.json", {
-                "history_version": "parallel_refine_graph_dnn_v1" if graph else "parallel_refine_dnn_v1",
                 **identity, "epochs": history,
             })
             print(f"{log} epoch={epoch} train_weighted_ce={train['loss']:.6f} "
@@ -175,7 +174,6 @@ def train_refiner(study, run, recipe, downstream_seed, *, model, config, device,
             "model": "graph_dnn_refiner" if graph else "dnn",
             "experiment_config": str(study.path),
             "experiment_config_sha256": study.source_sha256,
-            "experiment_markers": study.experiment_markers,
             "parallel_output_name": run.output_name,
             "parallel_checkpoint": str(study.checkpoint(run).resolve()),
             **identity,

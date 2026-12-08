@@ -23,7 +23,6 @@ from src.parallel_refine.upstream import (
 from src.parallel_refine.splits import load_split_bundle
 
 
-FEATURE_SCHEMA_VERSION = "parallel_refine_structured_pool_v4"
 _FEATURE_EPS = 1e-12
 _NAMED_FEATURE_PREFIXES = {
     "embedding": "pooled_",
@@ -111,12 +110,15 @@ def sha256_array(values: np.ndarray) -> str:
     return hashlib.sha256(np.ascontiguousarray(values).tobytes()).hexdigest()
 
 
+def feature_cache_key(kind: str, checkpoint: str | Path, split_hash: str) -> str:
+    identity = f"{kind}:{sha256_file(checkpoint)}:{split_hash}"
+    return hashlib.sha256(identity.encode()).hexdigest()[:24]
+
+
 def cache_directory(
         study: StudyConfig, run: SeedRun, split: str, checkpoint: str | Path,
         split_index_sha256: str) -> Path:
-    identity = (
-        f"{FEATURE_SCHEMA_VERSION}_{sha256_file(checkpoint)[:12]}_"
-        f"{split_index_sha256[:12]}")
+    identity = feature_cache_key("frozen_features", checkpoint, split_index_sha256)
     return Path(study.cache["root"]) / run.output_name / split / identity
 
 
@@ -352,7 +354,6 @@ def load_frozen_cache(
             f"missing frozen feature cache: {directory}; run scripts/generate_cache.py")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     expected = {
-        "version": FEATURE_SCHEMA_VERSION,
         "study_name": study.study_name,
         "parallel_seed": run.seed,
         "parallel_output_name": run.output_name,
@@ -381,9 +382,8 @@ def load_frozen_cache(
 
 
 def _cache_metadata(study, run, split, checkpoint, split_hash, active_config, raw,
-                    *, version, dtype):
+                    *, dtype):
     return {
-        "version": version,
         "study_name": study.study_name,
         "parallel_seed": run.seed,
         "parallel_output_name": run.output_name,
@@ -402,10 +402,9 @@ def _frozen_metadata(study, run, split, checkpoint, split_hash, active_config, r
                      feature_names, feature_groups):
     return {
         **_cache_metadata(study, run, split, checkpoint, split_hash, active_config, raw,
-                          version=FEATURE_SCHEMA_VERSION, dtype=study.cache.get("dtype", "float32")),
+                          dtype=study.cache.get("dtype", "float32")),
         "experiment_config": str(study.path),
         "experiment_config_sha256": study.source_sha256,
-        "experiment_markers": study.experiment_markers,
         "track_fields": list(active_config.track_fields),
         "jet_fields": list(active_config.jet_fields),
         "normalization": active_config.normalization,
@@ -440,8 +439,7 @@ def generate_frozen_and_graph_cache(
     ``force`` is set.
     """
     from src.parallel_refine.graph_cache import (
-        GRAPH_CACHE_VERSION, graph_cache_directory, graph_cache_writer,
-        load_graph_cache)
+        graph_cache_directory, graph_cache_writer, load_graph_cache)
 
     checkpoint = study.checkpoint(run)
     if not checkpoint.is_file():
@@ -537,7 +535,7 @@ def generate_frozen_and_graph_cache(
         if need_graph:
             graph_writer.finalize(_cache_metadata(
                 study, run, split, checkpoint, split_hash, active_config, raw,
-                version=GRAPH_CACHE_VERSION, dtype=study.cache.get("graph_dtype", "float32")))
+                dtype=study.cache.get("graph_dtype", "float32")))
     except BaseException:
         if frozen_writer is not None:
             frozen_writer.abort()

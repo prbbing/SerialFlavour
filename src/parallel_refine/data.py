@@ -30,9 +30,6 @@ from src.data import (
 from src.parallel_refine.splits import load_split_bundle
 
 
-CACHE_VERSION = "parallel_refine_topk_normalized_mmap_v5"
-NORMALIZATION_VERSION = "parallel_refine_a_train_standardization_v1"
-PROCESSED_CACHE_MANIFEST_VERSION = "parallel_refine_processed_mmap_v1"
 JET_AUX_FIELDS = (
     "HadronConeExclTruthLabelID", "eventNumber", "pt_btagJes", "eta_btagJes",
 )
@@ -47,7 +44,9 @@ def _source_identity(path: str) -> str:
     return f"{os.path.abspath(path)}:{stat.st_size}:{stat.st_mtime_ns}"
 
 
-def _cache_path(config, split_name: str, indices: np.ndarray) -> Path:
+def _cache_path(
+        config, split_name: str, indices: np.ndarray, normalization_index_sha256: str,
+) -> Path:
     payload = b"\0".join((
         _source_identity(config.train_file).encode(),
         split_name.encode(),
@@ -57,7 +56,7 @@ def _cache_path(config, split_name: str, indices: np.ndarray) -> Path:
         str(config.top_k).encode(),
         json.dumps(config.normalization, sort_keys=True).encode(),
         json.dumps(config.truth_vertex, sort_keys=True).encode(),
-        CACHE_VERSION.encode(),
+        normalization_index_sha256.encode(),
     ))
     digest = hashlib.sha256(payload).hexdigest()[:20]
     # This is a cache stem, rather than one archive file. Each field is stored
@@ -114,11 +113,7 @@ def _publish_processed_cache(
                 "shape": list(values.shape),
                 "dtype": str(values.dtype),
             }
-        manifest = {
-            "version": PROCESSED_CACHE_MANIFEST_VERSION,
-            "cache_version": CACHE_VERSION,
-            "arrays": specifications,
-        }
+        manifest = {"arrays": specifications}
         handle = tempfile.NamedTemporaryFile(
             prefix=f".{cache_stem.name}.{generation}.", suffix=".json",
             dir=cache_stem.parent, mode="w", encoding="utf-8", delete=False)
@@ -138,10 +133,7 @@ def _publish_processed_cache(
 
 def _processed_specifications(manifest_text: str, manifest_path: Path) -> dict:
     manifest = json.loads(manifest_text)
-    if (
-            manifest.get("version") != PROCESSED_CACHE_MANIFEST_VERSION
-            or manifest.get("cache_version") != CACHE_VERSION
-            or not isinstance(manifest.get("arrays"), dict)):
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("arrays"), dict):
         raise ValueError(f"processed cache schema mismatch: {manifest_path}")
     return manifest["arrays"]
 
@@ -222,8 +214,6 @@ def _normalization_path(config, bundle) -> Path:
         ",".join(config.jet_fields).encode(),
         str(config.top_k).encode(),
         json.dumps(config.normalization, sort_keys=True).encode(),
-        CACHE_VERSION.encode(),
-        NORMALIZATION_VERSION.encode(),
     ))
     digest = hashlib.sha256(payload).hexdigest()[:20]
     return Path(config.cache_dir) / f"normalization_{digest}.npz"
@@ -582,12 +572,15 @@ def _validate_workers(workers) -> int:
 
 
 def _processed_split_entries(config, bundle, split_names):
+    normalization_source = config.normalization["source_split"]
+    normalization_index_sha256 = bundle.summary["index_sha256"][normalization_source]
     entries = []
     for name in split_names:
         if name not in bundle.arrays:
             raise KeyError(f"unknown Parallel Refine split {name!r}")
         indices = np.asarray(bundle.arrays[name], dtype=np.int64)
-        entries.append((name, indices, _cache_path(config, name, indices)))
+        path = _cache_path(config, name, indices, normalization_index_sha256)
+        entries.append((name, indices, path))
     return entries
 
 
