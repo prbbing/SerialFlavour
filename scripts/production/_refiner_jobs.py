@@ -8,7 +8,7 @@ import shutil
 from scripts.production import _commands
 from scripts.production._scheduler import Task, run_private_command as run_command
 from src.parallel_refine.cache_workspace import cache_workspace
-from src.parallel_refine.config import GRAPH_RECIPES
+from src.parallel_refine.config import GRAPH_RECIPE
 
 TRAIN_SPLITS = ("b_train", "b_val")
 EVALUATION_SPLITS = ("y_test",)
@@ -27,7 +27,7 @@ def require_upstream_artifacts(study, runs):
 
 
 def refiner_checkpoints(study, run, recipe, seed):
-    kind = "graph_refiner" if recipe in GRAPH_RECIPES else "dnn"
+    kind = "graph_refiner" if recipe == GRAPH_RECIPE else "dnn"
     directory = study.refiner_directory(run, recipe, seed)
     return directory / f"best_{kind}.pt", directory / f"last_{kind}.pt"
 
@@ -96,7 +96,7 @@ def aggregate_path(study, recipe):
 
 
 def build_phase(study, recipe, log_base, *, prepare_processed, prefetch_y_cache=False):
-    graph = recipe in GRAPH_RECIPES
+    graph = recipe == GRAPH_RECIPE
     tasks = []
     completed = []
     for run in study.seeds:

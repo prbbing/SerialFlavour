@@ -13,21 +13,19 @@
   },
   "refiners": {
     "seed_pairing": "cartesian",
-    "downstream_seeds": [1, 2, 3, 4, 5],
+    "downstream_seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
     "recipes": [
       "DNN-embed",
-      "DNN-embed-double",
       "DNN-origin",
-      "DNN-pair-no-statistics",
       "DNN-pair",
       "DNN-ori-pair",
-      "DNN-ori-pair-104",
-      "DNN-jet-embed-aux",
-      "DNN-graph-2layer",
-      "DNN-graph-1layer",
-      "DNN-graph-104",
-      "DNN-graph-2layer-32d",
-      "DNN-graph-2layer-jet"
+      "DNN-graph"
     ],
     "dnn": {
       "gpu_ids": [
@@ -64,21 +62,8 @@
       "gpu_ids": [
         -1
       ],
-      "hidden_dim": 64,
-      "num_layers": 2,
-      "recipe_overrides": {
-        "DNN-graph-1layer": {
-          "num_layers": 1
-        },
-        "DNN-graph-104": {
-          "num_layers": 1,
-          "hidden_dim": 48
-        },
-        "DNN-graph-2layer-32d": {
-          "num_layers": 2,
-          "hidden_dim": 32
-        }
-      },
+      "hidden_dim": 48,
+      "num_layers": 1,
       "output_dim": "track_embedding_dim",
       "hidden_dims": [
         128,

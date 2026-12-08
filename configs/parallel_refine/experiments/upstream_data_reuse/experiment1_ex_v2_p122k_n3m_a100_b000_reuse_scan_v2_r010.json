@@ -23,7 +23,7 @@
         "lambda_origin": 0.5,
         "lambda_pair": 1.5,
         "parallel_parameters": 122077,
-        "refiner_recipes": "DNN-embed,DNN-ori-pair-104,DNN-graph-104,DNN-origin,DNN-pair-no-statistics,DNN-pair,DNN-ori-pair,DNN-graph",
+        "refiner_recipes": "DNN-embed,DNN-origin,DNN-pair,DNN-ori-pair,DNN-graph",
         "refiner_train_reuse_percent": 10,
         "test_jets": 600000,
         "total_dataset_jets": 3000000,
@@ -60,10 +60,7 @@
     "refiners": {
       "recipes": [
         "DNN-embed",
-        "DNN-ori-pair-104",
-        "DNN-graph-104",
         "DNN-origin",
-        "DNN-pair-no-statistics",
         "DNN-pair",
         "DNN-ori-pair",
         "DNN-graph"

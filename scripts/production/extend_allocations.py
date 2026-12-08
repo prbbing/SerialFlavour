@@ -27,11 +27,11 @@ from scripts.production._scheduler import (
     run_private_command as run_command, run_tasks,
 )
 from scripts.production.compare_graph import prune_allocation
-from src.parallel_refine.config import GRAPH_107_RECIPE, allocation_config_path, load_study_config
+from src.parallel_refine.config import GRAPH_RECIPE, allocation_config_path, load_study_config
 
 
-RECIPES = ("DNN-embed", "DNN-origin", "DNN-pair", "DNN-ori-pair", GRAPH_107_RECIPE)
-SCALING_RECIPES = ("DNN-embed", "DNN-ori-pair", GRAPH_107_RECIPE)
+RECIPES = ("DNN-embed", "DNN-origin", "DNN-pair", "DNN-ori-pair", GRAPH_RECIPE)
+SCALING_RECIPES = ("DNN-embed", "DNN-ori-pair", GRAPH_RECIPE)
 A_PERCENTS = range(45, 0, -5)
 UPSTREAM_SPLITS = ("a_train", "a_val")
 

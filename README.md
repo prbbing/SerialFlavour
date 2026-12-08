@@ -57,8 +57,8 @@ Use a fresh run root when starting with the release configurations so the
 experiment manifests describe the recipe lists and settings for that run.
 
 The end-to-end launcher prepares the data, trains the Transformer and
-configured refiners, including DNN-pair, and evaluates them on the held-out Y-test sample. The
-example has 1,575,000 A-train jets, 525,000 B-train jets, 300,000 shared
+the five default refiners, and evaluates both stages on the held-out Y-test
+sample. The example has 1,575,000 A-train jets, 525,000 B-train jets, 300,000 shared
 validation jets, and 600,000 Y-test jets. The fixed 100/0 and
 allocation-matched reuse studies have separate launchers in the
 [experiment-to-figure map](plots/README.md#figure-inputs-and-experiment-families).
@@ -69,10 +69,8 @@ The [experiment index](configs/parallel_refine/experiments/README.md) follows
 the Results, Discussion, and Appendix sections. It links to the configuration
 directories and launchers for the manuscript and the full figure collection.
 
-Use the paper names in `refiners.recipes` and with `--recipe`, such as
-a `--recipe DNN-embed` option on the fixed-upstream reuse launcher. The
-[refiner reference](plots/README.md#refiner-names) lists the paper names,
-comparison variants, and their saved result directories.
+Use `DNN-embed`, `DNN-origin`, `DNN-pair`, `DNN-ori-pair`, and `DNN-graph`
+in `refiners.recipes` and with `--recipe`.
 
 The same refiner names appear in configuration, command-line arguments,
 checkpoint metadata, and output directories. For example, DNN-embed

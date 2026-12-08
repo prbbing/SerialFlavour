@@ -26,13 +26,13 @@ from scripts.production._scheduler import (
     Task, run_private_command as run_command, run_tasks, task_queue_order,
 )
 from src.parallel_refine.config import (
-    EXPERIMENT_CONFIG_DIR, GRAPH_RECIPES, active_parallel_config, load_study_config,
+    EXPERIMENT_CONFIG_DIR, GRAPH_RECIPE, active_parallel_config, load_study_config,
 )
 
 
 CONFIG = (EXPERIMENT_CONFIG_DIR / "upstream_data_reuse"
           / "experiment1_ex_v2_p122k_n3m_a100_b000_refiner25.json")
-SWEEP_RECIPES = ("DNN-ori-pair", "DNN-graph-104", "DNN-embed", "DNN-origin", "DNN-pair-no-statistics")
+SWEEP_RECIPES = ("DNN-ori-pair", GRAPH_RECIPE, "DNN-embed", "DNN-origin", "DNN-pair")
 
 
 def sweep_configs():
@@ -66,7 +66,7 @@ def build_tasks(study, runs, stage, log_base, *, evaluation_recipes=()):
         cache = cache_task(study, run, splits, log_base, (prep.name,), label=cache_label)
         consumers = []
         if stage == "train":
-            recipes = sorted(study.refiners["recipes"], key=lambda recipe: recipe not in GRAPH_RECIPES)
+            recipes = sorted(study.refiners["recipes"], key=lambda recipe: recipe != GRAPH_RECIPE)
             for recipe in recipes:
                 consumers.extend(training_tasks(study, run, recipe, cache, log_base))
             tasks.append(Task(f"{prefix}/prune_train",
@@ -114,7 +114,7 @@ def build_sweep_tasks(selected, log_root):
             dnn_jobs = []
             graph_jobs = []
             for priority, recipe in enumerate(SWEEP_RECIPES):
-                is_graph = recipe in GRAPH_RECIPES
+                is_graph = recipe == GRAPH_RECIPE
                 jobs = graph_jobs if is_graph else dnn_jobs
                 cache = graph if is_graph else structured
                 jobs.extend(replace(task, priority=priority)

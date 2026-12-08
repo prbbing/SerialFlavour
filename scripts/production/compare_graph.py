@@ -26,7 +26,7 @@ from scripts.production._scheduler import (
 from scripts.production.fixed_reuse import REUSE_CONFIG_DIR, SCAN, prune_processed_train
 from scripts.production.matched_reuse import preflight as preflight_reuse
 from src.parallel_refine.config import (
-    GRAPH_107_RECIPE, allocation_config_path, load_study_config, runtime_path)
+    GRAPH_RECIPE, allocation_config_path, load_study_config, runtime_path)
 
 
 PERCENTS = range(5, 51, 5)
@@ -51,8 +51,8 @@ def plans_for(group, processed_cache, total_m=3, *, percents=PERCENTS):
         markers = experiment["markers"]
         markers["comparison_group"] = campaign_name(total_m)
         markers["label"] = f"{total_m}M DNN-graph | {group} | {100 - percent}/{percent}"
-        markers["variables"]["refiner_recipes"] = GRAPH_107_RECIPE
-        raw["overrides"]["refiners"] = {"recipes": [GRAPH_107_RECIPE]}
+        markers["variables"]["refiner_recipes"] = GRAPH_RECIPE
+        raw["overrides"]["refiners"] = {"recipes": [GRAPH_RECIPE]}
         # The same Y indices can have different A-train normalization statistics.
         raw["overrides"]["data"]["processed_cache_dir"] = posixpath.join(
             processed_cache, experiment["upstream_experiment_name"])
@@ -68,14 +68,14 @@ def write_graph_config(path, raw):
 
 
 def run_allocation(study, group, log_base, gpus, retries):
-    result = aggregate_path(study, GRAPH_107_RECIPE)
+    result = aggregate_path(study, GRAPH_RECIPE)
     require_upstream_artifacts(study, study.seeds)
     if group == "reused":
         preflight_reuse(study, study.seeds, "train")
     tasks = [
         replace(task, action=partial(run_cache_with_retries, task, retries))
         if task.cache_build else task
-        for task in build_phase(study, GRAPH_107_RECIPE, log_base,
+        for task in build_phase(study, GRAPH_RECIPE, log_base,
                                 prefetch_y_cache=True, prepare_processed=True)
     ]
     if not run_tasks(tasks, gpus) or not result.is_file():
@@ -110,7 +110,7 @@ def run_campaign(plans, directory, log_root, gpus, retries):
             try:
                 write_graph_config(path, raw)
                 study = load_study_config(path)
-                if not aggregate_path(study, GRAPH_107_RECIPE).is_file():
+                if not aggregate_path(study, GRAPH_RECIPE).is_file():
                     free_bytes = shutil.disk_usage(space_path).free
                     if free_bytes <= MIN_FREE_GIB * 2**30:
                         print(f"Stopped before {allocation}: {free_bytes / 2**30:.2f} GiB free on "

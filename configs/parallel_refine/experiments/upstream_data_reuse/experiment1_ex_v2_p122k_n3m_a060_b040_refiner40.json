@@ -61,11 +61,11 @@
     },
     "refiners": {
       "recipes": [
-        "DNN-ori-pair",
-        "DNN-graph-104",
         "DNN-embed",
         "DNN-origin",
-        "DNN-pair-no-statistics"
+        "DNN-pair",
+        "DNN-ori-pair",
+        "DNN-graph"
       ]
     }
   }

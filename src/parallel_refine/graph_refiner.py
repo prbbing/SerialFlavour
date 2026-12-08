@@ -8,7 +8,6 @@ identical to the tabular refiners.
 from __future__ import annotations
 
 import json
-import copy
 from pathlib import Path
 
 import numpy as np
@@ -17,8 +16,6 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 
 from src.parallel_refine.cache import FrozenFeatureCache
-from src.parallel_refine.config import (
-    GRAPH_107_RECIPE, graph_node_source)
 from src.parallel_refine.downstream import build_refiner_classifier
 from src.parallel_refine.graph_cache import GraphFeatureCache
 
@@ -33,33 +30,20 @@ def assert_cache_alignment(table: FrozenFeatureCache, graph: GraphFeatureCache):
         raise ValueError("structured and graph cache event_number mismatch")
 
 
-def graph_node_values(graph: GraphFeatureCache, recipe: str, index: int):
-    source = graph_node_source(recipe)
-    if source == "valid":
-        return graph.track_mask[index].astype(np.float32, copy=True)[..., None]
-    return getattr(graph, source)[index].astype(np.float32, copy=True)
-
-
-def resolve_graph_config(graph_config, graph: GraphFeatureCache, *, recipe=None):
-    """Resolve one recipe's graph settings against a frozen checkpoint."""
-    resolved = copy.deepcopy(graph_config)
-    recipe_overrides = resolved.pop("recipe_overrides", {})
-    if recipe == GRAPH_107_RECIPE:
-        resolved.update(recipe_overrides.get("DNN-graph-104", {}))
-    if recipe is not None:
-        resolved.update(recipe_overrides.get(recipe, {}))
+def resolve_graph_config(graph_config, graph: GraphFeatureCache):
+    """Resolve the graph output width against the frozen Transformer."""
+    resolved = dict(graph_config)
     if resolved["output_dim"] == "track_embedding_dim":
         resolved["output_dim"] = int(graph.track_embedding.shape[-1])
     return resolved
 
 
 class CachedGraphDataset(Dataset):
-    def __init__(self, table, graph, context_columns, recipe):
+    def __init__(self, table, graph, context_columns):
         assert_cache_alignment(table, graph)
         self.graph = graph
-        self.recipe = recipe
         # Small per-jet fields are materialised once so each sample only reads
-        # the two large arrays (pair_probs, track_embedding/origin_probs) from
+        # the two large arrays (pair_probs, track_embedding) from
         # the mmap-backed cache.  The context block is a few tens of megabytes
         # and track_mask is one byte per track.
         self.context = np.ascontiguousarray(
@@ -72,26 +56,23 @@ class CachedGraphDataset(Dataset):
         return len(self.labels)
 
     def __getitem__(self, index):
-        if self.recipe == "DNN-graph-mask":
-            node_values = self.track_mask[index].astype(np.float32)[..., None]
-        else:
-            node_values = graph_node_values(self.graph, self.recipe, index)
         return {
             "context": torch.from_numpy(self.context[index]),
             "pair_probs": torch.from_numpy(np.array(
                 self.graph.pair_probs[index], dtype=np.float32, copy=True)),
             "track_mask": torch.from_numpy(self.track_mask[index]),
-            "node_values": torch.from_numpy(node_values),
+            "node_values": torch.from_numpy(np.array(
+                self.graph.track_embedding[index], dtype=np.float32, copy=True)),
             "y": torch.tensor(int(self.labels[index]), dtype=torch.long),
         }
 
 
-def create_graph_loader(table, graph, context_columns, recipe, *, batch_size,
+def create_graph_loader(table, graph, context_columns, *, batch_size,
                         shuffle, num_workers, seed):
     from src.config import dataloader_generator, seed_dataloader_worker
 
     return DataLoader(
-        CachedGraphDataset(table, graph, context_columns, recipe),
+        CachedGraphDataset(table, graph, context_columns),
         batch_size=batch_size, shuffle=shuffle, num_workers=num_workers,
         persistent_workers=num_workers > 0, pin_memory=torch.cuda.is_available(),
         generator=dataloader_generator(seed), worker_init_fn=seed_dataloader_worker)

@@ -41,13 +41,8 @@ upstream A-train / downstream B-train 比例。
 除实验标识、split 目录、A/B 样本数和上述 loss 系数外，其余设置继承
 现有 3M、75/25 配置，包括模型结构、类别权重、优化器、学习率调度、
 upstream seeds 1–5 和 downstream seeds 1–5 的 Cartesian 配对。
-下游 recipes 沿用 `DNN-embed`、`DNN-embed-double`、`DNN-origin`、`DNN-pair-no-statistics`、`DNN-pair`、`DNN-ori-pair`、`DNN-ori-pair-104`、`DNN-jet-embed-aux`、`DNN-graph-2layer`、`DNN-graph-1layer`、`DNN-graph-104`、`DNN-graph-2layer-32d`、`DNN-graph-2layer-jet`。
-`DNN-graph-104` 使用一层消息传递、48 维 GNN 隐藏状态；图输出维度、上下文输入和分类器沿用 DNN-graph-1layer。在 48 维 track embedding 下共 40,483 个参数，比 DNN-graph-1layer 减少 19.1%。节点输入仍为 track embedding。
-`DNN-graph-2layer-32d` 沿用 DNN-graph-2layer 的两层消息传递，仅将 GNN 隐藏维度从 64 改为 32；其余设置不变。在 48 维 track embedding 下共 37,171 个参数。
-其中 `DNN-origin` 相对 `DNN-embed` 增加冻结 track-origin 概率的 attention 汇总，
-`DNN-pair-no-statistics` 增加冻结 pair 概率加权的邻居 embedding 汇总，用于比较额外输入的作用。
-`DNN-embed-double` 将同一个 global jet representation 拼接两次，与 `DNN-pair-no-statistics` 参数量相同，
-用于比较相同参数量下额外 pair 信息的作用；它不增加输入信息或可表示的函数类别。
+每个权重点训练默认的五种 refiner：`DNN-embed`、`DNN-origin`、`DNN-pair`、
+`DNN-ori-pair` 和 `DNN-graph`。
 
 每组权重使用独立的 `experiment.name`，因此 checkpoint、冻结特征缓存
 和结果按实验标识隔离。结果目录为
@@ -79,13 +74,8 @@ nohup env GPU_POOL="0 1 2 3" PYTHON=python \
 ```
 
 16 个配置各训练 5 个 upstream seeds，共 80 个 Transformer。
-每个权重点运行 13 个 refiner 配方 × 5 个 upstream seeds × 5 个 downstream seeds，
-共 5,200 个 refiner。`DNN-ori-pair` 和 `DNN-ori-pair-104` 共用同一组上游检查点。
-队列按 `Parallel → B cache → recipe → Y cache → evaluation → prune`
-依赖调度，GPU 空闲后立即接收下一项任务。每张 GPU 同时接收一个调度单元；
-每个 recipe 单元沿用现有 production worker 的行为，在同一张 GPU 上
-并发训练 5 个 downstream seeds。`REFINE_GPUS` 默认是 GPU 数减一（最小为一），
-在仍有 upstream 排队时限制下游并发；upstream 队列清空后会利用其余 GPU。
+每个权重点运行 5 个 refiner 配方 × 5 个 upstream seeds × 5 个 downstream seeds，
+共 2,000 个 refiner。
 
 `GPU_POOL` 使用空格分隔的实际数字设备 ID；未设置时优先使用数字形式的
 `CUDA_VISIBLE_DEVICES`，否则默认 `0 1 2 3`。脚本检查可见 CUDA 设备数量，

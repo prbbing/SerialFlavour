@@ -74,7 +74,7 @@ def test_loss_grid_queues_all_configured_refiners_and_resumes(tmp_path, monkeypa
     config = sorted((EXPERIMENT_CONFIG_DIR / "loss_grid_scan").glob("*.json"))[0]
     study = load_study_config(config)
     expected = set(study.refiners["recipes"])
-    assert {"DNN-ori-pair", "DNN-ori-pair-104"} <= expected
+    assert expected == {"DNN-embed", "DNN-origin", "DNN-pair", "DNN-ori-pair", "DNN-graph"}
     commands = []
 
     class Worker:

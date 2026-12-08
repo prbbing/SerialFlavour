@@ -16,7 +16,7 @@ import torch
 
 from src.parallel_refine.cache import load_frozen_cache
 from src.parallel_refine.config import (
-    GRAPH_RECIPES, graph_context_recipe, load_study_config,
+    GRAPH_RECIPE, load_study_config,
     write_experiment_manifest, write_json_atomic)
 from src.parallel_refine.downstream import create_tabular_loader, load_dnn, tabular_batch_inputs
 from src.parallel_refine.graph_cache import load_graph_cache
@@ -90,18 +90,17 @@ def _evaluate_parallel(study, run, cache, probabilities, prediction_data):
 
 
 def _evaluate_recipe(study, run, recipe, seeds, cache, parallel_probabilities, prediction_data):
-    if recipe in GRAPH_RECIPES:
+    columns = cache.recipe_columns(recipe)
+    if recipe == GRAPH_RECIPE:
         kind = "graph_dnn"
         config = study.refiners["graph"]
-        columns = cache.recipe_columns(graph_context_recipe(recipe))
         graph = load_graph_cache(study, run, "y_test")
-        make_loader, loader_args = create_graph_loader, (cache, graph, columns, recipe)
+        make_loader, loader_args = create_graph_loader, (cache, graph, columns)
         load_model, batch_inputs = load_graph_refiner, graph_batch_inputs
         checkpoint_name, column_key = "best_graph_refiner.pt", "context_columns"
     else:
         kind = "dnn"
         config = study.refiners["dnn"]
-        columns = cache.recipe_columns(recipe)
         graph = None
         make_loader, loader_args = create_tabular_loader, (cache, columns)
         load_model, batch_inputs = load_dnn, tabular_batch_inputs

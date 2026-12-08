@@ -113,13 +113,12 @@ def test_real_downstream_training_and_validation_use_weighted_ce(
     else:
         monkeypatch.setattr(module, "load_graph_cache", lambda *args: cache)
         monkeypatch.setattr(module, "resolve_graph_config", lambda requested, *args, **kwargs: requested)
-        monkeypatch.setattr(module, "graph_node_values", lambda *args: np.zeros((2, 2)))
         monkeypatch.setattr(module, "save_graph_description", lambda *args, **kwargs: None)
         monkeypatch.setattr(module, "GraphDNNRefiner", lambda *args: model)
         batch = {"context": features, "y": labels, "node_values": torch.zeros(6, 2, 2),
                  "pair_probs": torch.zeros(6, 2, 2), "track_mask": torch.ones(6, 2, dtype=torch.bool)}
         monkeypatch.setattr(module, "create_graph_loader", lambda *args, **kwargs: [batch])
-        recipe = "DNN-graph-2layer"
+        recipe = "DNN-graph"
 
     if fail_validation_export:
         with pytest.raises(RuntimeError, match="validation export failed"):

@@ -37,7 +37,7 @@ if str(ROOT) not in sys.path:
 from scripts.production import _commands
 from src.parallel_refine.cache import cache_directory
 from src.parallel_refine.config import (
-    FEATURE_RECIPES, GRAPH_RECIPES, active_parallel_config,
+    DNN_FEATURE_RECIPES, GRAPH_RECIPE, active_parallel_config,
     load_study_config, write_experiment_manifest)
 from src.parallel_refine.graph_cache import graph_cache_directory
 from src.parallel_refine.splits import load_split_bundle
@@ -116,8 +116,8 @@ def _run_stage(stage, build_tasks, retries, clean_partial):
 
 def _selected_recipes(study, selected=()):
     recipes = selected or study.refiners["recipes"]
-    dnn = [r for r in recipes if r in FEATURE_RECIPES]
-    graph = [r for r in recipes if r in GRAPH_RECIPES]
+    dnn = [r for r in recipes if r in DNN_FEATURE_RECIPES]
+    graph = [r for r in recipes if r == GRAPH_RECIPE]
     return dnn, graph
 
 
@@ -127,7 +127,7 @@ def _parallel_cmd(study, run, patience, force=False):
 
 
 def _cache_cmd(study, run, splits, force=False, *, selected=()):
-    include_graph = not selected or any(recipe in GRAPH_RECIPES for recipe in selected)
+    include_graph = not selected or GRAPH_RECIPE in selected
     return [PYTHON, *_commands.generate_cache(
         study.path, run.seed, splits, include_graph=include_graph, force=force)]
 
@@ -205,9 +205,9 @@ def _stage_train_recipe(study, run, log_dir, gpu, recipe):
     trains this single recipe), mirroring the legacy per-seed fan-out but
     scoped to a single recipe.
     """
-    if recipe in FEATURE_RECIPES:
+    if recipe in DNN_FEATURE_RECIPES:
         trainer = "dnn"
-    elif recipe in GRAPH_RECIPES:
+    elif recipe == GRAPH_RECIPE:
         trainer = "graph"
     else:
         raise ValueError(f"unknown refiner recipe: {recipe}")

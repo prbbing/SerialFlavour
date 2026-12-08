@@ -16,7 +16,7 @@ import numpy as np
 from src.config import seed_everything
 from src.parallel_refine.cache import load_frozen_cache
 from src.parallel_refine.config import (
-    FEATURE_RECIPES, load_study_config, write_experiment_manifest)
+    DNN_FEATURE_RECIPES, load_study_config, write_experiment_manifest)
 from src.parallel_refine.downstream import (
     TabularDNN, create_tabular_loader, fit_normalization,
     save_dnn_description, tabular_batch_inputs)
@@ -74,12 +74,12 @@ def main(argv=None):
         raise ValueError(
             "cannot train a DNN for a Transformer-only configuration with "
             "b_train=0")
-    print(f"experiment_manifest={write_experiment_manifest(study)}")
-    enabled = [recipe for recipe in study.refiners["recipes"] if recipe in FEATURE_RECIPES]
+    enabled = [recipe for recipe in study.refiners["recipes"] if recipe in DNN_FEATURE_RECIPES]
     recipes = args.recipe or enabled
     unknown = set(recipes) - set(enabled)
     if unknown:
         raise ValueError(f"tabular recipe(s) not enabled by config: {sorted(unknown)}")
+    print(f"experiment_manifest={write_experiment_manifest(study)}")
     downstream_seeds = study.selected_downstream_seeds(args.downstream_seed)
     for run in study.selected_seeds(args.seed):
         for recipe in recipes:

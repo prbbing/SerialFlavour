@@ -16,7 +16,7 @@ import torch
 
 from src.parallel_refine.cache_workspace import feature_cache_path
 from src.parallel_refine.config import (
-    FEATURE_RECIPES, GRAPH_RECIPES, SeedRun, StudyConfig,
+    FEATURE_RECIPES, GRAPH_RECIPE, SeedRun, StudyConfig,
     active_parallel_config)
 from src.parallel_refine.data import create_loader
 from src.parallel_refine.upstream import (
@@ -72,7 +72,7 @@ def _pair_track_features(probabilities, embedding, mask):
 
 
 def build_feature_table(output: dict[str, torch.Tensor]) -> FeatureTable:
-    """Build the complete F4 table without consulting labels or truth fields."""
+    """Pool frozen Transformer features and retain its flavour probabilities."""
     mask = output["track_mask"].bool()
     jet_probability = output["flavour_probs"]
     embedding = output["track_embedding"]
@@ -132,25 +132,8 @@ class FrozenFeatureCache:
     manifest: dict[str, Any]
 
     def recipe_columns(self, recipe: str) -> np.ndarray:
-        if recipe == "embed-origin-jet-context":
-            # Graph-only context selector: DNN-origin plus the frozen jet posterior.
-            prefixes = ("jet_prob_", "pooled_", "origin_attention_")
-            return self._columns_with_prefixes(prefixes)
-        if recipe == "embed-origin-pair-statistics-context":
-            return self._columns_with_prefixes(("pooled_", "origin_attention_", "pair_match_"))
-        groups = FEATURE_RECIPES[recipe]
-        # Select subsets of the legacy aux group by name, without rebuilding caches.
-        if any(group in _NAMED_FEATURE_PREFIXES and group != "embedding" for group in groups):
-            return self._columns_with_prefixes(
-                tuple(_NAMED_FEATURE_PREFIXES[group] for group in groups))
-        indices = []
-        for group in groups:
-            start, stop = self.manifest["groups"][group]
-            indices.extend(range(start, stop))
-        return np.asarray(indices, dtype=np.int64)
-
-    def _columns_with_prefixes(self, prefixes: tuple[str, ...]) -> np.ndarray:
-        """Select dynamic-width fields without changing legacy cache groups."""
+        prefixes = tuple(_NAMED_FEATURE_PREFIXES[group] for group in FEATURE_RECIPES[recipe])
+        # Preserve the column order used by existing frozen tables and checkpoints.
         names = self.manifest["feature_names"]
         columns = [
             index for prefix in prefixes for index, name in enumerate(names)
@@ -219,7 +202,8 @@ class _Writer:
             raise ValueError(
                 f"feature writer expected {self.length} rows, got {self.cursor}")
         specifications = {}
-        for name, values in list(self.arrays.items()):
+        for name in self.temporary:
+            values = self.arrays.pop(name)
             values.flush()
             specifications[name] = {
                 "file": f"{name}.npy",
@@ -227,7 +211,8 @@ class _Writer:
                 "dtype": str(values.dtype),
                 "sha256": self.hashers[name].hexdigest(),
             }
-            del self.arrays[name]
+            # Close the memmap before replacing its file on Windows.
+            del values
             os.replace(self.temporary[name], self.directory / f"{name}.npy")
         manifest = {**metadata, "arrays": specifications}
         temporary = self.directory / f".manifest.{os.getpid()}.json"
@@ -489,8 +474,9 @@ def generate_frozen_and_graph_cache(
     split_hash = bundle.summary["index_sha256"][split]
 
     if include_graph is None:
-        include_graph = any(
-            recipe in GRAPH_RECIPES for recipe in study.refiners["recipes"])
+        include_graph = (
+            study.data["sizes"]["b_train"] > 0
+            and GRAPH_RECIPE in study.refiners["recipes"])
     frozen_directory = cache_directory(
         study, run, split, checkpoint, split_hash)
     need_frozen = (
@@ -559,7 +545,6 @@ def generate_frozen_and_graph_cache(
                 graph_writer.write(
                     pair_probs=output["pair_probs"].cpu().numpy(),
                     track_mask=output["track_mask"].cpu().numpy(),
-                    origin_probs=output["origin_probs"].cpu().numpy(),
                     track_embedding=output["track_embedding"].cpu().numpy(),
                     labels=batch["y"].cpu().numpy(),
                     source_index=batch["source_index"].cpu().numpy(),

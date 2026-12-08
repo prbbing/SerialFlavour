@@ -44,8 +44,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.production import _commands
-from src.parallel_refine.config import (
-    FEATURE_RECIPES, GRAPH_RECIPES, load_study_config)
+from src.parallel_refine.config import load_study_config
 
 
 def log(path: Path, message: str) -> None:
@@ -193,13 +192,7 @@ def main(argv=None) -> int:
         studies[study.study_name] = study
         study_total[study.study_name] = len(study.seeds)
         study_done.setdefault(study.study_name, 0)
-        configured = list(study.refiners["recipes"])
-        recipes = [r for r in configured
-                   if r in FEATURE_RECIPES or r in GRAPH_RECIPES]
-        dropped = [r for r in configured if r not in recipes]
-        if dropped:
-            log(scheduler_log,
-                f"ignore recipe(s) not trainable for {study.study_name}: {dropped}")
+        recipes = list(study.refiners["recipes"])
         b_train = int(study.data["sizes"]["b_train"])
         if b_train and requested_recipes:
             missing = set(requested_recipes) - set(recipes)

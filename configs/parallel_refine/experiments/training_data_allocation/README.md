@@ -73,14 +73,9 @@ L = 1.0 * L_jet + 0.5 * L_origin + 1.5 * L_pair
 通过 `overrides.parallel.loss_weights` 固定三个 loss 系数。
 其余设置沿用组件，包括 `data_seed=42`、模型结构、类别权重、优化器、
 学习率调度、upstream seeds 1–5 和 downstream seeds 1–5 的 Cartesian 配对。
-非零 B-train 配置继承 recipes：
-`DNN-embed`、`DNN-embed-double`、`DNN-origin`、`DNN-pair-no-statistics`、`DNN-pair`、`DNN-ori-pair`、`DNN-ori-pair-104`、`DNN-jet-embed-aux`、`DNN-graph-2layer`、`DNN-graph-1layer`、`DNN-graph-104`、`DNN-graph-2layer-32d`、`DNN-graph-2layer-jet`。
-`DNN-graph-104` 使用一层消息传递、48 维 GNN 隐藏状态；图输出维度、上下文输入和分类器沿用 DNN-graph-1layer。在 48 维 track embedding 下共 40,483 个参数，比 DNN-graph-1layer 减少 19.1%。节点输入仍为 track embedding。
-`DNN-graph-2layer-32d` 沿用 DNN-graph-2layer 的两层消息传递，仅将 GNN 隐藏维度从 64 改为 32；其余设置不变。在 48 维 track embedding 下共 37,171 个参数。
-其中 `DNN-origin` 相对 `DNN-embed` 增加冻结 track-origin 概率的 attention 汇总，
-`DNN-pair-no-statistics` 增加冻结 pair 概率加权的邻居 embedding 汇总，用于比较额外输入的作用。
-`DNN-embed-double` 将同一个 global jet representation 拼接两次，与 `DNN-pair-no-statistics` 参数量相同，
-用于比较相同参数量下额外 pair 信息的作用；它不增加输入信息或可表示的函数类别。
+3M 的非零 B-train 配置训练五个 refiner：
+`DNN-embed`、`DNN-origin`、`DNN-pair`、`DNN-ori-pair` 和 `DNN-graph`。
+`DNN-graph` 使用一层消息传递、48 维隐藏状态和三个配对统计量。
 
 每个配置使用独立的 v2 实验名和 split 目录：
 
@@ -196,10 +191,9 @@ NODE_COUNT=4 NODE_RANK=0 GPU_POOL="0 1 2 3" \
 
 ## Refiner comparisons
 
-基础配置一次训练并评估 `dnn_default.json` 中的全部配方，每个有 B-train 的分配
-执行 5 个 upstream seeds × 5 个 downstream seeds。`DNN-pair`、
-`DNN-pair-no-statistics`、`DNN-ori-pair` 和 `DNN-ori-pair-104` 共用同一
-Transformer 和锁定的 Y-test。双 embedding 和图宽度对照也由同一次运行生成。
+基础配置按 `refiners.recipes` 一次训练并评估所选配方。每个有 B-train 的分配
+执行 5 个 upstream seeds × 5 个 downstream seeds。五种 refiner 共用对应的
+上游 Transformer 和锁定的 Y-test。
 
 3M 75/25 使用[仓库根目录的默认实验](../../../../README.md#run-a-training-experiment)。
 1M 和 5M 用本页的分配扫描命令选择对应的 `TOTAL_M`，配方集合由对应的基础配置指定。

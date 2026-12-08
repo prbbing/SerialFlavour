@@ -1,6 +1,6 @@
 """Build commands for the repository's data, training and evaluation entrypoints."""
 
-from src.parallel_refine.config import GRAPH_RECIPES
+from src.parallel_refine.config import GRAPH_RECIPE
 
 
 def prepare_data(config, splits=(), *, workers=None):
@@ -26,7 +26,7 @@ def generate_cache(config, seed, splits, *, include_graph=True, force=False):
 
 
 def train_refiner(config, seed, recipes, *, downstream_seed=None, skip_complete=True):
-    script = "train_graph_refiner.py" if recipes[0] in GRAPH_RECIPES else "train_dnn.py"
+    script = "train_graph_refiner.py" if recipes[0] == GRAPH_RECIPE else "train_dnn.py"
     command = [f"scripts/{script}", "--config", str(config), "--seed", str(seed)]
     if downstream_seed is not None:
         command.extend(("--downstream-seed", str(downstream_seed)))

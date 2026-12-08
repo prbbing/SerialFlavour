@@ -52,7 +52,7 @@
       }
     },
     "refiners": {
-      "recipes": ["DNN-embed", "DNN-origin", "DNN-pair-no-statistics", "DNN-ori-pair", "DNN-graph-104", "DNN-graph-2layer"]
+      "recipes": ["DNN-embed", "DNN-origin", "DNN-pair", "DNN-ori-pair", "DNN-graph"]
     }
   }
 }

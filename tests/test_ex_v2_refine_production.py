@@ -12,12 +12,17 @@ import torch
 
 from scripts import prepare_data
 from src.parallel_refine.cache import FrozenFeatureCache, build_feature_table
-from src.parallel_refine.config import (EXPERIMENT_CONFIG_DIR, GRAPH_107_RECIPE, allocation_config_path,
-                                        graph_context_recipe, load_study_config)
-from src.parallel_refine.graph_refiner import GraphDNNRefiner, graph_node_values, resolve_graph_config
+from src.parallel_refine.config import (
+    EXPERIMENT_CONFIG_DIR, RECIPE_MODEL_KIND, allocation_config_path, load_study_config)
+from src.parallel_refine.graph_cache import _GraphWriter, _load_graph_arrays
+from src.parallel_refine.graph_refiner import (
+    GraphDNNRefiner, create_graph_loader, graph_batch_inputs, resolve_graph_config)
 
 
-def test_pair_statistics_ablation_changes_only_the_intended_features():
+PAPER_RECIPES = ("DNN-embed", "DNN-origin", "DNN-pair", "DNN-ori-pair", "DNN-graph")
+
+
+def test_paper_refiner_features_and_graph_architecture():
     embeddings = torch.ones(1, 2, 48)
     table = build_feature_table({
         "track_mask": torch.ones(1, 2, dtype=torch.bool),
@@ -33,27 +38,52 @@ def test_pair_statistics_ablation_changes_only_the_intended_features():
         source_index=np.array([10]), event_number=np.array([1]),
         manifest={"feature_names": table.names, "groups": table.groups},
     )
+    pooled = [f"pooled_{index}" for index in range(48)]
+    origin = [f"origin_attention_{index}" for index in range(8)]
+    pair = [f"pair_weighted_embedding_{index}" for index in range(48)]
     statistics = ["pair_match_mean", "pair_match_max", "pair_match_sum"]
-    pair_with_statistics = cache.recipe_names("DNN-pair")
-    both_without_statistics = cache.recipe_names("DNN-ori-pair-104")
-    assert len(pair_with_statistics) == 99
-    assert pair_with_statistics == cache.recipe_names("DNN-pair-no-statistics") + statistics
-    assert len(both_without_statistics) == 104
-    assert both_without_statistics + statistics == cache.recipe_names("DNN-ori-pair")
+    assert list(RECIPE_MODEL_KIND) == list(PAPER_RECIPES)
+    assert cache.recipe_names("DNN-embed") == pooled
+    assert cache.recipe_names("DNN-origin") == pooled + origin
+    assert cache.recipe_names("DNN-pair") == pooled + pair + statistics
+    assert cache.recipe_names("DNN-ori-pair") == pooled + origin + pair + statistics
+    assert cache.recipe_names("DNN-graph") == pooled + origin + statistics
+
     study = load_study_config(allocation_config_path(3, 75))
-    graph = SimpleNamespace(track_embedding=embeddings.numpy())
-    baseline = resolve_graph_config(study.refiners["graph"], graph, recipe="DNN-graph-104")
-    with_statistics = resolve_graph_config(study.refiners["graph"], graph, recipe=GRAPH_107_RECIPE)
-    assert with_statistics == baseline
-    assert (with_statistics["num_layers"], with_statistics["hidden_dim"]) == (1, 48)
-    np.testing.assert_array_equal(graph_node_values(graph, GRAPH_107_RECIPE, 0),
-                                  graph_node_values(graph, "DNN-graph-104", 0))
-    original_context = cache.recipe_names(graph_context_recipe("DNN-graph-104"))
-    context = cache.recipe_names(graph_context_recipe(GRAPH_107_RECIPE))
-    assert context == original_context + statistics
-    width = len(context)
-    model = GraphDNNRefiner(width, 48, with_statistics, np.zeros(width), np.ones(width))
+    assert tuple(study.refiners["recipes"]) == PAPER_RECIPES
+    graph = SimpleNamespace(
+        track_embedding=embeddings.numpy(), track_mask=np.ones((1, 2), dtype=bool),
+        pair_probs=np.full((1, 2, 2), 0.5, dtype=np.float32),
+        labels=cache.labels, source_index=cache.source_index, event_number=cache.event_number,
+    )
+    graph_config = resolve_graph_config(study.refiners["graph"], graph)
+    assert (graph_config["num_layers"], graph_config["hidden_dim"]) == (1, 48)
+    columns = cache.recipe_columns("DNN-graph")
+    width = len(columns)
+    model = GraphDNNRefiner(width, 48, graph_config, np.zeros(width), np.ones(width))
     assert model.classifier[0].in_features == 107
+    assert sum(parameter.numel() for parameter in model.parameters()) == 40_867
+
+    loader = create_graph_loader(cache, graph, columns, batch_size=1,
+                                 shuffle=False, num_workers=0, seed=1)
+    inputs, labels = graph_batch_inputs(next(iter(loader)))
+    torch.testing.assert_close(inputs[1], embeddings)
+    assert labels.tolist() == [0]
+    assert model(*inputs).shape == (1, 3)
+
+
+def test_pair_graph_cache_loads_with_or_without_legacy_extra_arrays(tmp_path):
+    writer = _GraphWriter(tmp_path, length=1, tracks=2, embedding_dim=48, dtype="float32")
+    writer.write(
+        pair_probs=np.full((1, 2, 2), 0.5), track_mask=np.ones((1, 2), dtype=bool),
+        track_embedding=np.zeros((1, 2, 48)), labels=np.array([0]),
+        source_index=np.array([10]), event_number=np.array([1]))
+    writer.finalize({})
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert "origin_probs" not in manifest["arrays"]
+    np.testing.assert_array_equal(_load_graph_arrays(tmp_path, manifest).source_index, [10])
+    manifest["arrays"]["origin_probs"] = {"file": "unused.npy"}
+    np.testing.assert_array_equal(_load_graph_arrays(tmp_path, manifest).source_index, [10])
 
 
 @pytest.mark.parametrize("total_m", [1, 3, 5])
@@ -67,11 +97,9 @@ def test_allocation_configs_include_published_refiners(total_m):
         variables = study.experiment_markers["variables"]
         assert variables["total_dataset_jets"] == total_m * 1_000_000
         assert variables["a_fraction_percent"] == allocation
-    expected = {"DNN-embed-double", "DNN-origin", "DNN-pair-no-statistics",
-                "DNN-pair", "DNN-ori-pair-104", "DNN-graph-104", "DNN-graph-2layer-32d"}
-    for allocation in range(50, 100, 5):
-        study = load_study_config(catalog[allocation])
-        assert expected <= set(study.refiners["recipes"])
+        assert set(study.refiners["recipes"]) <= set(PAPER_RECIPES)
+        if total_m == 3 and allocation < 100:
+            assert tuple(study.refiners["recipes"]) == PAPER_RECIPES
     assert not any(catalog[75].parent.glob("*_refiner_ablation_v1.json"))
 
 

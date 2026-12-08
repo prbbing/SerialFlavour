@@ -22,7 +22,7 @@ from scripts.production._refiner_jobs import (
 from scripts.production._scheduler import run_tasks
 from scripts.production.matched_reuse import preflight
 from src.parallel_refine.config import (
-    EXPERIMENT_CONFIG_DIR, GRAPH_107_RECIPE, GRAPH_RECIPES,
+    EXPERIMENT_CONFIG_DIR, FEATURE_RECIPES, GRAPH_RECIPE,
     active_parallel_config, allocation_config_path, load_study_config,
 )
 
@@ -30,11 +30,7 @@ from src.parallel_refine.config import (
 PARENT = allocation_config_path(3, 100)
 REUSE_CONFIG_DIR = EXPERIMENT_CONFIG_DIR / "upstream_data_reuse"
 PERCENTS = tuple(range(5, 101, 5))
-# Preserve the published configuration identities and their cached features.
-CONFIG_RECIPES = (
-    "DNN-embed", "DNN-ori-pair-104", "DNN-graph-104", "DNN-origin", "DNN-pair-no-statistics",
-    "DNN-pair", "DNN-ori-pair", GRAPH_107_RECIPE,
-)
+CONFIG_RECIPES = tuple(FEATURE_RECIPES)
 PAPER_RECIPES = ("DNN-embed", "DNN-ori-pair")
 SCAN = f"{PARENT.stem}_reuse_scan_v2"
 # Keep the established sample and split identities when the recipe list changes.
@@ -213,7 +209,7 @@ def run_scan(parent, studies, gpu_ids, log_root, *, recipes=PAPER_RECIPES):
                 if not aggregate.is_file():
                     tasks = build_phase(
                         study, recipe, log_root / recipe / f"r{percent:03d}",
-                        prepare_processed=recipe == "DNN-ori-pair" or recipe in GRAPH_RECIPES)
+                        prepare_processed=recipe == "DNN-ori-pair" or recipe == GRAPH_RECIPE)
                     if not run_tasks(tasks, gpu_ids) or not aggregate.is_file():
                         raise RuntimeError("missing completed aggregate")
             except (OSError, ValueError, RuntimeError) as error:
@@ -222,7 +218,7 @@ def run_scan(parent, studies, gpu_ids, log_root, *, recipes=PAPER_RECIPES):
             else:
                 completed += 1
             try:
-                if recipe in GRAPH_RECIPES or last_recipe:
+                if recipe == GRAPH_RECIPE or last_recipe:
                     for run in study.seeds:
                         prune_feature_caches(
                             study, run, (*TRAIN_SPLITS, *EVALUATION_SPLITS),

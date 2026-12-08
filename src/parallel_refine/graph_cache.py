@@ -1,9 +1,4 @@
-"""Checkpoint-bound per-track graph inputs for FG downstream refiners.
-
-This module deliberately lives beside, rather than inside, ``cache.py``:
-the compact structured-pool cache remains the stable input for F0--F4 and
-DNN-origin/DNN-pair-no-statistics, while graph recipes need unpooled pair predictions and node states.
-"""
+"""Checkpoint-bound pair probabilities and frozen track embeddings for DNN-graph."""
 
 from __future__ import annotations
 
@@ -31,7 +26,6 @@ class GraphFeatureCache:
     directory: Path
     pair_probs: np.ndarray
     track_mask: np.ndarray
-    origin_probs: np.ndarray
     track_embedding: np.ndarray
     labels: np.ndarray
     source_index: np.ndarray
@@ -63,7 +57,6 @@ class _GraphWriter:
         shapes = {
             "pair_probs": (length, tracks, tracks),
             "track_mask": (length, tracks),
-            "origin_probs": (length, tracks, 8),
             "track_embedding": (length, tracks, embedding_dim),
             "labels": (length,),
             "source_index": (length,),
@@ -72,7 +65,6 @@ class _GraphWriter:
         dtypes = {
             "pair_probs": dtype,
             "track_mask": "bool",
-            "origin_probs": dtype,
             "track_embedding": dtype,
             "labels": "int64",
             "source_index": "int64",
@@ -105,13 +97,15 @@ class _GraphWriter:
             raise ValueError(
                 f"graph cache writer expected {self.length} rows, got {self.cursor}")
         specs = {}
-        for name, array in list(self.arrays.items()):
+        for name in self.temporary:
+            array = self.arrays.pop(name)
             array.flush()
             specs[name] = {
                 "file": f"{name}.npy", "shape": list(array.shape),
                 "dtype": str(array.dtype), "sha256": self.hashers[name].hexdigest(),
             }
-            del self.arrays[name]
+            # Close the memmap before replacing its file on Windows.
+            del array
             os.replace(self.temporary[name], self.directory / f"{name}.npy")
         temporary = self.directory / f".manifest.{os.getpid()}.json"
         temporary.write_text(
@@ -128,20 +122,20 @@ class _GraphWriter:
 
 
 def _load_graph_arrays(directory, manifest):
-    arrays = {
-        name: np.load(directory / spec["file"], mmap_mode="r")
-        for name, spec in manifest["arrays"].items()
-    }
-    required = {
-        "pair_probs", "track_mask", "origin_probs", "track_embedding",
-        "labels", "source_index", "event_number",
-    }
-    if set(arrays) != required:
+    required = (
+        "pair_probs", "track_mask", "track_embedding", "labels",
+        "source_index", "event_number",
+    )
+    specs = manifest["arrays"]
+    if not set(required).issubset(specs):
         raise ValueError("graph cache field set mismatch")
-    for name, values in arrays.items():
-        spec = manifest["arrays"][name]
+    arrays = {}
+    for name in required:
+        spec = specs[name]
+        values = np.load(directory / spec["file"], mmap_mode="r")
         if list(values.shape) != spec["shape"] or str(values.dtype) != spec["dtype"]:
             raise ValueError(f"graph cache field mismatch: {name}")
+        arrays[name] = values
     return GraphFeatureCache(directory=directory, manifest=manifest, **arrays)
 
 

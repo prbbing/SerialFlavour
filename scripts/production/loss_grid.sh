@@ -141,7 +141,6 @@ for helper in ('_recipe_queue.py', '_seed_worker.py'):
     assert (Path('scripts/production') / helper).is_file()
 print(reference.data['split_dir'])
 print(len(reference.seeds))
-assert {'DNN-ori-pair', 'DNN-ori-pair-104'} <= set(reference.refiners['recipes'])
 print(len(reference.seeds) * len(reference.downstream_seeds) * len(reference.refiners['recipes']))
 PY
 )

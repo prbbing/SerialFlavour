@@ -1,10 +1,7 @@
 # Experiment configurations
 
-The directories follow the manuscript. They also include configurations for
-the existing figures in [the full figure collection](../../../plots/README.md),
-including the extended allocations, matched-allocation reuse, and refiner
-ablations. Run the commands from the repository root after setting up the
-[training environment](../../../README.md#run-a-training-experiment).
+The directories follow the manuscript. Run the commands from the repository root
+after setting up the [training environment](../../../README.md#run-a-training-experiment).
 
 ## Results
 
@@ -12,7 +9,7 @@ ablations. Run the commands from the repository root after setting up the
 | --- | --- | --- |
 | Dependence on Training-Data Allocation | [training_data_allocation](training_data_allocation/README.md) | [Allocation sweep](../../../scripts/production/allocation_sweep.sh) and [3M disjoint extension](../../../scripts/production/extend_allocations.py). The [base allocation run](training_data_allocation/README.md#refiner-comparisons) produces the refiner comparisons. |
 | Reusing the Upstream Training Data | [upstream_data_reuse](upstream_data_reuse/) | [Fixed 100/0 reuse](../../../scripts/production/fixed_reuse.py) defaults to DNN-embed and DNN-ori-pair, 10% to 100% by 10. Use `--step 5` for the extended grid. Use [matched-allocation reuse](../../../scripts/production/matched_reuse.py) with `--allocation-sweep --stage all` for the matched A-train samples. |
-| Improvement across the Loss-Grid Scan | [loss_grid_scan](loss_grid_scan/README.md) | [16-point loss grid](../../../scripts/production/loss_grid.sh) includes DNN-ori-pair and DNN-ori-pair-104 in the default run. |
+| Improvement across the Loss-Grid Scan | [loss_grid_scan](loss_grid_scan/README.md) | [16-point loss grid](../../../scripts/production/loss_grid.sh) trains all five default refiners at each weight point. |
 | Comparison with Increased Upstream Model Complexity | [upstream_model_complexity](upstream_model_complexity/) | [Transformer width scan](../../../scripts/production/upstream_capacity.sh) |
 
 ## Discussion
@@ -28,7 +25,6 @@ ablations. Run the commands from the repository root after setting up the
 | --- | --- | --- |
 | Validation of Multi-Task Training Improvement | [multitask_training](multitask_training/README.md) | [Upstream auxiliary-task ablation](../../../scripts/production/multitask_ablation.sh) with `--include-baseline` for all four conditions in the appendix table. |
 | Data Size Scaling | [data_size_scaling](data_size_scaling/) | [Allocation sweep](../../../scripts/production/allocation_sweep.sh) with `TOTAL_M=1` or `TOTAL_M=5`, the [disjoint extension](../../../scripts/production/extend_allocations.py) with `--total-m 1 5`, and the [DNN-graph campaign](../../../scripts/production/compare_graph.py) |
-| Double the DNN-embed Input Dimension | [3M 75/25 allocation](training_data_allocation/experiment1_ex_v2_p122k_n3m_a075_b025.json) | The default [single-experiment run](../../../scripts/run_parallel_refine_experiment.sh) includes DNN-embed-double. |
 
 ## Shared inputs and output scope
 

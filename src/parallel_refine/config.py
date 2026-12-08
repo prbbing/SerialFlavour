@@ -21,26 +21,20 @@ COMPONENT_KEYS = {
     "parallel": {"parallel"},
     "refiner": {"feature_cache", "refiners"},
 }
-FEATURE_RECIPES = {
-    "DNN-aux": ("aux",),
+DNN_FEATURE_RECIPES = {
     "DNN-embed": ("embedding",),
-    # Repeated column selection gives [z_global, z_global] without new cache fields.
-    "DNN-embed-double": ("embedding", "embedding"),
-    # Select subsets of the cached auxiliary features by name. The embedding
-    # width is inherited from the frozen Parallel checkpoint.
     "DNN-origin": ("embedding", "origin"),
-    "DNN-pair-no-statistics": ("embedding", "pair_weighted_embedding"),
     "DNN-pair": ("embedding", "pair_weighted_embedding", "pair_statistics"),
-    "DNN-jet-aux": ("jet_probability", "aux"),
-    "DNN-ori-pair": ("embedding", "aux"),
-    "DNN-ori-pair-104": ("embedding", "origin", "pair_weighted_embedding"),
-    "DNN-jet-embed-aux": ("jet_probability", "embedding", "aux"),
+    "DNN-ori-pair": ("embedding", "origin", "pair_weighted_embedding", "pair_statistics"),
 }
-GRAPH_107_RECIPE = "DNN-graph"
-GRAPH_RECIPES = ("DNN-graph-mask", "DNN-graph-origin", "DNN-graph-2layer", "DNN-graph-1layer", "DNN-graph-104", "DNN-graph-2layer-32d", "DNN-graph-2layer-jet", GRAPH_107_RECIPE)
+GRAPH_RECIPE = "DNN-graph"
+FEATURE_RECIPES = {
+    **DNN_FEATURE_RECIPES,
+    GRAPH_RECIPE: ("embedding", "origin", "pair_statistics"),
+}
 RECIPE_MODEL_KIND = {
-    **{name: "dnn" for name in FEATURE_RECIPES},
-    **{name: "graph_dnn" for name in GRAPH_RECIPES},
+    **dict.fromkeys(DNN_FEATURE_RECIPES, "dnn"),
+    GRAPH_RECIPE: "graph_dnn",
 }
 EXPERIMENT_MANIFEST_VERSION = "parallel_refine_experiment_manifest_v2"
 
@@ -58,43 +52,6 @@ def recipe_model_kind(recipe: str) -> str:
         return RECIPE_MODEL_KIND[recipe]
     except KeyError as error:
         raise ValueError(f"unknown refiner recipe: {recipe}") from error
-
-
-def graph_node_source(recipe: str) -> str:
-    """Return the per-track node input for one graph recipe."""
-    sources = {
-        "DNN-graph-mask": "valid",
-        "DNN-graph-origin": "origin_probs",
-        "DNN-graph-2layer": "track_embedding",
-        "DNN-graph-1layer": "track_embedding",
-        "DNN-graph-104": "track_embedding",
-        GRAPH_107_RECIPE: "track_embedding",
-        "DNN-graph-2layer-32d": "track_embedding",
-        "DNN-graph-2layer-jet": "track_embedding",
-    }
-    try:
-        return sources[recipe]
-    except KeyError as error:
-        raise ValueError(f"{recipe} is not a graph recipe") from error
-
-
-def graph_context_recipe(recipe: str) -> str:
-    """Return the frozen pooled-feature selector for one graph recipe."""
-    contexts = {
-        "DNN-graph-mask": "DNN-origin",
-        "DNN-graph-origin": "DNN-origin",
-        "DNN-graph-2layer": "DNN-origin",
-        "DNN-graph-1layer": "DNN-origin",
-        "DNN-graph-104": "DNN-origin",
-        GRAPH_107_RECIPE: "embed-origin-pair-statistics-context",
-        "DNN-graph-2layer-32d": "DNN-origin",
-        # This variant adds the frozen jet posterior to the two-layer graph classifier.
-        "DNN-graph-2layer-jet": "embed-origin-jet-context",
-    }
-    try:
-        return contexts[recipe]
-    except KeyError as error:
-        raise ValueError(f"{recipe} is not a graph recipe") from error
 
 
 def _deep_merge(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
@@ -721,7 +678,7 @@ def load_study_config(path: str | Path, *, relocate_paths: bool = True) -> Study
         raise ValueError(
             "refiners.dnn.tensorboard.subdir must be a safe relative path")
 
-    if any(recipe in GRAPH_RECIPES for recipe in recipes):
+    if GRAPH_RECIPE in recipes:
         graph_root = values["feature_cache"].get("graph_root")
         if not isinstance(graph_root, str) or not graph_root:
             raise ValueError(
@@ -758,22 +715,6 @@ def load_study_config(path: str | Path, *, relocate_paths: bool = True) -> Study
         resolve_lr_scheduler(
             graph.get("lr_scheduler"), initial_lr=graph["learning_rate"],
             default_patience=4)
-        recipe_overrides = graph.get("recipe_overrides", {})
-        if not isinstance(recipe_overrides, dict):
-            raise ValueError("refiners.graph.recipe_overrides must be an object")
-        unknown_override_recipes = set(recipe_overrides) - set(GRAPH_RECIPES)
-        if unknown_override_recipes:
-            raise ValueError(
-                "refiners.graph.recipe_overrides contains unknown graph recipe(s): "
-                f"{sorted(unknown_override_recipes)}")
-        for recipe, override in recipe_overrides.items():
-            if (not isinstance(override, dict) or not override
-                    or not set(override).issubset({"num_layers", "hidden_dim"})):
-                raise ValueError(
-                    "refiners.graph.recipe_overrides entries may define only "
-                    "num_layers and hidden_dim, with at least one field")
-            for key in override:
-                _require_positive_int(override, key)
         graph_tensorboard = graph.get("tensorboard", {})
         if not isinstance(graph_tensorboard, dict):
             raise ValueError("refiners.graph.tensorboard must be an object")
