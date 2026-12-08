@@ -110,6 +110,3 @@ tests/*
 !tests/test_lr_scheduler.py
 !tests/test_experiments.py
 tmp/
-
-# Reports created when rendering the bundled figure inputs in place.
-/plots/data/render_reports/

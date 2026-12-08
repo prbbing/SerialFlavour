@@ -57,8 +57,8 @@ The [experiment configs](configs/parallel_refine/experiments/README.md) share
 the data, Transformer, and [refiner settings](configs/parallel_refine/refiner/dnn_default.json).
 The five refiner names are DNN-embed, DNN-origin, DNN-pair, DNN-ori-pair, and DNN-graph.
 
-## Plot example results
+## Reproduce the manuscript figures
 
-Open [the figure notebook](plots/paper_figures.ipynb) to view examples using
-the bundled results. See the [plotting guide](plots/README.md) for the
-prepared numerical data and standalone rendering commands.
+Open the [figure notebook](plots/paper_figures.ipynb) to view the seven manuscript
+figures and regenerate the numerical plots from the bundled data. The
+[plotting guide](plots/README.md) lists the inputs and the PNG rendering command.

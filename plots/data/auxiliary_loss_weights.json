@@ -1,0 +1,406 @@
+{
+  "panels": [
+    {
+      "working_point": "b/light 70%",
+      "upstream_max_reference": 536.9361301463118,
+      "rows": [
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 0.5,
+          "upstream_rejection": 451.801496454906,
+          "upstream_sample_sd": 43.74566077682021,
+          "ori_pair_rejection": 474.5742935167035,
+          "ori_pair_sample_sd": 34.14778781225384
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 0.5,
+          "upstream_rejection": 468.1631799404392,
+          "upstream_sample_sd": 45.07548220663877,
+          "ori_pair_rejection": 487.7635134586011,
+          "ori_pair_sample_sd": 34.41954129429391
+        },
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 0.2,
+          "upstream_rejection": 473.5365273539668,
+          "upstream_sample_sd": 30.113823866266173,
+          "ori_pair_rejection": 482.45540646673237,
+          "ori_pair_sample_sd": 20.77499872329836
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 1.5,
+          "upstream_rejection": 473.55968982340585,
+          "upstream_sample_sd": 41.293560253983834,
+          "ori_pair_rejection": 512.4017826169809,
+          "ori_pair_sample_sd": 33.34532545321878
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 0.2,
+          "upstream_rejection": 477.9991627942944,
+          "upstream_sample_sd": 23.152247326117187,
+          "ori_pair_rejection": 495.5533310324953,
+          "ori_pair_sample_sd": 16.63921147526111
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 1.0,
+          "upstream_rejection": 484.45631381615533,
+          "upstream_sample_sd": 36.92135653563775,
+          "ori_pair_rejection": 517.9137462827001,
+          "ori_pair_sample_sd": 18.61152335442838
+        },
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 1.5,
+          "upstream_rejection": 488.3507466487328,
+          "upstream_sample_sd": 62.42183769135104,
+          "ori_pair_rejection": 505.84381244961605,
+          "ori_pair_sample_sd": 41.90007152250103
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 0.5,
+          "upstream_rejection": 489.7661109375349,
+          "upstream_sample_sd": 36.34725383012596,
+          "ori_pair_rejection": 539.4253586034199,
+          "ori_pair_sample_sd": 48.359669704705915
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 0.2,
+          "upstream_rejection": 492.3596877526158,
+          "upstream_sample_sd": 30.962696070643297,
+          "ori_pair_rejection": 521.6210771206395,
+          "ori_pair_sample_sd": 21.762255814791075
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 1.0,
+          "upstream_rejection": 499.1906833078521,
+          "upstream_sample_sd": 43.35289135085452,
+          "ori_pair_rejection": 542.8020294927601,
+          "ori_pair_sample_sd": 46.59147397810538
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 0.2,
+          "upstream_rejection": 502.17173185026184,
+          "upstream_sample_sd": 38.80906184346123,
+          "ori_pair_rejection": 534.3619230414745,
+          "ori_pair_sample_sd": 36.80691580804458
+        },
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 1.0,
+          "upstream_rejection": 506.44199512153307,
+          "upstream_sample_sd": 97.5433696451731,
+          "ori_pair_rejection": 500.1922673613938,
+          "ori_pair_sample_sd": 40.540090334816014
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 1.0,
+          "upstream_rejection": 507.9266375296487,
+          "upstream_sample_sd": 38.520928226034265,
+          "ori_pair_rejection": 541.5060765298529,
+          "ori_pair_sample_sd": 56.031200874605325
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 1.5,
+          "upstream_rejection": 512.3226355887521,
+          "upstream_sample_sd": 56.203647944018485,
+          "ori_pair_rejection": 543.5039261039726,
+          "ori_pair_sample_sd": 18.518301814661267
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 1.5,
+          "upstream_rejection": 521.6991328489087,
+          "upstream_sample_sd": 24.837278760008047,
+          "ori_pair_rejection": 559.0516271923858,
+          "ori_pair_sample_sd": 30.9063278743603
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 0.5,
+          "upstream_rejection": 536.9361301463118,
+          "upstream_sample_sd": 45.068859036427575,
+          "ori_pair_rejection": 555.3027383611509,
+          "ori_pair_sample_sd": 48.90902060690306
+        }
+      ]
+    },
+    {
+      "working_point": "b/light 85%",
+      "upstream_max_reference": 55.64439318866977,
+      "rows": [
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 0.5,
+          "upstream_rejection": 51.2582114762302,
+          "upstream_sample_sd": 1.7781970407595877,
+          "ori_pair_rejection": 55.86101177558762,
+          "ori_pair_sample_sd": 2.2902614532460013
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 0.2,
+          "upstream_rejection": 52.335606094403246,
+          "upstream_sample_sd": 1.050379498466151,
+          "ori_pair_rejection": 55.854716311930815,
+          "ori_pair_sample_sd": 1.9447480501622594
+        },
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 1.5,
+          "upstream_rejection": 52.47139085499269,
+          "upstream_sample_sd": 1.4564257821351576,
+          "ori_pair_rejection": 56.3284070813135,
+          "ori_pair_sample_sd": 3.0033323973322443
+        },
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 0.2,
+          "upstream_rejection": 52.48491523898647,
+          "upstream_sample_sd": 1.9957856786638295,
+          "ori_pair_rejection": 55.55741473554408,
+          "ori_pair_sample_sd": 2.092308094267732
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 1.5,
+          "upstream_rejection": 52.64750461873344,
+          "upstream_sample_sd": 2.4787350603015,
+          "ori_pair_rejection": 58.31444994879356,
+          "ori_pair_sample_sd": 1.9621958843456129
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 1.0,
+          "upstream_rejection": 52.8522613458112,
+          "upstream_sample_sd": 1.9103878607603282,
+          "ori_pair_rejection": 57.87253975597747,
+          "ori_pair_sample_sd": 2.444401260502923
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 0.2,
+          "upstream_rejection": 53.045616890023744,
+          "upstream_sample_sd": 2.11679478062498,
+          "ori_pair_rejection": 57.53793798695822,
+          "ori_pair_sample_sd": 2.555164555048316
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 0.5,
+          "upstream_rejection": 53.06306415096291,
+          "upstream_sample_sd": 1.264347156937166,
+          "ori_pair_rejection": 59.337160323536615,
+          "ori_pair_sample_sd": 2.7895697216803494
+        },
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 1.0,
+          "upstream_rejection": 53.12032097207996,
+          "upstream_sample_sd": 5.108311169866424,
+          "ori_pair_rejection": 56.6324247223165,
+          "ori_pair_sample_sd": 3.008970315542157
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 0.5,
+          "upstream_rejection": 53.126963745068565,
+          "upstream_sample_sd": 2.649716455115697,
+          "ori_pair_rejection": 56.92643348192458,
+          "ori_pair_sample_sd": 2.3923062567875393
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 0.2,
+          "upstream_rejection": 53.256765871714876,
+          "upstream_sample_sd": 2.274417316325111,
+          "ori_pair_rejection": 58.17704969319881,
+          "ori_pair_sample_sd": 1.5378585527891206
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 1.0,
+          "upstream_rejection": 54.07809827801202,
+          "upstream_sample_sd": 1.9838423356300503,
+          "ori_pair_rejection": 59.28030349576751,
+          "ori_pair_sample_sd": 2.8226146197196638
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 1.0,
+          "upstream_rejection": 54.147007828558586,
+          "upstream_sample_sd": 1.3915376739072134,
+          "ori_pair_rejection": 59.62094466341715,
+          "ori_pair_sample_sd": 3.4741382634776325
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 1.5,
+          "upstream_rejection": 54.76133090829408,
+          "upstream_sample_sd": 1.1547300302035712,
+          "ori_pair_rejection": 60.23761836568774,
+          "ori_pair_sample_sd": 2.5945361993092417
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 0.5,
+          "upstream_rejection": 55.243304376581726,
+          "upstream_sample_sd": 0.7631189173054489,
+          "ori_pair_rejection": 60.438936872274994,
+          "ori_pair_sample_sd": 4.215262311151676
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 1.5,
+          "upstream_rejection": 55.64439318866977,
+          "upstream_sample_sd": 2.501902201526752,
+          "ori_pair_rejection": 60.67012599664027,
+          "ori_pair_sample_sd": 1.749779143252448
+        }
+      ]
+    },
+    {
+      "working_point": "c/light 30%",
+      "upstream_max_reference": 75.90587596349317,
+      "rows": [
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 0.2,
+          "upstream_rejection": 57.14953883164427,
+          "upstream_sample_sd": 7.4707885307906245,
+          "ori_pair_rejection": 66.29055192568701,
+          "ori_pair_sample_sd": 5.106334255902358
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 0.2,
+          "upstream_rejection": 58.7177923158168,
+          "upstream_sample_sd": 5.921120831428453,
+          "ori_pair_rejection": 66.12766653650382,
+          "ori_pair_sample_sd": 3.2116951162473413
+        },
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 0.5,
+          "upstream_rejection": 59.736003590174086,
+          "upstream_sample_sd": 5.342685127241864,
+          "ori_pair_rejection": 66.1742382603391,
+          "ori_pair_sample_sd": 5.127864052113456
+        },
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 1.0,
+          "upstream_rejection": 62.36504350136751,
+          "upstream_sample_sd": 3.37773979986167,
+          "ori_pair_rejection": 67.78771274003593,
+          "ori_pair_sample_sd": 4.528673158065661
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 0.5,
+          "upstream_rejection": 62.79775630701115,
+          "upstream_sample_sd": 1.278637501676441,
+          "ori_pair_rejection": 67.81250401087851,
+          "ori_pair_sample_sd": 3.2509632469977463
+        },
+        {
+          "origin_weight": 1.5,
+          "pair_weight": 1.5,
+          "upstream_rejection": 63.68074143446561,
+          "upstream_sample_sd": 4.023532003785536,
+          "ori_pair_rejection": 69.14591529469513,
+          "ori_pair_sample_sd": 6.109165330689978
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 1.0,
+          "upstream_rejection": 63.89236471698556,
+          "upstream_sample_sd": 2.980965648755516,
+          "ori_pair_rejection": 69.71351042072516,
+          "ori_pair_sample_sd": 4.463407284418978
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 0.2,
+          "upstream_rejection": 66.05193860323605,
+          "upstream_sample_sd": 3.831727446642536,
+          "ori_pair_rejection": 69.6373822192883,
+          "ori_pair_sample_sd": 3.5794100117253453
+        },
+        {
+          "origin_weight": 1.0,
+          "pair_weight": 1.5,
+          "upstream_rejection": 68.4886539381528,
+          "upstream_sample_sd": 6.0847181316236565,
+          "ori_pair_rejection": 72.50750507832116,
+          "ori_pair_sample_sd": 5.048688903331414
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 0.5,
+          "upstream_rejection": 68.57026279898919,
+          "upstream_sample_sd": 4.290233066477385,
+          "ori_pair_rejection": 70.60694603149878,
+          "ori_pair_sample_sd": 6.136960322095382
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 0.2,
+          "upstream_rejection": 68.648101535378,
+          "upstream_sample_sd": 6.1871849277360385,
+          "ori_pair_rejection": 69.61177259334174,
+          "ori_pair_sample_sd": 4.83799404685175
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 0.5,
+          "upstream_rejection": 69.47079324504138,
+          "upstream_sample_sd": 9.456562786561733,
+          "ori_pair_rejection": 75.17558958554062,
+          "ori_pair_sample_sd": 5.884843262968107
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 1.5,
+          "upstream_rejection": 72.15196399316233,
+          "upstream_sample_sd": 6.791000876177439,
+          "ori_pair_rejection": 73.8461501845499,
+          "ori_pair_sample_sd": 5.295416078287294
+        },
+        {
+          "origin_weight": 0.5,
+          "pair_weight": 1.0,
+          "upstream_rejection": 72.29727667631182,
+          "upstream_sample_sd": 5.542191760656462,
+          "ori_pair_rejection": 73.9199932591055,
+          "ori_pair_sample_sd": 7.066747006923956
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 1.5,
+          "upstream_rejection": 72.93539241443229,
+          "upstream_sample_sd": 4.089492118879999,
+          "ori_pair_rejection": 77.79750795724688,
+          "ori_pair_sample_sd": 6.844441874276927
+        },
+        {
+          "origin_weight": 0.2,
+          "pair_weight": 1.0,
+          "upstream_rejection": 75.90587596349317,
+          "upstream_sample_sd": 2.5725012404986343,
+          "ori_pair_rejection": 76.54152931410081,
+          "ori_pair_sample_sd": 4.7200593637945865
+        }
+      ]
+    }
+  ]
+}
