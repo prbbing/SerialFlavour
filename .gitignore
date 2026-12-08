@@ -109,4 +109,6 @@ local/
 tests/*
 !tests/test_lr_scheduler.py
 !tests/test_experiments.py
+!tests/test_checkpoint_evaluation.py
+!tests/jetset_y_test.h5
 tmp/

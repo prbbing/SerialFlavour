@@ -6,6 +6,9 @@ auxiliary predictions. Both stages are evaluated on held-out jets.
 
 ![Two-stage jet flavour tagging workflow](plots/figure/pipeline.png)
 
+To try the models on the included JetSet sample, follow the
+[checkpoint evaluation example](checkpoints/README.md#evaluate-the-bundled-models).
+
 ## Run a training experiment
 
 From the repository root, use Python 3.11 or later, Bash, and a CUDA-enabled
