@@ -1,8 +1,6 @@
 # Source code
 
-The [command-line scripts](../scripts/README.md) use the modules here to
-prepare JetSet, train the upstream Transformer, train downstream refiners
-on its frozen outputs, and evaluate both stages on the same held-out jets.
+The [command-line scripts](../scripts/README.md) use these modules to prepare JetSet, train the upstream Transformer and downstream refiners, and evaluate both stages on the same held-out jets. Downstream training uses features from the frozen Transformer.
 
 ## [Models](models/)
 

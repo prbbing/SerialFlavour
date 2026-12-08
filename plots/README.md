@@ -1,10 +1,6 @@
 # Manuscript figures
 
-Open the [figure notebook](paper_figures.ipynb) to browse the seven figures
-in manuscript order. The notebook redraws the six numerical plots from the
-bundled data and displays the supplied pipeline schematic. Set
-`RENDER_FROM_DATA = False` in the notebook to display all seven supplied
-PNGs. The numerical figures can be redrawn without JetSet or model checkpoints.
+Open the [figure notebook](paper_figures.ipynb) to view the seven figures in manuscript order. It redraws six plots from the bundled data and displays the supplied pipeline schematic. Set `RENDER_FROM_DATA = False` to display the seven supplied PNGs. Redrawing the plots requires only the bundled plotting data.
 
 | Path | What it contains |
 | --- | --- |
@@ -14,16 +10,14 @@ PNGs. The numerical figures can be redrawn without JetSet or model checkpoints.
 
 ## Render PNGs from the command line
 
-From the repository root, install NumPy and Matplotlib and run
+Run the following commands from the repository root to install the plotting dependencies and render the figures.
 
 ```bash
 python -m pip install numpy matplotlib
 python plots/scripts/reproduce_figures.py --output-dir local/figures
 ```
 
-The command redraws the numerical plots and copies the pipeline schematic.
-To render a single figure, add `--figure` and its filename without
-`.png`, for example `--figure training_data_reuse`.
+The command redraws the numerical plots and copies the pipeline schematic. To render a single figure, pass its filename without `.png` to `--figure`. For the training data reuse figure, use `--figure training_data_reuse`.
 
 ## Find a figure and its data
 
