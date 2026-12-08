@@ -10,12 +10,12 @@ import pytest
 import torch
 
 from scripts import prepare_data
-from src.parallel_refine.cache import build_feature_table
-from src.parallel_refine.config import (
+from src.pipeline.experiment_config import (
     DEFAULT_EXPERIMENT_CONFIG, EXPERIMENT_CONFIG_DIR, FEATURE_RECIPES,
-    active_parallel_config, load_study_config)
-from src.parallel_refine.feature_cache import FrozenFeatureCache, graph_cache_writer, _load_graph_arrays
-from src.parallel_refine.graph_refiner import (
+    active_upstream_config, load_study_config)
+from src.pipeline.feature_cache import (
+    FrozenFeatureCache, _load_graph_arrays, build_feature_table, graph_cache_writer)
+from src.models.downstream_refiners import (
     GraphDNNRefiner, create_graph_loader, graph_batch_inputs, resolve_graph_config)
 
 
@@ -87,7 +87,7 @@ def test_pair_graph_cache_loads_with_or_without_legacy_extra_arrays(tmp_path):
 
 
 def test_failed_feature_cache_replacement_leaves_no_published_manifest(tmp_path, monkeypatch):
-    from src.parallel_refine import feature_cache as cache
+    from src.pipeline import feature_cache as cache
 
     fields = {"features": ((1, 1), "float32")}
     arrays = dict(features=np.ones((1, 1)), labels=np.array([0]),
@@ -128,13 +128,23 @@ def test_two_public_configs(tmp_path, monkeypatch):
     assert paths == {"3m_75_25_disjoint_allocation.json", "3m_full_upstream_25_percent_reuse.json"}
     jetset = tmp_path / "input data" / "jetset.h5"
     run_root = tmp_path / "experiment runs"
-    monkeypatch.setenv("SERIALFLAVOUR_JETSET", str(jetset))
-    monkeypatch.setenv("SERIALFLAVOUR_RUN_ROOT", str(run_root))
+    monkeypatch.setenv("POST_REFINE_JETSET", str(jetset))
+    monkeypatch.setenv("POST_REFINE_RUN_ROOT", str(run_root))
     disjoint = load_study_config(DEFAULT_EXPERIMENT_CONFIG)
     reuse = load_study_config(EXPERIMENT_CONFIG_DIR / "3m_full_upstream_25_percent_reuse.json")
     for study in (disjoint, reuse):
+        source = json.loads(study.path.read_text(encoding="utf-8"))
+        assert source["overrides"]["upstream"]["loss_weights"] == {
+            "jet": 1.0, "origin": 0.5, "pair": 1.5,
+        }
+        run = study.seeds[0]
+        config = active_upstream_config(study, run)
+        assert config.model_type == "upstream_origin_vertex_jet"
+        assert study.upstream_directory(run) == study.output_directory / "upstream/upstream_seed1"
+        assert study.downstream_directory(run, "DNN-embed", 1) == (
+            study.output_directory / "downstream/upstream_seed1/DNN-embed/downstream_seed1")
         assert study.study_name == study.path.stem
-        assert study.output_directory == run_root / "results" / "parallel_refine" / study.study_name
+        assert study.output_directory == run_root / "results" / "post_refine" / study.study_name
         assert Path(study.data["train_file"]) == jetset
         cache_dir = study.output_directory / "cache"
         assert Path(study.data["split_dir"]) == cache_dir / "splits"
@@ -146,7 +156,7 @@ def test_two_public_configs(tmp_path, monkeypatch):
     assert reuse.data["sizes"]["b_train"] == disjoint.data["sizes"]["b_train"] == 525_000
     assert "reuse_seed" not in disjoint.data
     assert reuse.data["reuse_seed"] == 42
-    assert disjoint.parallel["loss_weights"] == reuse.parallel["loss_weights"] == {
+    assert disjoint.upstream["loss_weights"] == reuse.upstream["loss_weights"] == {
         "jet": 1, "origin": 0.5, "pair": 1.5,
     }
     assert reuse.refiners["recipes"] == ["DNN-embed", "DNN-ori-pair"]
@@ -155,7 +165,7 @@ def test_two_public_configs(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("reuse", [False, True], ids=["disjoint", "reuse"])
 def test_prepare_data_builds_event_safe_splits(tmp_path, reuse):
-    from src.parallel_refine.splits import build_split_indices, load_split_bundle
+    from src.pipeline.data import build_split_indices, load_split_bundle
 
     source = EXPERIMENT_CONFIG_DIR / ("3m_full_upstream_25_percent_reuse.json" if reuse else "3m_75_25_disjoint_allocation.json")
     raw = json.loads(source.read_text(encoding="utf-8"))
@@ -190,7 +200,7 @@ def test_prepare_data_builds_event_safe_splits(tmp_path, reuse):
 
     assert prepare_data.main(["--config", str(config_path)]) == 0
     study = load_study_config(config_path)
-    config = active_parallel_config(study, study.seeds[0])
+    config = active_upstream_config(study, study.seeds[0])
     bundle = load_split_bundle(split_path, config=config)
     assert "split_version" not in bundle.summary
     assert len(bundle.b_train) == 8
@@ -224,7 +234,7 @@ def test_prepare_data_builds_event_safe_splits(tmp_path, reuse):
 
 
 def test_roc_and_auc_use_the_same_tie_groups():
-    from src.parallel_refine.metrics import evaluate_jet_predictions
+    from src.evaluation.jet_metrics import evaluate_jet_predictions
 
     probabilities = np.full((3, 3), 1 / 3)
     for labels in ([0, 1, 2], [2, 1, 0]):
@@ -236,16 +246,16 @@ def test_roc_and_auc_use_the_same_tie_groups():
 def test_explicit_aggregate_reports_missing_seed_results(tmp_path, monkeypatch, capsys):
     from scripts import evaluate
 
-    monkeypatch.setenv("SERIALFLAVOUR_RUN_ROOT", str(tmp_path))
+    monkeypatch.setenv("POST_REFINE_RUN_ROOT", str(tmp_path))
     with pytest.raises(SystemExit) as error:
-        evaluate.main(["--config", str(DEFAULT_EXPERIMENT_CONFIG), "--aggregate-parallel-seeds"])
+        evaluate.main(["--config", str(DEFAULT_EXPERIMENT_CONFIG), "--aggregate-upstream-seeds"])
     assert error.value.code == 2
     assert "Missing 125 per-seed rejection comparison(s)" in capsys.readouterr().err
-    assert not list(tmp_path.rglob("rejection_comparison_parallel_seed_mean.json"))
+    assert not list(tmp_path.rglob("rejection_comparison_upstream_seed_mean.json"))
 
 
 def test_auxiliary_statistics_are_bound_to_the_frozen_cache(tmp_path):
-    from src.parallel_refine.auxiliary_evaluation import (
+    from src.evaluation.auxiliary_task_evaluation import (
         read_auxiliary_statistics, write_auxiliary_statistics)
 
     cache = SimpleNamespace(directory=tmp_path, manifest={
@@ -263,7 +273,7 @@ def test_auxiliary_statistics_are_bound_to_the_frozen_cache(tmp_path):
 
 
 def test_atomic_json_preserves_previous_output_after_serialization_error(tmp_path):
-    from src.io import write_json_atomic
+    from src.pipeline.data import write_json_atomic
 
     path = tmp_path / "manifest.json"
     write_json_atomic(path, {"status": "complete"})

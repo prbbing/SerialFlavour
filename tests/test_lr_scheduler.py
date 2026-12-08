@@ -10,10 +10,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.lr_scheduler import (
+from src.models.lr_scheduler import (
     create_lr_scheduler, resolve_lr_scheduler, step_lr_scheduler)
-from src.parallel_refine.config import (
-    DEFAULT_EXPERIMENT_CONFIG, load_study_config, parallel_values, write_experiment_manifest)
+from src.pipeline.experiment_config import (
+    DEFAULT_EXPERIMENT_CONFIG, load_study_config, upstream_values, write_experiment_manifest)
 
 def test_plateau_patience_floor_and_epoch_lr():
     parameter = torch.nn.Parameter(torch.ones(1))
@@ -56,9 +56,9 @@ def test_invalid_scheduler_is_rejected(options):
 
 
 def test_all_runtime_experiments_resolve_scheduler_defaults():
-    for path in Path("configs/parallel_refine/experiments").rglob("*.json"):
+    for path in Path("configs/post_refine/experiments").rglob("*.json"):
         study = load_study_config(path)
-        upstream = parallel_values(study, study.seeds[0], stage="parallel")
+        upstream = upstream_values(study, study.seeds[0], stage="upstream")
         assert upstream["lr_scheduler"]["patience"] == 8
         assert upstream["lr_scheduler"]["enabled"] is True
         for kind in ("dnn", "graph"):
@@ -66,15 +66,15 @@ def test_all_runtime_experiments_resolve_scheduler_defaults():
                 assert study.refiners[kind]["lr_scheduler"]["patience"] == 4
 
 
-@pytest.mark.parametrize("stage", ["parallel", "dnn", "graph"])
+@pytest.mark.parametrize("stage", ["upstream", "dnn", "graph"])
 def test_study_rejects_invalid_scheduler_before_training(tmp_path, stage):
     original = DEFAULT_EXPERIMENT_CONFIG
     source = json.loads(original.read_text())
     source["components"] = {
         kind: str((original.parent / ref).resolve())
         for kind, ref in source["components"].items()}
-    if stage == "parallel":
-        source["overrides"].setdefault("parallel", {})["training"] = {"lr_scheduler": {"patience": -1}}
+    if stage == "upstream":
+        source["overrides"].setdefault("upstream", {})["training"] = {"lr_scheduler": {"patience": -1}}
     else:
         source["overrides"].setdefault("refiners", {})[stage] = {"lr_scheduler": {"patience": -1}}
     path = tmp_path / "invalid.json"
@@ -101,20 +101,20 @@ def test_scheduler_change_cannot_reuse_an_existing_experiment_identity(tmp_path)
 
 @pytest.mark.parametrize("kind", ["dnn", "graph"])
 def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypatch, kind):
-    from scripts import train_refiner as module
-    from src.parallel_refine import refiner_training, refiners
+    from src.pipeline import downstream_training as module
+    from src.models import downstream_refiners
     config = {
         "learning_rate": 1e-3, "weight_decay": 1e-4, "hidden_dims": [4],
         "dropout": 0.0, "epochs": 20, "batch_size": 6, "early_stopping_patience": 10,
         "lr_scheduler": {"patience": 4}, "tensorboard": {"enabled": False},
         "loss": {"name": "weighted_cross_entropy", "class_weights": [2, 2, 1],
-                 "class_weights_source": "parallel.class_weights.jet_class_weights"}}
-    run = SimpleNamespace(seed=1, output_name="parallel_seed1")
+                 "class_weights_source": "upstream.class_weights.jet_class_weights"}}
+    run = SimpleNamespace(seed=1, output_name="upstream_seed1")
     output = tmp_path / kind
     study = SimpleNamespace(
         refiners={kind: config}, path=tmp_path / "experiment.json",
         source_sha256="test",
-        refiner_directory=lambda *args: output,
+        downstream_directory=lambda *args: output,
         checkpoint=lambda *args: tmp_path / "upstream.pt")
     cache = SimpleNamespace(
         recipe_columns=lambda recipe: np.arange(2),
@@ -124,7 +124,7 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
     monkeypatch.setattr(module, "FeatureCaches", lambda *args: SimpleNamespace(
         frozen=lambda _: cache, graph=lambda _: cache))
     monkeypatch.setattr(module, "fit_normalization", lambda *args: (np.zeros(2), np.ones(2)))
-    monkeypatch.setattr(refiner_training, "probability_metrics", lambda *args: {})
+    monkeypatch.setattr(module, "probability_metrics", lambda *args: {})
     monkeypatch.setattr(module, "choose_device", lambda *args: torch.device("cpu"))
     features, labels = torch.randn(6, 2), torch.tensor(cache.labels, dtype=torch.long)
     def evaluate(model, loader, device, *, criterion, batch_inputs, collect=True):
@@ -132,21 +132,21 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
         if collect:
             result.update(labels=cache.labels, probabilities=np.full((6, 3), 1 / 3))
         return result
-    monkeypatch.setattr(refiner_training, "evaluate_refiner", evaluate)
+    monkeypatch.setattr(module, "evaluate_refiner", evaluate)
     if kind == "dnn":
-        monkeypatch.setattr(refiners, "create_tabular_loader", lambda *args, **kwargs: [(features, labels)])
+        monkeypatch.setattr(downstream_refiners, "create_tabular_loader", lambda *args, **kwargs: [(features, labels)])
         recipe = "DNN-embed"
     else:
         class GraphModel(torch.nn.Linear):
             def forward(self, context, *args):
                 return super().forward(context)
         monkeypatch.setattr(module, "resolve_graph_config", lambda requested, *args, **kwargs: requested)
-        monkeypatch.setattr(refiners, "GraphDNNRefiner", lambda *args: GraphModel(2, 3))
+        monkeypatch.setattr(downstream_refiners, "GraphDNNRefiner", lambda *args: GraphModel(2, 3))
         batch = {"context": features, "y": labels, "node_values": torch.zeros(6, 2, 2),
                  "pair_probs": torch.zeros(6, 2, 2), "track_mask": torch.ones(6, 2, dtype=torch.bool)}
-        monkeypatch.setattr(refiners, "create_graph_loader", lambda *args, **kwargs: [batch])
+        monkeypatch.setattr(downstream_refiners, "create_graph_loader", lambda *args, **kwargs: [batch])
         recipe = "DNN-graph"
-    module._train_one(study, run, recipe, 1, skip_complete=False)
+    module.train_downstream(study, run, recipe, 1, skip_complete=False)
     payload = json.loads((output / "training_history.json").read_text())
     rows = payload["epochs"]
     assert len(rows) == 11  # LR changes do not reset early-stopping patience.
@@ -163,23 +163,24 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
     assert any(not torch.equal(best[name], last[name]) for name in best)
 
 
-def test_parallel_trainer_monitors_jet_loss_and_preserves_best_checkpoint(tmp_path, monkeypatch):
-    from scripts import train_parallel as module
-    from src.parallel_refine.config import active_parallel_config
+def test_upstream_trainer_monitors_jet_loss_and_preserves_best_checkpoint(tmp_path, monkeypatch):
+    from scripts import train_upstream as command
+    from src.pipeline import upstream_training as module
+    from src.pipeline.experiment_config import active_upstream_config
     study = load_study_config(DEFAULT_EXPERIMENT_CONFIG)
     run = study.seeds[0]
-    config = active_parallel_config(study, run)
+    config = active_upstream_config(study, run)
     config.gpu_ids, config.torch_compile, config.tensorboard_enabled = [-1], False, False
     config.epochs = 12
-    output = tmp_path / "parallel"
+    output = tmp_path / "upstream"
     fake_study = SimpleNamespace(
         path=tmp_path / "experiment.json", experiment_name="test",
         source_sha256="test", selected_seeds=lambda *args: [run],
-        parallel_directory=lambda *args: output)
-    monkeypatch.setattr(module, "load_study_config", lambda *args: fake_study)
-    monkeypatch.setattr(module, "write_experiment_manifest", lambda *args: tmp_path / "manifest.json")
-    monkeypatch.setattr(module, "materialize_parallel_config", lambda *args, **kwargs: "test")
-    monkeypatch.setattr(module, "active_parallel_config", lambda *args, **kwargs: config)
+        upstream_directory=lambda *args: output)
+    monkeypatch.setattr(command, "load_study_config", lambda *args: fake_study)
+    monkeypatch.setattr(command, "write_experiment_manifest", lambda *args: tmp_path / "manifest.json")
+    monkeypatch.setattr(module, "materialize_upstream_config", lambda *args, **kwargs: "test")
+    monkeypatch.setattr(module, "active_upstream_config", lambda *args, **kwargs: config)
     monkeypatch.setattr(module, "load_split_bundle", lambda *args, **kwargs: SimpleNamespace(summary={}))
     monkeypatch.setattr(module, "choose_device", lambda *args: torch.device("cpu"))
     batch = {"X": torch.randn(6, 2), "jet_X": torch.zeros(6, 2),
@@ -191,11 +192,11 @@ def test_parallel_trainer_monitors_jet_loss_and_preserves_best_checkpoint(tmp_pa
     class Model(torch.nn.Linear):
         def forward(self, x, *args):
             return {"jet_logits": super().forward(x)}
-    monkeypatch.setattr(module, "build_parallel", lambda *args: Model(2, 3))
+    monkeypatch.setattr(module, "build_upstream_transformer", lambda *args: Model(2, 3))
     def losses(output, batch, *args, **kwargs):
         jet = torch.nn.functional.cross_entropy(output["jet_logits"], batch["y"])
         return {"total": jet, "jet": jet, "origin": jet * 0, "pair": jet * 0}
-    monkeypatch.setattr(module, "parallel_losses", losses)
+    monkeypatch.setattr(module, "upstream_losses", losses)
     call = 0
     def evaluate(*args):
         nonlocal call
@@ -207,9 +208,15 @@ def test_parallel_trainer_monitors_jet_loss_and_preserves_best_checkpoint(tmp_pa
         assert not (output / "last.pt").exists()
 
     monkeypatch.setattr(module, "_plot_training_history", plot_history)
-    assert module.main(["--config", "test", "--seed", "1"]) == 0
+    assert command.main(["--config", "test", "--seed", "1"]) == 0
     assert (output / "last.pt").is_file()
-    payload = json.loads((output / "training_history.json").read_text())
+    history_path = output / "training_history.json"
+    history = history_path.read_bytes()
+    assert command.main(["--config", "test", "--seed", "1", "--skip-complete"]) == 0
+    with pytest.raises(FileExistsError, match="completion marker already exists"):
+        command.main(["--config", "test", "--seed", "1"])
+    assert history_path.read_bytes() == history
+    payload = json.loads(history)
     rows = payload["epochs"]
     assert rows[9]["lr"] == 1e-3 and rows[9]["lr_next"] == 5e-4
     assert rows[10]["lr"] == 5e-4

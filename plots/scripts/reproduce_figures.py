@@ -1,4 +1,4 @@
-"""Render the SerialFlavour manuscript figures from the bundled data."""
+"""Render the manuscript figures from the bundled data."""
 
 import argparse
 import json

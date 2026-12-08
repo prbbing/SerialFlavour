@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate checkpoint-bound B/Y feature tables for every configured seed."""
+"""Cache frozen Transformer features for the requested experiment splits."""
 
 from __future__ import annotations
 
@@ -11,11 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.parallel_refine.cache import generate_frozen_and_graph_cache
-from src.parallel_refine.config import (
+from src.pipeline.experiment_config import (
     load_study_config, write_experiment_manifest)
-from src.parallel_refine.feature_cache import FeatureCaches
-from src.training import choose_device
+from src.pipeline.feature_cache import FeatureCaches, generate_frozen_and_graph_cache
+from src.pipeline.training_support import choose_device
 
 
 def main(argv=None):
