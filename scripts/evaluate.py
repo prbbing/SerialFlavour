@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate locked Parallel and DNN predictions on cached Y."""
+"""Evaluate the upstream Transformer and downstream refiners on held-out jets."""
 
 from __future__ import annotations
 
@@ -14,78 +14,47 @@ if str(ROOT) not in sys.path:
 import numpy as np
 import torch
 
-from src.parallel_refine.cache import load_frozen_cache
-from src.parallel_refine.config import (
-    GRAPH_RECIPES, graph_context_recipe, load_study_config,
-    write_experiment_manifest, write_json_atomic)
-from src.parallel_refine.downstream import create_tabular_loader, load_dnn
-from src.parallel_refine.graph_cache import load_graph_cache
-from src.parallel_refine.graph_refiner import (
-    create_graph_loader, load_graph_refiner)
-from src.parallel_refine.metrics import write_prediction_result
-from src.parallel_refine.plotting import (
-    comparison_curves, plot_jet_evaluation, plot_rejection_comparison,
-    write_dnn_seed_mean, write_parallel_seed_mean)
-from src.parallel_refine.rejection_scan import build_scan
+from src.pipeline.data import write_json_atomic
+from src.evaluation.auxiliary_task_evaluation import read_auxiliary_statistics, write_auxiliary_evaluation
+from src.pipeline.experiment_config import load_study_config, write_experiment_manifest
+from src.pipeline.feature_cache import FeatureCaches, generate_frozen_and_graph_cache
+from src.evaluation.jet_metrics import (
+    build_upstream_rejection_scan, evaluate_jet_predictions, rejection_curves, write_prediction_result)
+from src.evaluation.evaluation_plots import plot_jet_evaluation
+from src.models.downstream_refiners import refiner_type
+from src.evaluation.rejection_comparison import (
+    comparison_curves, write_downstream_seed_mean, write_upstream_seed_mean, write_rejection_comparison)
+from src.pipeline.training_support import choose_device
 
 
-def _device(config):
-    gpu_ids = config.get("gpu_ids", [-1])
-    if torch.cuda.is_available() and gpu_ids != [-1]:
-        return torch.device(f"cuda:{gpu_ids[0]}")
-    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-
-def _parallel_probabilities(cache):
+def _upstream_probabilities(cache):
     names = cache.manifest["feature_names"]
     columns = [names.index(f"jet_prob_{name}") for name in ("b", "c", "light")]
     return np.asarray(cache.features[:, columns], dtype=np.float32)
 
 
 @torch.no_grad()
-def _dnn_probability_table(cache, columns, config, device, models):
-    """Evaluate every model on one tabular pass over the cached split."""
-    loader = create_tabular_loader(
-        cache, columns, batch_size=config["batch_size"], shuffle=False,
-        num_workers=config.get("num_workers", 0), seed=0)
-    collected = [[] for _ in models]
-    for values, _ in loader:
-        values = values.to(device)
-        for index, model in enumerate(models):
-            collected[index].append(torch.softmax(
-                model(values), dim=-1).cpu())
-    return [torch.cat(parts).numpy() for parts in collected]
-
-
-@torch.no_grad()
-def _graph_probability_table(table, graph, columns, recipe, config, device,
-                             models):
-    """Evaluate every model on one graph pass over the cached split."""
-    loader = create_graph_loader(
-        table, graph, columns, recipe, batch_size=config["batch_size"],
-        shuffle=False, num_workers=config.get("num_workers", 0), seed=0)
+def _probability_table(models, loader, device, batch_inputs):
+    """Score every downstream seed in one pass over the cached Y split."""
     collected = [[] for _ in models]
     for batch in loader:
-        values = {name: value.to(device) for name, value in batch.items()}
-        for index, model in enumerate(models):
-            collected[index].append(torch.softmax(model(
-                values["context"], values["node_values"], values["pair_probs"],
-                values["track_mask"]), dim=-1).cpu())
+        inputs, _ = batch_inputs(batch)
+        inputs = tuple(value.to(device) for value in inputs)
+        for model, parts in zip(models, collected, strict=True):
+            parts.append(torch.softmax(model(*inputs), dim=-1).cpu())
     return [torch.cat(parts).numpy() for parts in collected]
 
 
 def _write_manifest(path, *, study, run, recipe, downstream_seed, model, cache,
                     result, checkpoint, graph_cache=None):
     payload = {
-        "evaluation_version": "parallel_refine_y_v1",
         "study_name": study.study_name,
         "experiment_config": str(study.path),
         "experiment_config_sha256": study.source_sha256,
-        "experiment_markers": study.experiment_markers,
-        "parallel_seed": run.seed,
+        "upstream_seed": run.seed,
         "downstream_seed": downstream_seed,
-        "parallel_output_name": run.output_name,
-        "parallel_checkpoint": str(study.checkpoint(run).resolve()),
+        "upstream_output_name": run.output_name,
+        "upstream_checkpoint": str(study.checkpoint(run).resolve()),
         "downstream_model": model,
         "downstream_checkpoint": None if checkpoint is None else str(checkpoint.resolve()),
         "recipe": recipe,
@@ -98,6 +67,69 @@ def _write_manifest(path, *, study, run, recipe, downstream_seed, model, cache,
     write_json_atomic(path, payload)
 
 
+def _evaluate_upstream(caches, cache, probabilities, prediction_data, evaluation, statistics):
+    study, run = caches.study, caches.run
+    directory = study.upstream_evaluation_directory(run)
+    auxiliary = write_auxiliary_evaluation(caches, cache, statistics, directory)
+    result = write_prediction_result(
+        directory, model_name="upstream", split="y_test", probabilities=probabilities,
+        metrics=evaluation.metrics, metadata={"upstream_seed": run.seed},
+        auxiliary_metrics=auxiliary, **prediction_data)
+    plot_jet_evaluation(prediction_data["y"], probabilities, evaluation, directory)
+    _write_manifest(
+        directory / "evaluation_manifest.json", study=study, run=run,
+        recipe=None, downstream_seed=None, model=None, cache=cache,
+        result=result, checkpoint=None)
+    write_json_atomic(directory / "rejection_scan.json",
+                      build_upstream_rejection_scan(directory, curves=evaluation.rejection))
+
+
+def _evaluate_recipe(caches, recipe, seeds, cache, upstream_curves, prediction_data):
+    study, run = caches.study, caches.run
+    refiner = refiner_type(recipe)
+    config = study.refiners[refiner.config_key]
+    columns = cache.recipe_columns(recipe)
+    names = cache.recipe_names(recipe)
+    graph = caches.graph("y_test") if refiner.is_graph else None
+    device = choose_device(config)
+    directories, checkpoints, models = [], [], []
+    for seed in seeds:
+        model_directory = study.downstream_directory(run, recipe, seed)
+        checkpoint = model_directory / refiner.best_checkpoint
+        model, description = refiner.load(model_directory, device)
+        if (description["recipe"] != recipe
+                or description[refiner.feature_names_key] != names
+                or not np.array_equal(columns, np.asarray(description[refiner.columns_key], dtype=np.int64))):
+            raise ValueError(f"{recipe} model/cache feature schema mismatch")
+        directories.append(study.evaluation_directory(run, recipe, seed))
+        checkpoints.append(checkpoint)
+        models.append(model)
+
+    loader = refiner.create_loader(
+        cache, columns, graph, batch_size=config["batch_size"], shuffle=False,
+        num_workers=config.get("num_workers", 0), seed=0)
+    tables = _probability_table(models, loader, device, refiner.batch_inputs)
+    curve_sets = []
+    y = prediction_data["y"]
+    for seed, directory, checkpoint, probabilities in zip(seeds, directories, checkpoints, tables, strict=True):
+        evaluation = evaluate_jet_predictions(y, probabilities)
+        result = write_prediction_result(
+            directory, model_name=refiner.evaluation_name, split="y_test", probabilities=probabilities,
+            metrics=evaluation.metrics,
+            metadata={"upstream_seed": run.seed, "downstream_seed": seed, "recipe": recipe},
+            **prediction_data)
+        plot_jet_evaluation(y, probabilities, evaluation, directory)
+        curves = comparison_curves(upstream_curves, evaluation.rejection)
+        result["comparison_artifacts"] = write_rejection_comparison(curves, directory)
+        curve_sets.append(curves)
+        _write_manifest(
+            directory / "evaluation_manifest.json", study=study, run=run,
+            recipe=recipe, downstream_seed=seed, model=refiner.evaluation_name, cache=cache,
+            result=result, checkpoint=checkpoint, graph_cache=graph)
+    if set(seeds) == set(study.downstream_seeds):
+        write_downstream_seed_mean(run, directories[0].parent, curve_sets)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
@@ -108,11 +140,11 @@ def main(argv=None):
     parser.add_argument("--recipe", action="append")
     parser.add_argument(
         "--model",
-        choices=("parallel", "dnn", "parallel_dnn"),
-        default="parallel_dnn")
+        choices=("upstream", "downstream", "both"),
+        default="both")
     parser.add_argument(
-        "--aggregate-parallel-seeds", action="store_true",
-        help=("Only write the cross-Parallel-seed rejection aggregates. Run "
+        "--aggregate-upstream-seeds", action="store_true",
+        help=("Only write the cross-upstream-seed rejection aggregates. Run "
               "this once after all per-seed evaluations have completed."))
     args = parser.parse_args(argv)
     study = load_study_config(args.config)
@@ -121,153 +153,51 @@ def main(argv=None):
     unknown = set(recipes) - set(study.refiners["recipes"])
     if unknown:
         raise ValueError(f"recipe(s) not enabled by config: {sorted(unknown)}")
-    if args.aggregate_parallel_seeds:
-        if args.model == "parallel":
-            parser.error("--aggregate-parallel-seeds requires a DNN model")
+    if args.aggregate_upstream_seeds:
+        if args.model == "upstream":
+            parser.error("--aggregate-upstream-seeds requires downstream evaluation")
         if args.seed or args.downstream_seed:
             parser.error(
-                "--aggregate-parallel-seeds cannot be combined with seed selection")
-        write_parallel_seed_mean(study, recipes)
+                "--aggregate-upstream-seeds cannot be combined with seed selection")
+        try:
+            write_upstream_seed_mean(study, recipes)
+        except FileNotFoundError as error:
+            parser.error(str(error))
         return 0
     downstream_seeds = study.selected_downstream_seeds(args.downstream_seed)
 
+    evaluate_upstream = args.model in {"upstream", "both"}
     for run in study.selected_seeds(args.seed):
-        cache = load_frozen_cache(study, run, "y_test")
-        y = np.asarray(cache.labels)
-        source_index = np.asarray(cache.source_index)
-        event_number = np.asarray(cache.event_number)
-        # A single read of the frozen jet posterior is shared by the direct
-        # Parallel artifacts and every downstream rejection comparison.
-        parallel_probabilities = _parallel_probabilities(cache)
-
-        if args.model in {"parallel", "parallel_dnn"}:
-            from src.parallel_refine.auxiliary_evaluation import (
-                evaluate_parallel_auxiliary)
-
-            directory = study.parallel_evaluation_directory(run)
-            auxiliary = evaluate_parallel_auxiliary(
-                study, run, cache, directory,
-                _device(study.parallel.get("training", {})))
-            result = write_prediction_result(
-                directory, model_name="parallel", split="y_test", y=y,
-                probabilities=parallel_probabilities,
-                source_index=source_index, event_number=event_number,
-                metadata={"parallel_seed": run.seed},
-                auxiliary_metrics=auxiliary)
-            plot_jet_evaluation(y, parallel_probabilities, directory)
-            _write_manifest(
-                directory / "evaluation_manifest.json",
-                study=study, run=run, recipe=None, model="parallel",
-                downstream_seed=None,
-                cache=cache, result=result, checkpoint=study.checkpoint(run))
-            write_json_atomic(directory / "rejection_scan.json", build_scan(directory))
-
-        if args.model not in {"dnn", "parallel_dnn"}:
-            continue
-        # The cached split does not depend on the refiner seed, so every
-        # selected downstream seed is scored in a single data pass per recipe.
-        seeds = list(downstream_seeds)
-        for recipe in recipes:
-            if recipe in GRAPH_RECIPES:
-                device = _device(study.refiners["graph"])
-                columns = cache.recipe_columns(graph_context_recipe(recipe))
-                graph = load_graph_cache(study, run, "y_test")
-                directories, checkpoints, models = [], [], []
-                for downstream_seed in seeds:
-                    model_directory = study.refiner_directory(
-                        run, recipe, downstream_seed)
-                    checkpoint = model_directory / "best_graph_refiner.pt"
-                    if not checkpoint.is_file():
-                        raise FileNotFoundError(
-                            f"missing locked graph refiner: {checkpoint}")
-                    dnn, description = load_graph_refiner(model_directory, device)
-                    if (
-                            description["recipe"] != recipe
-                            or not np.array_equal(
-                                columns, np.asarray(
-                                    description["context_columns"],
-                                    dtype=np.int64))):
-                        raise ValueError(
-                            "graph model/cache feature schema mismatch")
-                    directories.append(study.evaluation_directory(
-                        run, recipe, downstream_seed))
-                    checkpoints.append(checkpoint)
-                    models.append(dnn)
-                tables = _graph_probability_table(
-                    cache, graph, columns, recipe, study.refiners["graph"],
-                    device, models)
-                curve_sets = []
-                for downstream_seed, directory, checkpoint, probabilities in zip(
-                        seeds, directories, checkpoints, tables):
-                    result = write_prediction_result(
-                        directory, model_name="graph_dnn", split="y_test", y=y,
-                        probabilities=probabilities, source_index=source_index,
-                        event_number=event_number,
-                        metadata={"parallel_seed": run.seed,
-                                  "dnn_seed": downstream_seed,
-                                  "recipe": recipe})
-                    plot_jet_evaluation(y, probabilities, directory)
-                    result["comparison_artifacts"] = plot_rejection_comparison(
-                        y, parallel_probabilities, probabilities, directory)
-                    curve_sets.append(comparison_curves(
-                        y, parallel_probabilities, probabilities))
-                    _write_manifest(
-                        directory / "evaluation_manifest.json",
-                        study=study, run=run, recipe=recipe,
-                        model="graph_dnn", downstream_seed=downstream_seed,
-                        cache=cache, result=result, checkpoint=checkpoint,
-                        graph_cache=graph)
-                if set(seeds) == set(study.downstream_seeds):
-                    write_dnn_seed_mean(run, recipe, directories, curve_sets)
-                continue
-            device = _device(study.refiners["dnn"])
-            columns = cache.recipe_columns(recipe)
-            directories, checkpoints, models = [], [], []
-            for downstream_seed in seeds:
-                model_directory = study.refiner_directory(
-                    run, recipe, downstream_seed)
-                checkpoint = model_directory / "best_dnn.pt"
-                if not checkpoint.is_file():
-                    raise FileNotFoundError(f"missing locked DNN: {checkpoint}")
-                dnn, description = load_dnn(model_directory, device)
-                if description["recipe"] != recipe or not np.array_equal(
-                        columns, np.asarray(
-                            description["columns"], dtype=np.int64)):
-                    raise ValueError("DNN model/cache feature schema mismatch")
-                directories.append(study.evaluation_directory(
-                    run, recipe, downstream_seed))
-                checkpoints.append(checkpoint)
-                models.append(dnn)
-            tables = _dnn_probability_table(
-                cache, columns, study.refiners["dnn"], device, models)
-            curve_sets = []
-            for downstream_seed, directory, checkpoint, probabilities in zip(
-                    seeds, directories, checkpoints, tables):
-                result = write_prediction_result(
-                    directory, model_name="dnn", split="y_test", y=y,
-                    probabilities=probabilities, source_index=source_index,
-                    event_number=event_number,
-                    metadata={"parallel_seed": run.seed,
-                              "dnn_seed": downstream_seed,
-                              "recipe": recipe})
-                plot_jet_evaluation(y, probabilities, directory)
-                result["comparison_artifacts"] = plot_rejection_comparison(
-                    y, parallel_probabilities, probabilities, directory)
-                curve_sets.append(comparison_curves(
-                    y, parallel_probabilities, probabilities))
-                _write_manifest(
-                    directory / "evaluation_manifest.json",
-                    study=study, run=run, recipe=recipe, model="dnn",
-                    downstream_seed=downstream_seed,
-                    cache=cache, result=result, checkpoint=checkpoint)
-            if set(seeds) == set(study.downstream_seeds):
-                write_dnn_seed_mean(run, recipe, directories, curve_sets)
-    # A per-seed process must not write this shared aggregate: the parallel
-    # runners launch one such process per Parallel seed.  The runner invokes
-    # --aggregate-parallel-seeds once after its wait barrier instead.
-    if (args.model in {"dnn", "parallel_dnn"}
+        caches = FeatureCaches(study, run)
+        cache = caches.frozen("y_test")
+        if evaluate_upstream:
+            statistics = read_auxiliary_statistics(cache)
+            if statistics is None:
+                # Older feature caches can acquire statistics without replacing their arrays.
+                cache, _ = generate_frozen_and_graph_cache(
+                    caches, "y_test", choose_device(caches.config), include_graph=False)
+                statistics = read_auxiliary_statistics(cache)
+        prediction_data = {
+            "y": np.asarray(cache.labels),
+            "source_index": np.asarray(cache.source_index),
+            "event_number": np.asarray(cache.event_number),
+        }
+        upstream_probabilities = _upstream_probabilities(cache)
+        if evaluate_upstream:
+            evaluation = evaluate_jet_predictions(prediction_data["y"], upstream_probabilities)
+            _evaluate_upstream(caches, cache, upstream_probabilities, prediction_data, evaluation, statistics)
+            upstream_curves = evaluation.rejection
+        else:
+            upstream_curves = rejection_curves(prediction_data["y"], upstream_probabilities)
+        if args.model in {"downstream", "both"}:
+            for recipe in recipes:
+                _evaluate_recipe(caches, recipe, downstream_seeds, cache, upstream_curves, prediction_data)
+    # A per-seed process must not write this shared aggregate: the
+    # launcher starts one evaluation process per upstream seed.  The runner invokes
+    # --aggregate-upstream-seeds once after its wait barrier instead.
+    if (args.model in {"downstream", "both"}
             and args.seed is None and args.downstream_seed is None):
-        write_parallel_seed_mean(study, recipes)
+        write_upstream_seed_mean(study, recipes)
     return 0
 
 
