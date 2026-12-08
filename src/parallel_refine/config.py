@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
+from src.io import write_json_atomic
 from src.lr_scheduler import resolve_lr_scheduler
 
 
@@ -293,34 +294,57 @@ def load_study_config(path: str | Path) -> StudyConfig:
         raise ValueError("experiment.name must be a safe directory name")
     _resolve_storage(values)
 
-    sizes = values["data"].get("sizes", {})
+    _validate_data(values["data"])
+    runs = _validate_parallel(values["parallel"])
+    _validate_refiners(
+        values["refiners"], values["feature_cache"], values["data"]["sizes"]["b_train"],
+        values["parallel"]["class_weights"])
+    return StudyConfig(source, values, runs)
+
+
+def _validate_tensorboard(config, key):
+    options = config.get("tensorboard", {})
+    if not isinstance(options, dict):
+        raise ValueError(f"{key}.tensorboard must be an object")
+    if set(options) - {"enabled", "subdir"}:
+        raise ValueError(f"{key}.tensorboard may only define enabled and subdir")
+    if not isinstance(options.get("enabled", True), bool):
+        raise ValueError(f"{key}.tensorboard.enabled must be a boolean")
+    subdir = options.get("subdir", "tensorboard")
+    if (not isinstance(subdir, str) or not subdir or Path(subdir).is_absolute()
+            or ".." in Path(subdir).parts):
+        raise ValueError(f"{key}.tensorboard.subdir must be a safe relative path")
+
+
+def _validate_data(data):
+    sizes = data.get("sizes", {})
     for split in REQUIRED_SPLITS:
         if split == "b_train":
             continue
         _require_positive_int(sizes, split)
     _require_nonnegative_int(sizes, "b_train")
-    if "reuse_seed" in values["data"]:
-        seed = values["data"]["reuse_seed"]
+    if "reuse_seed" in data:
+        seed = data["reuse_seed"]
         if type(seed) is not int or seed < 0:
             raise ValueError("data.reuse_seed must be a non-negative integer")
         if not 0 < sizes["b_train"] <= sizes["a_train"]:
             raise ValueError("Data reuse requires 0 < b_train <= a_train")
-    shared_validation = values["data"].get("shared_validation", False)
+    shared_validation = data.get("shared_validation", False)
     if not isinstance(shared_validation, bool):
         raise ValueError("data.shared_validation must be a boolean")
     if shared_validation and sizes["a_val"] != sizes["b_val"]:
         raise ValueError(
             "shared validation requires data.sizes.a_val == data.sizes.b_val")
-    _require_positive_int(values["data"], "data_seed")
-    _require_positive_int(values["data"], "top_k")
-    jet_fields = values["data"].get("jet_fields")
+    _require_positive_int(data, "data_seed")
+    _require_positive_int(data, "top_k")
+    jet_fields = data.get("jet_fields")
     if (
             not isinstance(jet_fields, list)
             or not jet_fields
             or any(not isinstance(field, str) or not field for field in jet_fields)
             or len(set(jet_fields)) != len(jet_fields)):
         raise ValueError("data.jet_fields must be a non-empty unique string list")
-    truth_vertex = values["data"].get("truth_vertex", {})
+    truth_vertex = data.get("truth_vertex", {})
     if truth_vertex.get("field") != "ftagTruthVertexIndex":
         raise ValueError(
             "data.truth_vertex.field must be 'ftagTruthVertexIndex'")
@@ -329,7 +353,7 @@ def load_study_config(path: str | Path) -> StudyConfig:
     if truth_vertex.get("merge_distance_mm") != 0.1:
         raise ValueError(
             "data.truth_vertex.merge_distance_mm must be 0.1 for GN2 labels")
-    normalization = values["data"].get("normalization", {})
+    normalization = data.get("normalization", {})
     if normalization.get("enabled") is not True:
         raise ValueError("data.normalization.enabled must be true")
     if normalization.get("source_split") != "a_train":
@@ -338,7 +362,7 @@ def load_study_config(path: str | Path) -> StudyConfig:
             not isinstance(normalization.get("epsilon"), (int, float))
             or normalization["epsilon"] <= 0):
         raise ValueError("data.normalization.epsilon must be positive")
-    flavour_sampling = values["data"].get("flavour_sampling", {"mode": "balanced"})
+    flavour_sampling = data.get("flavour_sampling", {"mode": "balanced"})
     mode = flavour_sampling.get("mode") if isinstance(flavour_sampling, dict) else None
     if mode not in {"balanced", "fixed_ratio"}:
         raise ValueError(
@@ -356,8 +380,7 @@ def load_study_config(path: str | Path) -> StudyConfig:
         # These names are production defaults, not fields repeated in every
         # lightweight experiment component.
         from src.config import _DEFAULTS
-        jet_class_names = values.get(
-            "jet_class_names", _DEFAULTS["jet_class_names"])
+        jet_class_names = _DEFAULTS["jet_class_names"]
         if set(class_ratios) != set(jet_class_names):
             raise ValueError(
                 "data.flavour_sampling.class_ratios must define every jet class")
@@ -366,7 +389,7 @@ def load_study_config(path: str | Path) -> StudyConfig:
                 for value in class_ratios.values()):
             raise ValueError(
                 "data.flavour_sampling.class_ratios values must be positive")
-    resampling = values["data"].get("kinematic_resampling", {})
+    resampling = data.get("kinematic_resampling", {})
     if resampling.get("enabled") is not True:
         raise ValueError("data.kinematic_resampling.enabled must be true")
     if resampling.get("reference_class") != "c-jet":
@@ -380,10 +403,12 @@ def load_study_config(path: str | Path) -> StudyConfig:
     _require_increasing_numeric_list(resampling, "pt_bins")
     _require_increasing_numeric_list(resampling, "eta_bins")
 
-    raw_seeds = values["parallel"].get("seeds")
+
+def _validate_parallel(parallel):
+    raw_seeds = parallel.get("seeds")
     if not isinstance(raw_seeds, list) or not raw_seeds:
         raise ValueError("parallel.seeds must be a non-empty list")
-    if values["parallel"].get("training", {}).get("gpu_ids", [-1]) != [-1]:
+    if parallel.get("training", {}).get("gpu_ids", [-1]) != [-1]:
         raise ValueError(
             "parallel.training.gpu_ids must remain [-1]; select physical GPUs "
             "in the run script")
@@ -413,7 +438,7 @@ def load_study_config(path: str | Path) -> StudyConfig:
         raise ValueError("parallel seeds must be unique")
     if len({run.output_name for run in runs}) != len(runs):
         raise ValueError("parallel output_name values must be unique")
-    checkpoint = values["parallel"].get("checkpoint", "best_jet.pt")
+    checkpoint = parallel.get("checkpoint", "best_jet.pt")
     if not isinstance(checkpoint, str) or not checkpoint:
         raise ValueError("parallel.checkpoint must be a safe relative path")
     checkpoint_path = Path(checkpoint)
@@ -421,7 +446,7 @@ def load_study_config(path: str | Path) -> StudyConfig:
             checkpoint_path.is_absolute()
             or ".." in checkpoint_path.parts):
         raise ValueError("parallel.checkpoint must be a safe relative path")
-    model = values["parallel"].get("model", {})
+    model = parallel.get("model", {})
     for key in ("d_model", "n_heads", "n_layers", "d_ffn"):
         if key in model:
             _require_positive_int(model, key)
@@ -450,7 +475,7 @@ def load_study_config(path: str | Path) -> StudyConfig:
                 or any(type(width) is not int or width <= 0 for width in hidden_dims)):
             raise ValueError(
                 f"parallel.model.{key} must be a non-empty list of positive integers")
-    training = values["parallel"].get("training", {})
+    training = parallel.get("training", {})
     for key in ("batch_size", "epochs", "checkpoint_interval"):
         _require_positive_int(training, key)
     if (
@@ -464,22 +489,7 @@ def load_study_config(path: str | Path) -> StudyConfig:
             not isinstance(training.get("weight_decay"), (int, float))
             or training["weight_decay"] < 0):
         raise ValueError("parallel.training.weight_decay must be non-negative")
-    tensorboard = training.get("tensorboard", {})
-    if not isinstance(tensorboard, dict):
-        raise ValueError("parallel.training.tensorboard must be an object")
-    if set(tensorboard) - {"enabled", "subdir"}:
-        raise ValueError(
-            "parallel.training.tensorboard may only define enabled and subdir")
-    if not isinstance(tensorboard.get("enabled", True), bool):
-        raise ValueError("parallel.training.tensorboard.enabled must be a boolean")
-    subdir = tensorboard.get("subdir", "tensorboard")
-    if (
-            not isinstance(subdir, str)
-            or not subdir
-            or Path(subdir).is_absolute()
-            or ".." in Path(subdir).parts):
-        raise ValueError(
-            "parallel.training.tensorboard.subdir must be a safe relative path")
+    _validate_tensorboard(training, "parallel.training")
     for key in ("torch_compile", "dense_pair_loss"):
         if not isinstance(training.get(key, False), bool):
             raise ValueError(f"parallel.training.{key} must be a boolean")
@@ -492,12 +502,12 @@ def load_study_config(path: str | Path) -> StudyConfig:
         raise ValueError(
             "parallel.training.torch_compile_mode must be one of default, "
             "reduce-overhead, max-autotune, max-autotune-no-cudagraphs")
-    for key, value in values["parallel"].get("loss_weights", {}).items():
+    for key, value in parallel.get("loss_weights", {}).items():
         if key not in {"jet", "origin", "pair"}:
             raise ValueError(f"unknown parallel loss weight: {key}")
         if not isinstance(value, (int, float)) or value < 0:
             raise ValueError(f"parallel.loss_weights.{key} must be non-negative")
-    class_weights = values["parallel"].get("class_weights", {})
+    class_weights = parallel.get("class_weights", {})
     if set(class_weights) != {"jet_class_weights", "origin_class_weights"}:
         raise ValueError(
             "parallel.class_weights must define jet_class_weights and "
@@ -517,32 +527,35 @@ def load_study_config(path: str | Path) -> StudyConfig:
             raise ValueError(
                 f"parallel.class_weights.{key} must contain "
                 f"{expected_length} positive numbers")
-    dtype = values["feature_cache"].get("dtype", "float32")
+    return tuple(runs)
+
+
+def _validate_refiners(refiners, cache, n_downstream, class_weights):
+    dtype = cache.get("dtype", "float32")
     if dtype not in {"float16", "float32"}:
         raise ValueError("feature_cache.dtype must be float16 or float32")
-    cache_splits = tuple(values["feature_cache"].get(
+    cache_splits = tuple(cache.get(
         "splits", ("b_train", "b_val", "y_test")))
     if not cache_splits or set(cache_splits) - set(REQUIRED_SPLITS):
         raise ValueError("feature_cache.splits contains an unknown split")
     required_downstream = (
         {"b_train", "b_val", "y_test"}
-        if values["data"]["sizes"]["b_train"] > 0
+        if n_downstream > 0
         else {"y_test"})
     if not required_downstream.issubset(cache_splits):
         raise ValueError(
             "feature_cache.splits does not include the splits required by this route")
-    _require_positive_int(values["feature_cache"], "batch_size")
+    _require_positive_int(cache, "batch_size")
 
-    refiners = values["refiners"]
     recipes = refiners.get("recipes", [])
     if not recipes or len(set(recipes)) != len(recipes) or set(recipes) - set(FEATURE_RECIPES):
         raise ValueError(
             f"refiners.recipes must be distinct names from {sorted(FEATURE_RECIPES)}")
-    if values["refiners"].get("seed_pairing") != "cartesian":
+    if refiners.get("seed_pairing") != "cartesian":
         raise ValueError(
             "refiners.seed_pairing must be 'cartesian' for independent "
             "Parallel/refiner seed replicates")
-    downstream_seeds = values["refiners"].get("downstream_seeds")
+    downstream_seeds = refiners.get("downstream_seeds")
     if (
             not isinstance(downstream_seeds, list)
             or not downstream_seeds
@@ -551,7 +564,7 @@ def load_study_config(path: str | Path) -> StudyConfig:
         raise ValueError(
             "refiners.downstream_seeds must be a non-empty list of unique "
             "non-negative integers")
-    dnn = values["refiners"].get("dnn", {})
+    dnn = refiners.get("dnn", {})
     if dnn.get("gpu_ids", [-1]) != [-1]:
         raise ValueError(
             "refiners.dnn.gpu_ids must remain [-1]; select physical GPUs in "
@@ -568,25 +581,10 @@ def load_study_config(path: str | Path) -> StudyConfig:
     resolve_lr_scheduler(
         dnn.get("lr_scheduler"), initial_lr=dnn["learning_rate"],
         default_patience=4)
-    dnn_tensorboard = dnn.get("tensorboard", {})
-    if not isinstance(dnn_tensorboard, dict):
-        raise ValueError("refiners.dnn.tensorboard must be an object")
-    if set(dnn_tensorboard) - {"enabled", "subdir"}:
-        raise ValueError(
-            "refiners.dnn.tensorboard may only define enabled and subdir")
-    if not isinstance(dnn_tensorboard.get("enabled", True), bool):
-        raise ValueError("refiners.dnn.tensorboard.enabled must be a boolean")
-    dnn_tensorboard_subdir = dnn_tensorboard.get("subdir", "tensorboard")
-    if (
-            not isinstance(dnn_tensorboard_subdir, str)
-            or not dnn_tensorboard_subdir
-            or Path(dnn_tensorboard_subdir).is_absolute()
-            or ".." in Path(dnn_tensorboard_subdir).parts):
-        raise ValueError(
-            "refiners.dnn.tensorboard.subdir must be a safe relative path")
+    _validate_tensorboard(dnn, "refiners.dnn")
 
     if GRAPH_RECIPE in recipes:
-        graph_dtype = values["feature_cache"].get("graph_dtype", "float32")
+        graph_dtype = cache.get("graph_dtype", "float32")
         if graph_dtype not in {"float16", "float32"}:
             raise ValueError(
                 "feature_cache.graph_dtype must be float16 or float32")
@@ -618,27 +616,21 @@ def load_study_config(path: str | Path) -> StudyConfig:
         resolve_lr_scheduler(
             graph.get("lr_scheduler"), initial_lr=graph["learning_rate"],
             default_patience=4)
-        graph_tensorboard = graph.get("tensorboard", {})
-        if not isinstance(graph_tensorboard, dict):
-            raise ValueError("refiners.graph.tensorboard must be an object")
-        if set(graph_tensorboard) - {"enabled", "subdir"}:
-            raise ValueError(
-                "refiners.graph.tensorboard may only define enabled and subdir")
+        _validate_tensorboard(graph, "refiners.graph")
     # Derive the readout objective from the upstream jet objective. Including
     # it in the resolved config distinguishes historical unweighted readouts
     # even when the source JSON is unchanged.
     for kind in ("dnn", "graph"):
-        if kind in values["refiners"]:
+        if kind in refiners:
             loss = {
                 "name": "weighted_cross_entropy",
                 "class_weights_source": "parallel.class_weights.jet_class_weights",
                 "class_weights": list(class_weights["jet_class_weights"]),
             }
-            configured_loss = values["refiners"][kind].get("loss")
+            configured_loss = refiners[kind].get("loss")
             if configured_loss is not None and configured_loss != loss:
                 raise ValueError(f"refiners.{kind}.loss must match the upstream jet objective")
-            values["refiners"][kind]["loss"] = loss
-    return StudyConfig(source, values, tuple(runs))
+            refiners[kind]["loss"] = loss
 
 
 def parallel_values(study: StudyConfig, run: SeedRun, *, stage: str) -> dict[str, Any]:
@@ -665,8 +657,6 @@ def parallel_values(study: StudyConfig, run: SeedRun, *, stage: str) -> dict[str
         "train_file": data["train_file"],
         "split_dir": data["split_dir"],
         "cache_dir": data["processed_cache_dir"],
-        "feature_cache_dir": study.cache["root"],
-        "feature_cache_dtype": study.cache.get("dtype", "float32"),
         "output_dir": str(study.parallel_output_directory),
         "top_k": data.get("top_k", _DEFAULTS["top_k"]),
         "num_workers": data.get("num_workers", _DEFAULTS["num_workers"]),
@@ -728,15 +718,6 @@ def active_parallel_config(
         study: StudyConfig, run: SeedRun, *, stage: str = "parallel"
 ) -> ParallelRuntimeConfig:
     return ParallelRuntimeConfig(parallel_values(study, run, stage=stage))
-
-
-def write_json_atomic(path: str | Path, payload: Any) -> None:
-    destination = Path(path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(f".{destination.name}.tmp")
-    temporary.write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    temporary.replace(destination)
 
 
 def write_experiment_manifest(study: StudyConfig) -> Path:

@@ -10,14 +10,11 @@ import torch
 
 from src.lr_scheduler import create_lr_scheduler, step_lr_scheduler
 from src.losses import classification_class_weights
-from src.parallel_refine.config import write_json_atomic
+from src.io import write_json_atomic
 from src.parallel_refine.metrics import probability_metrics
+from src.parallel_refine.refiners import refiner_type
 from src.training import (
     create_tensorboard_writer, log_tensorboard_scalars, save_history_csv)
-
-DNN_LAST_CHECKPOINT = "last_dnn.pt"
-GRAPH_LAST_CHECKPOINT = "last_graph_refiner.pt"
-
 
 def prepare_refiner_output(output, marker_name, *, skip_complete):
     marker = output / marker_name
@@ -71,10 +68,11 @@ def evaluate_refiner(model, loader, device, *, criterion, batch_inputs, collect=
 def train_refiner(study, run, recipe, downstream_seed, *, model, config, device,
                   training, validation, batch_inputs, graph_metadata=None):
     """Train one initialisation and publish the last checkpoint after validation."""
-    graph = graph_metadata is not None
+    refiner = refiner_type(recipe)
+    graph = refiner.is_graph
     output = study.refiner_directory(run, recipe, downstream_seed)
-    checkpoint = output / ("best_graph_refiner.pt" if graph else "best_dnn.pt")
-    marker = output / (GRAPH_LAST_CHECKPOINT if graph else DNN_LAST_CHECKPOINT)
+    checkpoint = output / refiner.best_checkpoint
+    marker = output / refiner.last_checkpoint
     train_loader, train_cache = training
     val_loader, val_cache = validation
     parameters = sum(parameter.numel() for parameter in model.parameters())
@@ -171,7 +169,7 @@ def train_refiner(study, run, recipe, downstream_seed, *, model, config, device,
             }}
             wall_seconds = time.perf_counter() - training_started
         write_json_atomic(output / "run_manifest.json", {
-            "model": "graph_dnn_refiner" if graph else "dnn",
+            "model": refiner.model_name,
             "experiment_config": str(study.path),
             "experiment_config_sha256": study.source_sha256,
             "parallel_output_name": run.output_name,

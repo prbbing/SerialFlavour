@@ -1,33 +1,16 @@
 """Reusable non-interactive plots for locked-Y evaluation artifacts."""
 
-import json
 from pathlib import Path
 
 import numpy as np
 
-from src.parallel_refine.config import write_json_atomic
-from src.parallel_refine.metrics import JET_CLASS_NAMES, REJECTION_SPECS, finite_or_none
+from src.parallel_refine.metrics import JET_CLASS_NAMES, REJECTION_SPECS
 
 
 _JET_COLOURS = {"b-jet": "#1f77b4", "c-jet": "#ff7f0e", "light-jet": "#2ca02c"}
 
 
-def _roc_curve(labels, scores):
-    order = np.argsort(-scores, kind="mergesort")
-    labels = labels[order].astype(bool)
-    positives = labels.sum()
-    negatives = len(labels) - positives
-    if positives == 0 or negatives == 0:
-        return None
-    return (np.r_[0, np.cumsum(~labels)] / negatives,
-            np.r_[0, np.cumsum(labels)] / positives)
-
-
-def _plot_discriminant(plt, probabilities, labels, signal, weights, output, stem):
-    background = [index for index in range(3) if index != signal]
-    denominator = probabilities[:, background] @ np.asarray(weights)
-    score = np.log(np.clip(probabilities[:, signal], 1e-12, None)
-                   / np.clip(denominator, 1e-12, None))
+def _plot_discriminant(plt, score, labels, signal, roc_curves, output, stem):
     figure, (distribution_axis, roc_axis) = plt.subplots(1, 2, figsize=(12, 4.5))
     figure.suptitle(f"{JET_CLASS_NAMES[signal]} discriminant on locked Y", fontweight="bold")
     finite = np.isfinite(score)
@@ -38,14 +21,11 @@ def _plot_discriminant(plt, probabilities, labels, signal, weights, output, stem
                                linewidth=1.5, color=_JET_COLOURS[name], label=name)
     distribution_axis.set(xlabel="log(signal probability / weighted background)", ylabel="Density")
     distribution_axis.legend(fontsize=7)
-    for index in background:
-        selected = (labels == signal) | (labels == index)
-        curve = _roc_curve(labels[selected] == signal, score[selected])
-        if curve is not None:
-            false_positive, true_positive = curve
+    for (foreground, background), (false_positive, true_positive) in roc_curves.items():
+        if foreground == signal:
             roc_axis.plot(true_positive, false_positive, linewidth=1.5,
-                          color=_JET_COLOURS[JET_CLASS_NAMES[index]],
-                          label=f"vs {JET_CLASS_NAMES[index]}")
+                          color=_JET_COLOURS[JET_CLASS_NAMES[background]],
+                          label=f"vs {JET_CLASS_NAMES[background]}")
     roc_axis.set(xlabel=f"{JET_CLASS_NAMES[signal]} efficiency", ylabel="Background rate",
                  yscale="log", ylim=(1e-4, 1.0))
     roc_axis.legend(fontsize=8)
@@ -55,7 +35,7 @@ def _plot_discriminant(plt, probabilities, labels, signal, weights, output, stem
     plt.close(figure)
 
 
-def plot_jet_evaluation(labels, probabilities, output_directory):
+def plot_jet_evaluation(labels, probabilities, evaluation, output_directory):
     """Write jet-probability, b-discriminant, and c-discriminant diagnostic plots."""
     import matplotlib
     matplotlib.use("Agg")
@@ -75,71 +55,13 @@ def plot_jet_evaluation(labels, probabilities, output_directory):
     figure.tight_layout()
     figure.savefig(output_directory / "output_probabilities.png", dpi=150, bbox_inches="tight")
     plt.close(figure)
-    _plot_discriminant(plt, probabilities, labels, 0, (0.2, 0.8), output_directory, "b")
-    _plot_discriminant(plt, probabilities, labels, 1, (0.3, 0.7), output_directory, "c")
+    for signal, stem in ((0, "b"), (1, "c")):
+        _plot_discriminant(
+            plt, evaluation.discriminants[signal], labels, signal,
+            evaluation.roc_curves, output_directory, stem)
 
 
-def comparison_curves(parallel_curves, dnn_curves):
-    """Pair two precomputed model curves on the same Y-test sample."""
-    curves = {}
-    for signal, backgrounds, efficiencies, working_point, _ in REJECTION_SPECS:
-        for background in backgrounds:
-            parallel = parallel_curves[signal, background]
-            dnn = dnn_curves[signal, background]
-            ratio = np.divide(
-                dnn["rejection"], parallel["rejection"],
-                out=np.full(len(efficiencies), np.nan),
-                where=np.isfinite(dnn["rejection"]) & np.isfinite(parallel["rejection"])
-                & (parallel["rejection"] != 0))
-            curves[signal, background] = {
-                "parallel": parallel, "dnn": dnn, "ratio": ratio,
-                "working_point": working_point,
-            }
-    return curves
-
-
-def _mean_comparison_curves(curve_sets):
-    """Average rejection curves bin-by-bin; ratios derive from those means."""
-    if not curve_sets:
-        raise ValueError("cannot average an empty set of rejection curves")
-    averaged = {}
-    for key in curve_sets[0]:
-        parallel = np.asarray(
-            [curves[key]["parallel"]["rejection"] for curves in curve_sets],
-            dtype=np.float64)
-        dnn = np.asarray(
-            [curves[key]["dnn"]["rejection"] for curves in curve_sets],
-            dtype=np.float64)
-        def finite_mean(values):
-            count = np.isfinite(values).sum(axis=0)
-            return np.divide(
-                np.nansum(values, axis=0), count,
-                out=np.full(values.shape[1], np.nan), where=count > 0)
-
-        def sample_sd(values):
-            count = np.isfinite(values).sum(axis=0)
-            centered = values - finite_mean(values)
-            return np.sqrt(np.divide(
-                np.nansum(centered ** 2, axis=0), count - 1,
-                out=np.full(values.shape[1], np.nan), where=count > 1))
-
-        parallel_mean = finite_mean(parallel)
-        dnn_mean = finite_mean(dnn)
-        averaged[key] = {
-            "parallel": {"rejection": parallel_mean,
-                         "rejection_std": sample_sd(parallel)},
-            "dnn": {"rejection": dnn_mean, "rejection_std": sample_sd(dnn)},
-            "ratio": np.divide(
-                dnn_mean, parallel_mean,
-                out=np.full(len(parallel_mean), np.nan),
-                where=np.isfinite(dnn_mean) & np.isfinite(parallel_mean)
-                & (parallel_mean != 0)),
-            "working_point": curve_sets[0][key]["working_point"],
-        }
-    return averaged
-
-
-def _plot_rejection_curves(curves, output_directory, *, title, aggregation,
+def plot_rejection_curves(curves, output_directory, *, title,
                            scales=("linear", "log"),
                            artifact_stem="rejection_comparison"):
     """Render one paired comparison, optionally from bin-wise seed averages."""
@@ -148,39 +70,6 @@ def _plot_rejection_curves(curves, output_directory, *, title, aggregation,
     import matplotlib.pyplot as plt
 
     output_directory = Path(output_directory)
-    payload = {
-        "definition": {
-            "signal_threshold": "Each model uses its Y-test signal-score quantile at every target efficiency.",
-            "rejection": "background_total / background_pass",
-            "ratio": "DNN rejection / Parallel rejection at the same target efficiency",
-            "zero_background_pass": "rejection and ratio are null rather than capped",
-            "seed_aggregation": aggregation,
-        },
-        "curves": [],
-    }
-    for signal, backgrounds, efficiencies, _, _ in REJECTION_SPECS:
-        for background in backgrounds:
-            item = curves[signal, background]
-            parallel, dnn, ratio = item["parallel"], item["dnn"], item["ratio"]
-            for index, efficiency in enumerate(efficiencies):
-                row = {
-                    "signal": JET_CLASS_NAMES[signal],
-                    "background": JET_CLASS_NAMES[background],
-                    "target_signal_efficiency": float(efficiency),
-                    "parallel_rejection": finite_or_none(parallel["rejection"][index]),
-                    "dnn_rejection": finite_or_none(dnn["rejection"][index]),
-                    "dnn_to_parallel_ratio": finite_or_none(ratio[index]),
-                }
-                if "rejection_std" in parallel:
-                    row["parallel_rejection_sample_sd"] = finite_or_none(
-                        parallel["rejection_std"][index])
-                    row["dnn_rejection_sample_sd"] = finite_or_none(
-                        dnn["rejection_std"][index])
-                if "background_pass" in parallel:
-                    row["parallel_background_pass"] = int(parallel["background_pass"][index])
-                    row["dnn_background_pass"] = int(dnn["background_pass"][index])
-                payload["curves"].append(row)
-
     images = []
     for scale in scales:
         figure = plt.figure(figsize=(13, 11.5))
@@ -231,88 +120,4 @@ def _plot_rejection_curves(curves, output_directory, *, title, aggregation,
         figure.savefig(output_directory / filename, dpi=150, bbox_inches="tight")
         plt.close(figure)
         images.append(filename)
-    data_json = f"{artifact_stem}.json"
-    write_json_atomic(output_directory / data_json, payload)
-    return {f"{scale}_png": filename for scale, filename in zip(scales, images)} | {
-        "data_json": data_json}
-
-
-def plot_rejection_comparison(curves, output_directory):
-    """Plot per-seed DNN/Parallel rejection and their fixed-efficiency ratio."""
-    return _plot_rejection_curves(
-        curves,
-        output_directory, title="Locked Y rejection: Parallel vs DNN",
-        aggregation="none; this artifact compares one paired seed")
-
-
-def _read_comparison_curves(path):
-    """Load the rejection arrays needed to make a seed-mean comparison plot."""
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
-    rows = {(row["signal"], row["background"]): [] for row in payload["curves"]}
-    for row in payload["curves"]:
-        rows[row["signal"], row["background"]].append(row)
-    curves = {}
-    for signal, backgrounds, efficiencies, working_point, _ in REJECTION_SPECS:
-        for background in backgrounds:
-            values = rows.get((JET_CLASS_NAMES[signal], JET_CLASS_NAMES[background]), [])
-            if len(values) != len(efficiencies):
-                raise ValueError(f"{path}: incomplete rejection curve")
-            if not np.allclose(
-                    [row["target_signal_efficiency"] for row in values], efficiencies):
-                raise ValueError(f"{path}: unexpected rejection efficiency grid")
-            parallel = np.asarray(
-                [np.nan if row["parallel_rejection"] is None else row["parallel_rejection"]
-                 for row in values], dtype=np.float64)
-            dnn = np.asarray(
-                [np.nan if row["dnn_rejection"] is None else row["dnn_rejection"]
-                 for row in values], dtype=np.float64)
-            curves[signal, background] = {
-                "parallel": {"rejection": parallel},
-                "dnn": {"rejection": dnn},
-                "ratio": np.divide(
-                    dnn, parallel, out=np.full(len(parallel), np.nan),
-                    where=np.isfinite(dnn) & np.isfinite(parallel) & (parallel != 0)),
-                "working_point": working_point,
-            }
-    return curves
-
-
-def write_dnn_seed_mean(run, recipe, directories, curve_sets):
-    """Write the five-DNN-seed mean for one frozen Parallel seed and recipe."""
-    output_directory = directories[0].parent
-    return _plot_rejection_curves(
-        _mean_comparison_curves(curve_sets), output_directory,
-        title=f"Locked Y rejection: Parallel seed {run.seed} vs mean DNN",
-        aggregation=("DNN rejection is the bin-wise mean over "
-                     f"{len(curve_sets)} downstream seeds; Parallel is the paired seed."),
-        scales=("log",), artifact_stem="rejection_comparison_dnn_seed_mean")
-
-
-def write_parallel_seed_mean(study, recipes):
-    """Write per-recipe means once every configured Parallel/DNN seed is present."""
-    for recipe in recipes:
-        per_parallel_seed = []
-        for run in study.seeds:
-            paths = [
-                study.evaluation_directory(run, recipe, downstream_seed)
-                / "rejection_comparison.json"
-                for downstream_seed in study.downstream_seeds
-            ]
-            if not all(path.is_file() for path in paths):
-                break
-            per_parallel_seed.append(_mean_comparison_curves(
-                [_read_comparison_curves(path) for path in paths]))
-        if len(per_parallel_seed) != len(study.seeds):
-            continue
-        output_directory = study.evaluation_results_directory / recipe
-        output_directory.mkdir(parents=True, exist_ok=True)
-        _plot_rejection_curves(
-            _mean_comparison_curves(per_parallel_seed), output_directory,
-            title="Locked Y rejection: mean Parallel vs mean DNN",
-            aggregation=("Parallel is the bin-wise mean over "
-                         f"{len(study.seeds)} Parallel seeds; DNN is the equal-weight "
-                         f"mean over their {len(study.downstream_seeds)} downstream seeds."),
-            scales=("log",), artifact_stem="rejection_comparison_parallel_seed_mean")
-
-
-
+    return {f"{scale}_png": filename for scale, filename in zip(scales, images)}

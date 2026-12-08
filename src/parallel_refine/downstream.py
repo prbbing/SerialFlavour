@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 
-from src.parallel_refine.cache import FrozenFeatureCache
+from src.parallel_refine.feature_cache import FrozenFeatureCache
 
 
 def fit_normalization(
@@ -92,33 +89,3 @@ class TabularDNN(nn.Module):
 
     def forward(self, values):
         return self.classifier((values - self.mean) / self.std)
-
-
-def save_dnn_description(path, *, recipe, columns, feature_names, config):
-    payload = {
-        "model_type": "tabular_dnn",
-        "recipe": recipe,
-        "columns": np.asarray(columns, dtype=np.int64).tolist(),
-        "feature_names": list(feature_names),
-        "input_dim": int(len(columns)),
-        "hidden_dims": list(config["hidden_dims"]),
-        "dropout": float(config["dropout"]),
-        "n_classes": 3,
-    }
-    Path(path).write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-
-
-def load_dnn(directory: str | Path, device: torch.device):
-    directory = Path(directory)
-    description = json.loads(
-        (directory / "model.json").read_text(encoding="utf-8"))
-    with np.load(directory / "normalization.npz") as normalization:
-        model = TabularDNN(
-            description["input_dim"], description["hidden_dims"],
-            description["dropout"], normalization["mean"], normalization["std"],
-            description["n_classes"]).to(device)
-    model.load_state_dict(torch.load(
-        directory / "best_dnn.pt", map_location=device, weights_only=True))
-    model.eval()
-    return model, description

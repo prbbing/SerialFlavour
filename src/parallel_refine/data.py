@@ -370,194 +370,85 @@ def _index_union(split_indices):
     return np.unique(np.concatenate(list(split_indices.values())))
 
 
-def _combined_jobs(union, n_rows, chunk_rows, block_rows):
-    return list(_block_slices(union, n_rows, chunk_rows, block_rows))
-
-
-def _iter_combined(
-        config, tracks, jets, jobs, union, split_indices, track_fields,
-        track_read_fields, truth_vertex_field, output_k, outputs, out_pos,
-        progress):
-    """Read each block once and dispatch its rows to every split."""
-    jet_read_fields = _unique((*JET_AUX_FIELDS, *config.jet_fields))
-    for begin, end, start, stop in jobs:
-        jet_block = _read_fields(jets, jet_read_fields, start, stop)
-        track_block = _read_track_block(
-            tracks, track_read_fields, start, stop)
-        low_value = int(union[begin])
-        high_value = int(union[end - 1])
-        for name in split_indices:
-            idx = split_indices[name]
-            lo = int(np.searchsorted(idx, low_value, side="left"))
-            hi = int(np.searchsorted(idx, high_value, side="right"))
-            if lo >= hi:
-                continue
-            out_pos[name] = _process_selection(
-                config, jet_block, track_block, idx[lo:hi], start, output_k,
-                outputs[name], out_pos[name], track_fields,
-                truth_vertex_field)
-            if progress:
-                print(f"  {name}: {hi:,}/{len(idx):,}")
-
-
-def _read_raw_splits_single_process(
-        config, pending, *, block_rows=None, progress=False):
-    track_fields = list(config.track_fields)
-    truth_vertex_field = config.truth_vertex["field"]
+def _plan_split_reads(config, pending, block_rows):
+    """Validate the source and plan one chunk-aligned pass over the selected jets."""
     track_read_fields = _unique((
-        *TRACK_AUX_FIELDS, truth_vertex_field, *track_fields))
-    jet_read_fields = _unique((*JET_AUX_FIELDS, *config.jet_fields))
-    split_indices = {
-        name: np.asarray(indices, dtype=np.int64)
-        for name, indices, _ in pending
-    }
+        *TRACK_AUX_FIELDS, config.truth_vertex["field"], *config.track_fields))
     with h5py.File(config.train_file, "r") as handle:
-        jets = handle["jets"]
-        tracks = handle["tracks"]
+        jets, tracks = handle["jets"], handle["tracks"]
+        _require_fields(jets, _unique((*JET_AUX_FIELDS, *config.jet_fields)), "jets")
+        _require_fields(tracks, track_read_fields, "tracks")
         n_rows = _row_count(jets, JET_AUX_FIELDS[0])
         if _row_count(tracks, TRACK_AUX_FIELDS[0]) != n_rows:
             raise ValueError("jets and tracks must have the same first dimension")
-        _require_fields(jets, jet_read_fields, "jets")
-        _require_fields(tracks, track_read_fields, "tracks")
-        for name in split_indices:
-            split_indices[name] = _normalise_indices(split_indices[name], n_rows)
-        source_k = (
-            tracks["valid"].shape[1]
-            if isinstance(tracks, h5py.Group) else tracks.shape[1])
-        output_k = min(config.top_k, source_k)
-        chunks = (
-            tracks["valid"].chunks
-            if isinstance(tracks, h5py.Group) else tracks.chunks)
-        chunk_rows = chunks[0] if chunks else min(2048, max(n_rows, 1))
-        outputs = {
-            name: _allocate(
-                len(indices), output_k, len(track_fields), len(config.jet_fields))
-            for name, indices, _ in pending
-        }
-        out_pos = {name: 0 for name in split_indices}
-        union = _index_union(split_indices)
-        jobs = _combined_jobs(union, n_rows, chunk_rows, block_rows)
-        _iter_combined(
-            config, tracks, jets, jobs, union, split_indices, track_fields,
-            track_read_fields, truth_vertex_field, output_k, outputs, out_pos,
-            progress)
-    return {
-        name: {key: value[:out_pos[name]] for key, value in outputs[name].items()}
-        for name in split_indices
-    }
-
-
-def _read_raw_splits_worker(payload):
-    config, pending, block_range, block_rows = payload
-    track_fields = list(config.track_fields)
-    truth_vertex_field = config.truth_vertex["field"]
-    track_read_fields = _unique((
-        *TRACK_AUX_FIELDS, truth_vertex_field, *track_fields))
+        track_array = tracks["valid"] if isinstance(tracks, h5py.Group) else tracks
+        output_k = min(config.top_k, track_array.shape[1])
+        chunk_rows = track_array.chunks[0] if track_array.chunks else min(2048, max(n_rows, 1))
     split_indices = {
-        name: np.asarray(indices, dtype=np.int64)
-        for name, indices, _ in pending
-    }
-    with h5py.File(config.train_file, "r") as handle:
-        jets = handle["jets"]
-        tracks = handle["tracks"]
-        n_rows = _row_count(jets, JET_AUX_FIELDS[0])
-        for name in split_indices:
-            split_indices[name] = _normalise_indices(split_indices[name], n_rows)
-        source_k = (
-            tracks["valid"].shape[1]
-            if isinstance(tracks, h5py.Group) else tracks.shape[1])
-        output_k = min(config.top_k, source_k)
-        chunks = (
-            tracks["valid"].chunks
-            if isinstance(tracks, h5py.Group) else tracks.chunks)
-        chunk_rows = chunks[0] if chunks else min(2048, max(n_rows, 1))
-        union = _index_union(split_indices)
-        jobs = _combined_jobs(union, n_rows, chunk_rows, block_rows)
-        lo, hi = block_range
-        my_jobs = jobs[lo:hi]
-        if my_jobs:
-            low_value = int(union[my_jobs[0][0]])
-            high_value = int(union[my_jobs[-1][1] - 1])
-        else:
-            low_value, high_value = 1, 0
-        capacity = {
-            name: max(
-                0,
-                int(np.searchsorted(idx, high_value, side="right"))
-                - int(np.searchsorted(idx, low_value, side="left")))
-            for name, idx in split_indices.items()
-        }
-        outputs = {
-            name: _allocate(
-                capacity[name], output_k, len(track_fields),
-                len(config.jet_fields))
-            for name in split_indices
-        }
-        out_pos = {name: 0 for name in split_indices}
-        _iter_combined(
-            config, tracks, jets, my_jobs, union, split_indices, track_fields,
-            track_read_fields, truth_vertex_field, output_k, outputs, out_pos,
-            False)
-    return {
-        name: {key: value[:out_pos[name]] for key, value in outputs[name].items()}
-        for name in split_indices
-    }
-
-
-def _read_raw_splits_parallel(
-        config, pending, workers, *, block_rows=None, progress=False):
-    truth_vertex_field = config.truth_vertex["field"]
-    track_read_fields = _unique((
-        *TRACK_AUX_FIELDS, truth_vertex_field, *config.track_fields))
-    with h5py.File(config.train_file, "r") as handle:
-        n_rows = _row_count(handle["jets"], JET_AUX_FIELDS[0])
-        tracks = handle["tracks"]
-        chunks = (
-            tracks["valid"].chunks
-            if isinstance(tracks, h5py.Group) else tracks.chunks)
-        chunk_rows = chunks[0] if chunks else min(2048, max(n_rows, 1))
-    split_indices = {
-        name: np.asarray(indices, dtype=np.int64)
-        for name, indices, _ in pending
+        name: _normalise_indices(indices, n_rows) for name, indices, _ in pending
     }
     union = _index_union(split_indices)
-    jobs = _combined_jobs(union, n_rows, chunk_rows, block_rows)
-    n_jobs = len(jobs)
-    if n_jobs == 0:
-        return _read_raw_splits_single_process(
-            config, pending, block_rows=block_rows, progress=progress)
-    workers = max(1, min(int(workers), n_jobs))
-    boundaries = [round(i * n_jobs / workers) for i in range(workers + 1)]
-    ranges = [
-        (boundaries[i], boundaries[i + 1])
-        for i in range(workers)
-        if boundaries[i] < boundaries[i + 1]
-    ]
-    payloads = [(config, pending, block_range, block_rows)
-                for block_range in ranges]
-    partials = []
-    with ProcessPoolExecutor(max_workers=len(ranges)) as executor:
-        for result in executor.map(_read_raw_splits_worker, payloads):
-            partials.append(result)
-    merged = {}
-    for name in split_indices:
-        merged[name] = {
-            key: np.concatenate([part[name][key] for part in partials])
-            for key in partials[0][name]
+    jobs = [(start, stop, int(union[begin]), int(union[end - 1]))
+            for begin, end, start, stop in _block_slices(union, n_rows, chunk_rows, block_rows)]
+    return split_indices, jobs, output_k
+
+
+def _read_split_blocks(payload):
+    config, split_indices, jobs, output_k, progress = payload
+    track_fields = list(config.track_fields)
+    truth_vertex_field = config.truth_vertex["field"]
+    track_read_fields = _unique((*TRACK_AUX_FIELDS, truth_vertex_field, *track_fields))
+    jet_read_fields = _unique((*JET_AUX_FIELDS, *config.jet_fields))
+    outputs = {
+        name: _allocate(len(indices), output_k, len(track_fields), len(config.jet_fields))
+        for name, indices in split_indices.items()
+    }
+    out_pos = dict.fromkeys(split_indices, 0)
+    with h5py.File(config.train_file, "r") as handle:
+        jets, tracks = handle["jets"], handle["tracks"]
+        for start, stop, low, high in jobs:
+            jet_block = _read_fields(jets, jet_read_fields, start, stop)
+            track_block = _read_track_block(tracks, track_read_fields, start, stop)
+            for name, indices in split_indices.items():
+                left = int(np.searchsorted(indices, low, side="left"))
+                right = int(np.searchsorted(indices, high, side="right"))
+                if left < right:
+                    out_pos[name] = _process_selection(
+                        config, jet_block, track_block, indices[left:right], start, output_k,
+                        outputs[name], out_pos[name], track_fields, truth_vertex_field)
+                    if progress:
+                        print(f"  {name}: {right:,}/{len(indices):,}")
+    return {name: {key: value[:out_pos[name]] for key, value in output.items()}
+            for name, output in outputs.items()}
+
+
+def _read_raw_splits(config, pending, *, block_rows=None, progress=False, workers=1):
+    split_indices, jobs, output_k = _plan_split_reads(config, pending, block_rows)
+    if workers == 1 or len(jobs) <= 1:
+        return _read_split_blocks((config, split_indices, jobs, output_k, progress))
+
+    workers = min(workers, len(jobs))
+    boundaries = [round(i * len(jobs) / workers) for i in range(workers + 1)]
+    payloads = []
+    for first, stop in zip(boundaries[:-1], boundaries[1:], strict=True):
+        # Pass each process only the selected rows in its contiguous blocks.
+        low, high = jobs[first][2], jobs[stop - 1][3]
+        assigned = {
+            name: indices[np.searchsorted(indices, low):np.searchsorted(indices, high, side="right")]
+            for name, indices in split_indices.items()
         }
+        payloads.append((config, assigned, jobs[first:stop], output_k, False))
+    with ProcessPoolExecutor(max_workers=workers) as executor:
+        partials = list(executor.map(_read_split_blocks, payloads))
+    merged = {
+        name: {key: np.concatenate([part[name][key] for part in partials])
+               for key in partials[0][name]}
+        for name in split_indices
+    }
     if progress:
-        for name in merged:
-            print(f"  {name}: built {len(merged[name]['y']):,} rows")
+        for name, arrays in merged.items():
+            print(f"  {name}: built {len(arrays['y']):,} rows")
     return merged
-
-
-def _read_raw_splits(
-        config, pending, *, block_rows=None, progress=False, workers=1):
-    if workers > 1 and len(pending):
-        return _read_raw_splits_parallel(
-            config, pending, workers, block_rows=block_rows, progress=progress)
-    return _read_raw_splits_single_process(
-        config, pending, block_rows=block_rows, progress=progress)
 
 
 def default_cache_workers() -> int:
@@ -629,8 +520,9 @@ def _build_processed_splits(config, bundle, entries, *, force, block_rows, progr
 def load_processed_split(
         config, split_name: str, *, force: bool = False,
         block_rows: int | None = None, progress: bool = False,
-        fields: tuple[str, ...] | list[str] | None = None):
-    bundle = load_split_bundle(config.split_dir, config=config)
+        fields: tuple[str, ...] | list[str] | None = None, bundle=None):
+    if bundle is None:
+        bundle = load_split_bundle(config.split_dir, config=config)
     entries = _processed_split_entries(config, bundle, (split_name,))
     _build_processed_splits(
         config, bundle, entries, force=force, block_rows=block_rows,
@@ -641,10 +533,11 @@ def load_processed_split(
 def load_processed_splits(
         config, split_names, *, force: bool = False,
         block_rows: int | None = None, progress: bool = False,
-        workers: int = 1):
+        workers: int = 1, bundle=None):
     """Read the normalization source first, then build the remaining splits together."""
     workers = _validate_workers(workers)
-    bundle = load_split_bundle(config.split_dir, config=config)
+    if bundle is None:
+        bundle = load_split_bundle(config.split_dir, config=config)
     entries = _processed_split_entries(config, bundle, split_names)
     _build_processed_splits(
         config, bundle, entries, force=force, block_rows=block_rows,
@@ -676,10 +569,10 @@ def create_loader(
         config, split_name: str, *, shuffle: bool | None = None,
         force: bool = False, block_rows: int | None = None,
         progress: bool = False, batch_size: int | None = None,
-        fields: tuple[str, ...] | list[str] | None = None):
+        fields: tuple[str, ...] | list[str] | None = None, bundle=None):
     arrays = load_processed_split(
         config, split_name, force=force, block_rows=block_rows,
-        progress=progress, fields=fields)
+        progress=progress, fields=fields, bundle=bundle)
     if shuffle is None:
         shuffle = split_name.endswith("train")
     split_offset = {

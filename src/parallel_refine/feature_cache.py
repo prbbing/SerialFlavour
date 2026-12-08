@@ -1,0 +1,372 @@
+"""Checkpoint-bound feature cache storage for tabular and graph refiners."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import queue
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from src.parallel_refine.config import FEATURE_RECIPES, active_parallel_config
+from src.parallel_refine.splits import load_split_bundle
+
+
+_NAMED_FEATURE_PREFIXES = {
+    "embedding": "pooled_",
+    "origin": "origin_attention_",
+    "pair_weighted_embedding": "pair_weighted_embedding_",
+    "pair_statistics": "pair_match_",
+}
+
+
+def sha256_file(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def sha256_array(values: np.ndarray) -> str:
+    return hashlib.sha256(np.ascontiguousarray(values).tobytes()).hexdigest()
+
+
+@dataclass(frozen=True)
+class FrozenFeatureCache:
+    directory: Path
+    features: np.ndarray
+    labels: np.ndarray
+    source_index: np.ndarray
+    event_number: np.ndarray
+    manifest: dict[str, Any]
+
+    def recipe_columns(self, recipe: str) -> np.ndarray:
+        prefixes = tuple(_NAMED_FEATURE_PREFIXES[group] for group in FEATURE_RECIPES[recipe])
+        # Preserve the column order used by existing frozen tables and checkpoints.
+        names = self.manifest["feature_names"]
+        columns = [
+            index for prefix in prefixes for index, name in enumerate(names)
+            if name.startswith(prefix)
+        ]
+        if not columns:
+            raise ValueError(f"frozen cache has no fields for {prefixes}")
+        return np.asarray(columns, dtype=np.int64)
+
+    def recipe_names(self, recipe: str) -> list[str]:
+        return [self.manifest["feature_names"][index]
+                for index in self.recipe_columns(recipe)]
+
+
+@dataclass(frozen=True)
+class GraphFeatureCache:
+    directory: Path
+    pair_probs: np.ndarray
+    track_mask: np.ndarray
+    track_embedding: np.ndarray
+    labels: np.ndarray
+    source_index: np.ndarray
+    event_number: np.ndarray
+    manifest: dict
+
+
+_CACHE_IDENTITY_FIELDS = ("labels", "source_index", "event_number")
+
+
+class FeatureCacheWriter:
+    """Write independently mapped feature arrays and publish the manifest last."""
+
+    def __init__(self, directory: Path, length: int, fields: dict):
+        self.directory = directory
+        self.length = length
+        self.cursor = 0
+        self.marker = directory / ".building"
+        self.manifest_path = directory / "manifest.json"
+        self.manifest_tmp = directory / f".manifest.{os.getpid()}.json"
+        specifications = {
+            **fields, **{name: ((length,), "int64") for name in _CACHE_IDENTITY_FIELDS},
+        }
+        self.temporary = {
+            name: directory / f".{name}.{os.getpid()}.npy" for name in specifications
+        }
+        self.arrays = {}
+        self.hashers = {name: hashlib.sha256() for name in specifications}
+
+        directory.mkdir(parents=True, exist_ok=True)
+        descriptor = os.open(self.marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        self._active = True
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(str(os.getpid()))
+            for name, (shape, dtype) in specifications.items():
+                self.arrays[name] = np.lib.format.open_memmap(
+                    self.temporary[name], mode="w+", dtype=dtype, shape=shape)
+        except BaseException:
+            self.abort()
+            raise
+
+    def write(self, **arrays):
+        stop = self.cursor + len(arrays["labels"])
+        if stop > self.length:
+            raise ValueError("feature cache writer received too many rows")
+        for name, target in self.arrays.items():
+            values = np.asarray(arrays[name], dtype=target.dtype)
+            if values.shape != target[self.cursor:stop].shape:
+                raise ValueError(f"feature cache shape mismatch for {name}")
+            target[self.cursor:stop] = values
+            self.hashers[name].update(np.ascontiguousarray(values).tobytes())
+        self.cursor = stop
+
+    def finalize(self, metadata):
+        if self.cursor != self.length:
+            raise ValueError(
+                f"feature cache writer expected {self.length} rows, got {self.cursor}")
+        specs = {}
+        for name in self.temporary:
+            array = self.arrays.pop(name)
+            array.flush()
+            specs[name] = {
+                "file": f"{name}.npy", "shape": list(array.shape),
+                "dtype": str(array.dtype), "sha256": self.hashers[name].hexdigest(),
+            }
+            # Release the memmap before moving its file on Windows.
+            del array
+        self.manifest_tmp.write_text(
+            json.dumps({**metadata, "arrays": specs}, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8")
+        # An interrupted replacement must leave no manifest for mixed generations.
+        self.manifest_path.unlink(missing_ok=True)
+        for name, spec in specs.items():
+            os.replace(self.temporary[name], self.directory / spec["file"])
+        os.replace(self.manifest_tmp, self.manifest_path)
+        self.marker.unlink()
+        self._active = False
+
+    def abort(self):
+        if not self._active:
+            return
+        self.arrays.clear()
+        for path in self.temporary.values():
+            path.unlink(missing_ok=True)
+        self.manifest_tmp.unlink(missing_ok=True)
+        self.marker.unlink(missing_ok=True)
+        self._active = False
+
+
+class ThreadedWriter:
+    """Run a cache writer's ``write`` calls on a background thread.
+
+    The forward pass only has to enqueue CPU arrays; the wrapped writer performs
+    the memmap assignment and hashing while the next batch is computed.  A
+    bounded queue keeps at most ``maxsize`` batches in flight.  Bookkeeping
+    attributes such as ``cursor`` are proxied to the wrapped writer so existing
+    progress reporting keeps working.
+
+    Failure handling is queue-safe: enqueuing polls the worker with a timeout so
+    a dead or failed worker can never block the producer forever; after a write
+    error the worker keeps draining (discarding) queued items, and ``finalize``
+    /``abort`` stop the worker before touching the underlying writer so its
+    ``.building`` marker and temporary files are always cleaned up.
+    """
+
+    _POLL_SECONDS = 0.1
+
+    def __init__(self, writer, maxsize: int = 4):
+        self.writer = writer
+        self._queue: queue.Queue = queue.Queue(maxsize=maxsize)
+        self._error: BaseException | None = None
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._drain, daemon=True)
+        self._thread.start()
+
+    def __getattr__(self, name):
+        return getattr(self.__dict__["writer"], name)
+
+    def _drain(self):
+        while not self._stop.is_set():
+            try:
+                item = self._queue.get(timeout=self._POLL_SECONDS)
+            except queue.Empty:
+                continue
+            if item is None:
+                break
+            if self._error is not None:
+                # Discard queued batches after a failed write so a full queue
+                # can never block the producer waiting to enqueue more.
+                continue
+            args, kwargs = item
+            try:
+                self.writer.write(*args, **kwargs)
+            except BaseException as error:
+                self._error = error
+
+    def _enqueue(self, item):
+        while True:
+            if self._error is not None:
+                raise self._error
+            if not self._thread.is_alive():
+                raise RuntimeError("cache writer thread stopped unexpectedly")
+            try:
+                self._queue.put(item, timeout=self._POLL_SECONDS)
+                return
+            except queue.Full:
+                continue
+
+    def write(self, *args, **kwargs):
+        self._enqueue((args, kwargs))
+
+    def _shutdown(self):
+        self._stop.set()
+        try:
+            self._queue.put_nowait(None)
+        except queue.Full:
+            pass
+        self._thread.join()
+
+    def finalize(self, metadata):
+        try:
+            if self._error is not None:
+                raise self._error
+            self._enqueue(None)
+        except BaseException:
+            self._shutdown()
+            self.writer.abort()
+            raise
+        self._thread.join()
+        if self._error is not None:
+            self.writer.abort()
+            raise self._error
+        return self.writer.finalize(metadata)
+
+    def abort(self):
+        self._shutdown()
+        self.writer.abort()
+
+
+def read_feature_cache_arrays(directory, manifest, fields):
+    """Validate and load required fields, tolerating archived extra fields."""
+    required = (*fields, *_CACHE_IDENTITY_FIELDS)
+    specs = manifest["arrays"]
+    if not set(required).issubset(specs):
+        raise ValueError("feature cache field set mismatch")
+    arrays = {}
+    for name in required:
+        spec = specs[name]
+        values = np.load(directory / spec["file"], mmap_mode="r", allow_pickle=False)
+        if list(values.shape) != spec["shape"] or str(values.dtype) != spec["dtype"]:
+            raise ValueError(f"cached {name} shape or dtype does not match manifest")
+        arrays[name] = values
+    source_hash = manifest.get("source_index_sha256")
+    if source_hash is not None and sha256_array(arrays["source_index"]) != source_hash:
+        raise ValueError(f"cached source_index hash mismatch at {directory}")
+    return arrays
+
+
+def graph_cache_writer(directory: Path, *, length: int, tracks: int,
+                       embedding_dim: int, dtype: str):
+    fields = {
+        "pair_probs": ((length, tracks, tracks), dtype),
+        "track_mask": ((length, tracks), "bool"),
+        "track_embedding": ((length, tracks, embedding_dim), dtype),
+    }
+    return FeatureCacheWriter(directory, length, fields)
+
+
+def _load_graph_arrays(directory, manifest):
+    fields = ("pair_probs", "track_mask", "track_embedding")
+    arrays = read_feature_cache_arrays(directory, manifest, fields)
+    return GraphFeatureCache(directory=directory, manifest=manifest, **arrays)
+
+
+class FeatureCaches:
+    """Resolve a frozen Transformer and its split indices once for all cache uses."""
+
+    def __init__(self, study, run):
+        self.study = study
+        self.run = run
+        self.checkpoint = study.checkpoint(run)
+        if not self.checkpoint.is_file():
+            raise FileNotFoundError(f"missing Parallel checkpoint: {self.checkpoint}")
+        self.checkpoint_sha256 = sha256_file(self.checkpoint)
+        self.config = active_parallel_config(study, run)
+        self.bundle = load_split_bundle(self.config.split_dir, config=self.config)
+
+    def directory(self, split, *, graph=False):
+        kind, root = ("pair_graph", "graph_root") if graph else ("frozen_features", "root")
+        split_hash = self.bundle.summary["index_sha256"][split]
+        identity = f"{kind}:{self.checkpoint_sha256}:{split_hash}"
+        key = hashlib.sha256(identity.encode()).hexdigest()[:24]
+        return Path(self.study.cache[root]) / self.run.output_name / split / key
+
+    def dtype(self, *, graph=False):
+        return self.study.cache.get("graph_dtype" if graph else "dtype", "float32")
+
+    def _identity(self, split, *, graph=False):
+        expected = {
+            "study_name": self.study.study_name,
+            "parallel_seed": self.run.seed,
+            "parallel_output_name": self.run.output_name,
+            "split": split,
+            "checkpoint_sha256": self.checkpoint_sha256,
+            "split_index_sha256": self.bundle.summary["index_sha256"][split],
+            "top_k": int(self.config.top_k),
+            "storage_dtype": self.dtype(graph=graph),
+        }
+        if not graph:
+            expected.update({
+                "track_fields": list(self.config.track_fields),
+                "jet_fields": list(self.config.jet_fields),
+                "normalization": self.config.normalization,
+                "kinematic_resampling": self.config.kinematic_resampling,
+                "truth_vertex": self.config.truth_vertex,
+            })
+        return expected
+
+    def metadata(self, split, source_index, *, graph=False):
+        metadata = {
+            **self._identity(split, graph=graph),
+            "checkpoint": str(self.checkpoint.resolve()),
+            "source_index_sha256": sha256_array(source_index),
+            "source_count": int(len(source_index)),
+        }
+        if not graph:
+            metadata.update({
+                "experiment_config": str(self.study.path),
+                "experiment_config_sha256": self.study.source_sha256,
+                "recipes": {name: list(groups) for name, groups in FEATURE_RECIPES.items()},
+            })
+        return metadata
+
+    def _read_manifest(self, split, *, graph=False):
+        directory = self.directory(split, graph=graph)
+        if (directory / ".building").exists():
+            raise RuntimeError(f"feature cache is still being built: {directory}")
+        path = directory / "manifest.json"
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"missing feature cache: {directory}; run scripts/generate_cache.py")
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(manifest.get("source_index_sha256"), str):
+            raise ValueError(f"missing cached source_index hash at {directory}")
+        mismatches = {
+            key: (manifest.get(key), value)
+            for key, value in self._identity(split, graph=graph).items()
+            if manifest.get(key) != value
+        }
+        if mismatches:
+            raise ValueError(f"feature cache identity mismatch at {directory}: {mismatches}")
+        return directory, manifest
+
+    def frozen(self, split):
+        directory, manifest = self._read_manifest(split)
+        arrays = read_feature_cache_arrays(directory, manifest, ("features",))
+        return FrozenFeatureCache(directory=directory, manifest=manifest, **arrays)
+
+    def graph(self, split):
+        directory, manifest = self._read_manifest(split, graph=True)
+        return _load_graph_arrays(directory, manifest)

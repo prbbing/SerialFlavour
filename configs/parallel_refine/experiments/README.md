@@ -12,3 +12,7 @@ stages within each experiment and keep 600,000 jets for held-out evaluation.
 The reuse example selects events deterministically using `data.reuse_seed`.
 The split manifest records the selected index and event hashes for both
 training splits and for the validation and test splits.
+
+Each experiment declares its jet, track-origin, and track-pair loss weights in
+`overrides.parallel.loss_weights`. Other Transformer settings come from the
+[shared configuration](../parallel/transformer_122k.json).

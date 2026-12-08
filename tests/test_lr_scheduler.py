@@ -74,7 +74,7 @@ def test_study_rejects_invalid_scheduler_before_training(tmp_path, stage):
         kind: str((original.parent / ref).resolve())
         for kind, ref in source["components"].items()}
     if stage == "parallel":
-        source["overrides"]["parallel"]["training"] = {"lr_scheduler": {"patience": -1}}
+        source["overrides"].setdefault("parallel", {})["training"] = {"lr_scheduler": {"patience": -1}}
     else:
         source["overrides"].setdefault("refiners", {})[stage] = {"lr_scheduler": {"patience": -1}}
     path = tmp_path / "invalid.json"
@@ -102,7 +102,7 @@ def test_scheduler_change_cannot_reuse_an_existing_experiment_identity(tmp_path)
 @pytest.mark.parametrize("kind", ["dnn", "graph"])
 def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypatch, kind):
     from scripts import train_refiner as module
-    from src.parallel_refine import refiner_training
+    from src.parallel_refine import refiner_training, refiners
     config = {
         "learning_rate": 1e-3, "weight_decay": 1e-4, "hidden_dims": [4],
         "dropout": 0.0, "epochs": 20, "batch_size": 6, "early_stopping_patience": 10,
@@ -121,7 +121,8 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
         recipe_names=lambda recipe: ["x", "z"], labels=np.array([0, 1, 2, 0, 1, 2]),
         source_index=np.arange(6), event_number=np.arange(6), manifest={},
         track_embedding=np.zeros((6, 2, 2)))
-    monkeypatch.setattr(module, "load_frozen_cache", lambda *args: cache)
+    monkeypatch.setattr(module, "FeatureCaches", lambda *args: SimpleNamespace(
+        frozen=lambda _: cache, graph=lambda _: cache))
     monkeypatch.setattr(module, "fit_normalization", lambda *args: (np.zeros(2), np.ones(2)))
     monkeypatch.setattr(refiner_training, "probability_metrics", lambda *args: {})
     monkeypatch.setattr(module, "choose_device", lambda *args: torch.device("cpu"))
@@ -133,19 +134,17 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
         return result
     monkeypatch.setattr(refiner_training, "evaluate_refiner", evaluate)
     if kind == "dnn":
-        monkeypatch.setattr(module, "create_tabular_loader", lambda *args, **kwargs: [(features, labels)])
+        monkeypatch.setattr(refiners, "create_tabular_loader", lambda *args, **kwargs: [(features, labels)])
         recipe = "DNN-embed"
     else:
         class GraphModel(torch.nn.Linear):
             def forward(self, context, *args):
                 return super().forward(context)
-        monkeypatch.setattr(module, "load_graph_cache", lambda *args: cache)
         monkeypatch.setattr(module, "resolve_graph_config", lambda requested, *args, **kwargs: requested)
-        monkeypatch.setattr(module, "save_graph_description", lambda *args, **kwargs: None)
-        monkeypatch.setattr(module, "GraphDNNRefiner", lambda *args: GraphModel(2, 3))
+        monkeypatch.setattr(refiners, "GraphDNNRefiner", lambda *args: GraphModel(2, 3))
         batch = {"context": features, "y": labels, "node_values": torch.zeros(6, 2, 2),
                  "pair_probs": torch.zeros(6, 2, 2), "track_mask": torch.ones(6, 2, dtype=torch.bool)}
-        monkeypatch.setattr(module, "create_graph_loader", lambda *args, **kwargs: [batch])
+        monkeypatch.setattr(refiners, "create_graph_loader", lambda *args, **kwargs: [batch])
         recipe = "DNN-graph"
     module._train_one(study, run, recipe, 1, skip_complete=False)
     payload = json.loads((output / "training_history.json").read_text())

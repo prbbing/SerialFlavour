@@ -6,7 +6,7 @@ import json
 import numpy as np
 
 from src.parallel_refine.metrics import (
-    JET_CLASS_NAMES, REJECTION_SPECS, finite_or_none, rejection_curves)
+    JET_CLASS_NAMES, REJECTION_SPECS, finite_or_none, rejection_curves, working_point_name)
 
 
 def build_scan(directory, *, curves=None):
@@ -81,9 +81,7 @@ def build_scan(directory, *, curves=None):
                     "parallel_zero_background_pass": bool(curve["background_pass"][index] == 0),
                 })
             wp_index = int(np.flatnonzero(np.isclose(efficiencies, working_point))[0])
-            prefix = ("b_vs_" + ("c" if background == 1 else "light") + "_at_b70"
-                      if signal == 0 else
-                      "c_vs_" + ("b" if background == 0 else "light") + "_at_c30")
+            prefix = working_point_name(signal, background, working_point)
             for suffix, value in (
                     ("background_pass", int(curve["background_pass"][wp_index])),
                     ("background_total", curve["background_total"]),

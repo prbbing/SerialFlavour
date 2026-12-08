@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 import numpy as np
 import torch
 
-from src.parallel_refine.config import active_parallel_config, write_json_atomic
-from src.parallel_refine.data import create_loader
-from src.parallel_refine.upstream import (
-    build_parallel, checkpoint_config, frozen_parallel_outputs)
+from src.io import write_json_atomic
 
 
 PAIR_BIN_EDGES = np.linspace(0.0, 1.0, 101, dtype=np.float64)
@@ -120,6 +118,11 @@ class AuxiliaryAccumulator:
         self.pair_square_sum = np.zeros(2, dtype=np.float64)
         self.pair_above_half = np.zeros(2, dtype=np.int64)
         self.pair_bce_sum = 0.0
+
+    def update(self, output, batch):
+        mask = batch["mask"].numpy()
+        self.update_origin(output["origin_logits"], batch["origin"].numpy(), mask)
+        self.update_pair(output["pair_logits"], batch["truth_pair"].numpy(), mask, batch["y"].numpy())
 
     def update_origin(self, logits, truth, mask):
         logits = logits.detach().cpu()
@@ -320,49 +323,29 @@ def _write_pair_csv(path, metrics):
                     match[index], other[index]])
 
 
-@torch.no_grad()
-def evaluate_parallel_auxiliary(study, run, cache, directory, device):
-    active_config = active_parallel_config(study, run)
-    loader, raw = create_loader(
-        active_config, "y_test", shuffle=False, progress=True,
-        batch_size=study.cache.get("batch_size", active_config.batch_size),
-        fields=(
-            "X", "jet_X", "mask", "y", "origin", "truth_pair",
-            "source_index"))
-    if not np.array_equal(np.asarray(raw["source_index"]), np.asarray(cache.source_index)):
-        raise ValueError("auxiliary Y source_index does not match frozen feature cache")
+def _cache_identity(cache):
+    return {name: cache.manifest[name] for name in
+            ("checkpoint_sha256", "split_index_sha256", "source_index_sha256", "source_count")}
 
-    checkpoint = study.checkpoint(run)
-    model_config = checkpoint_config(checkpoint, active_config)
-    model = build_parallel(model_config).to(device)
-    model.load_state_dict(torch.load(
-        checkpoint, map_location=device, weights_only=True))
-    model.eval()
-    accumulator = AuxiliaryAccumulator(
-        active_config.n_origin_classes, active_config.n_jet_classes)
 
-    processed = 0
-    for batch in loader:
-        values = batch["X"].to(device)
-        jet_values = batch["jet_X"].to(device)
-        mask = batch["mask"].to(device)
-        output = frozen_parallel_outputs(model, values, jet_values, mask)
-        accumulator.update_origin(
-            output["origin_logits"], batch["origin"].numpy(),
-            batch["mask"].numpy())
-        accumulator.update_pair(
-            output["pair_logits"], batch["truth_pair"].numpy(),
-            batch["mask"].numpy(), batch["y"].numpy())
-        processed += len(batch["y"])
-        print(f"  auxiliary {run.output_name}/y_test: {processed:,}/{len(raw['y']):,}")
-        del output, values, jet_values, mask
+def read_auxiliary_statistics(cache):
+    path = cache.directory / "auxiliary_metrics.json"
+    if not path.is_file():
+        return None
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if payload["feature_cache"] != _cache_identity(cache):
+        raise ValueError(f"auxiliary statistics do not match the frozen feature cache: {path}")
+    return payload["metrics"]
 
-    del model
-    if device.type == "cuda":
-        torch.cuda.empty_cache()
 
-    metrics = accumulator.metrics(
-        active_config.origin_class_names, active_config.jet_class_names)
+def write_auxiliary_statistics(cache, metrics):
+    write_json_atomic(cache.directory / "auxiliary_metrics.json", {
+        "feature_cache": _cache_identity(cache), "metrics": metrics,
+    })
+
+
+def write_auxiliary_evaluation(caches, cache, metrics, directory):
+    study, run, active_config = caches.study, caches.run, caches.config
     directory = Path(directory) / "auxiliary_tasks"
     directory.mkdir(parents=True, exist_ok=True)
     _plot_origin(
@@ -378,12 +361,12 @@ def evaluate_parallel_auxiliary(study, run, cache, directory, device):
         directory / "pair_score_histogram.csv", metrics["track_pair"])
     write_json_atomic(directory / "auxiliary_metrics.json", {
         "split": "y_test",
-        "n_jets": int(len(raw["y"])),
+        "n_jets": int(len(cache.labels)),
         "experiment_name": study.experiment_name,
         "experiment_config": str(study.path),
         "experiment_config_sha256": study.source_sha256,
         "parallel_seed": run.seed,
-        "parallel_checkpoint": str(checkpoint.resolve()),
+        "parallel_checkpoint": str(caches.checkpoint.resolve()),
         "parallel_checkpoint_sha256": cache.manifest["checkpoint_sha256"],
         "feature_cache_source_index_sha256": cache.manifest["source_index_sha256"],
         "metrics": metrics,

@@ -10,11 +10,11 @@ import pytest
 import torch
 
 from scripts import prepare_data
-from src.parallel_refine.cache import FrozenFeatureCache, build_feature_table
+from src.parallel_refine.cache import build_feature_table
 from src.parallel_refine.config import (
     DEFAULT_EXPERIMENT_CONFIG, EXPERIMENT_CONFIG_DIR, FEATURE_RECIPES,
     active_parallel_config, load_study_config)
-from src.parallel_refine.graph_cache import graph_cache_writer, _load_graph_arrays
+from src.parallel_refine.feature_cache import FrozenFeatureCache, graph_cache_writer, _load_graph_arrays
 from src.parallel_refine.graph_refiner import (
     GraphDNNRefiner, create_graph_loader, graph_batch_inputs, resolve_graph_config)
 
@@ -87,7 +87,7 @@ def test_pair_graph_cache_loads_with_or_without_legacy_extra_arrays(tmp_path):
 
 
 def test_failed_feature_cache_replacement_leaves_no_published_manifest(tmp_path, monkeypatch):
-    from src.parallel_refine import cache
+    from src.parallel_refine import feature_cache as cache
 
     fields = {"features": ((1, 1), "float32")}
     arrays = dict(features=np.ones((1, 1)), labels=np.array([0]),
@@ -146,6 +146,9 @@ def test_two_public_configs(tmp_path, monkeypatch):
     assert reuse.data["sizes"]["b_train"] == disjoint.data["sizes"]["b_train"] == 525_000
     assert "reuse_seed" not in disjoint.data
     assert reuse.data["reuse_seed"] == 42
+    assert disjoint.parallel["loss_weights"] == reuse.parallel["loss_weights"] == {
+        "jet": 1, "origin": 0.5, "pair": 1.5,
+    }
     assert reuse.refiners["recipes"] == ["DNN-embed", "DNN-ori-pair"]
     assert reuse.data["processed_cache_dir"] != disjoint.data["processed_cache_dir"]
 
@@ -217,3 +220,54 @@ def test_prepare_data_builds_event_safe_splits(tmp_path, reuse):
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="split index hash mismatch for y_test"):
         load_split_bundle(split_path)
+
+
+
+def test_roc_and_auc_use_the_same_tie_groups():
+    from src.parallel_refine.metrics import evaluate_jet_predictions
+
+    probabilities = np.full((3, 3), 1 / 3)
+    for labels in ([0, 1, 2], [2, 1, 0]):
+        result = evaluate_jet_predictions(labels, probabilities)
+        np.testing.assert_array_equal(result.roc_curves[0, 1], [[0, 1], [0, 1]])
+        assert result.metrics["b_vs_c_at_b70_auc"] == 0.5
+
+
+def test_explicit_aggregate_reports_missing_seed_results(tmp_path, monkeypatch, capsys):
+    from scripts import evaluate
+
+    monkeypatch.setenv("SERIALFLAVOUR_RUN_ROOT", str(tmp_path))
+    with pytest.raises(SystemExit) as error:
+        evaluate.main(["--config", str(DEFAULT_EXPERIMENT_CONFIG), "--aggregate-parallel-seeds"])
+    assert error.value.code == 2
+    assert "Missing 125 per-seed rejection comparison(s)" in capsys.readouterr().err
+    assert not list(tmp_path.rglob("rejection_comparison_parallel_seed_mean.json"))
+
+
+def test_auxiliary_statistics_are_bound_to_the_frozen_cache(tmp_path):
+    from src.parallel_refine.auxiliary_evaluation import (
+        read_auxiliary_statistics, write_auxiliary_statistics)
+
+    cache = SimpleNamespace(directory=tmp_path, manifest={
+        "checkpoint_sha256": "checkpoint", "split_index_sha256": "split",
+        "source_index_sha256": "source", "source_count": 1,
+    })
+    assert read_auxiliary_statistics(cache) is None
+    statistics = {"track_origin": {}, "track_pair": {}}
+    write_auxiliary_statistics(cache, statistics)
+    assert read_auxiliary_statistics(cache) == statistics
+    cache.manifest["checkpoint_sha256"] = "different checkpoint"
+    with pytest.raises(ValueError, match="auxiliary statistics do not match"):
+        read_auxiliary_statistics(cache)
+
+
+
+def test_atomic_json_preserves_previous_output_after_serialization_error(tmp_path):
+    from src.io import write_json_atomic
+
+    path = tmp_path / "manifest.json"
+    write_json_atomic(path, {"status": "complete"})
+    with pytest.raises(TypeError):
+        write_json_atomic(path, {"status": object()})
+    assert json.loads(path.read_text(encoding="utf-8")) == {"status": "complete"}
+    assert list(tmp_path.iterdir()) == [path]

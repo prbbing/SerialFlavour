@@ -7,17 +7,13 @@ identical to the tabular refiners.
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 
-from src.parallel_refine.cache import FrozenFeatureCache
 from src.parallel_refine.downstream import build_refiner_classifier
-from src.parallel_refine.graph_cache import GraphFeatureCache
+from src.parallel_refine.feature_cache import FrozenFeatureCache, GraphFeatureCache
 
 
 def assert_cache_alignment(table: FrozenFeatureCache, graph: GraphFeatureCache):
@@ -153,32 +149,3 @@ class GraphDNNRefiner(nn.Module):
         graph = self.encoder(node_values, pair_probs, track_mask)
         context = (context - self.mean) / self.std
         return self.classifier(torch.cat([context, graph], dim=-1))
-
-
-def save_graph_description(path, *, recipe, context_columns, context_names,
-                           node_dim, graph_config):
-    payload = {
-        "model_type": "graph_dnn_refiner",
-        "recipe": recipe,
-        "context_columns": np.asarray(context_columns, dtype=np.int64).tolist(),
-        "context_feature_names": list(context_names),
-        "node_dim": int(node_dim),
-        "graph_config": graph_config,
-        "n_classes": 3,
-    }
-    Path(path).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n",
-                          encoding="utf-8")
-
-
-def load_graph_refiner(directory, device):
-    directory = Path(directory)
-    description = json.loads((directory / "model.json").read_text(encoding="utf-8"))
-    with np.load(directory / "normalization.npz") as normalization:
-        model = GraphDNNRefiner(
-            len(description["context_columns"]), description["node_dim"],
-            description["graph_config"], normalization["mean"], normalization["std"],
-            description["n_classes"]).to(device)
-    model.load_state_dict(torch.load(
-        directory / "best_graph_refiner.pt", map_location=device, weights_only=True))
-    model.eval()
-    return model, description

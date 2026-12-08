@@ -11,9 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from src.io import write_json_atomic
 from src.parallel_refine.config import (
     active_parallel_config, load_study_config, materialize_parallel_config,
-    write_experiment_manifest, write_json_atomic)
+    write_experiment_manifest)
 from src.parallel_refine.data import default_cache_workers, load_processed_splits
 from src.parallel_refine.splits import generate_split_bundle
 
@@ -58,7 +59,7 @@ def main(argv=None):
             name for name in bundle.arrays if name in processed_splits]
         summary = load_processed_splits(
             config, requested, force=args.force, progress=True,
-            workers=workers)
+            workers=workers, bundle=bundle)
         for name in requested:
             processed[name] = summary[name]
             print(

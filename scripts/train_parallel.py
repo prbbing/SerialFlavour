@@ -17,9 +17,10 @@ import torch.nn as nn
 
 from src.config import seed_everything
 from src.lr_scheduler import create_lr_scheduler, step_lr_scheduler
+from src.io import write_json_atomic
 from src.parallel_refine.config import (
     active_parallel_config, load_study_config, materialize_parallel_config,
-    write_experiment_manifest, write_json_atomic)
+    write_experiment_manifest)
 from src.parallel_refine.data import create_loader
 from src.parallel_refine.upstream import build_parallel
 from src.parallel_refine.splits import load_split_bundle
@@ -86,9 +87,9 @@ def _train_seed(study, run, output, *, patience):
     seed_everything(
         config.seed, [device.index] if device.type == "cuda" else ())
     train_loader, _ = create_loader(
-        config, "a_train", progress=True)
+        config, "a_train", progress=True, bundle=bundle)
     val_loader, _ = create_loader(
-        config, "a_val", shuffle=False, progress=True)
+        config, "a_val", shuffle=False, progress=True, bundle=bundle)
     raw_model = build_parallel(config).to(device)
     parameter_count = int(sum(parameter.numel() for parameter in raw_model.parameters()))
     print(f"Parallel seed={run.seed} parameters={parameter_count:,}")

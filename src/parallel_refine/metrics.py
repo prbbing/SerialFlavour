@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 from pathlib import Path
 
@@ -11,29 +12,26 @@ import numpy as np
 JET_CLASS_NAMES = ("b-jet", "c-jet", "light-jet")
 
 
-def _binary_auc(binary, score):
-    """Return tie-aware Mann-Whitney AUC without a scikit-learn dependency."""
-    binary = np.asarray(binary, dtype=np.int64)
-    score = np.asarray(score, dtype=np.float64)
-    positives = int(np.count_nonzero(binary == 1))
-    negatives = int(np.count_nonzero(binary == 0))
+def _binary_roc_counts(binary, scores):
+    """Count positive and negative passes at each distinct score threshold."""
+    order = np.argsort(-scores, kind="stable")
+    scores, binary = scores[order], binary[order].astype(bool)
+    if not len(scores):
+        return np.zeros(1, dtype=np.int64), np.zeros(1, dtype=np.int64)
+    ends = np.r_[np.flatnonzero(scores[1:] != scores[:-1]), len(scores) - 1]
+    true_positives = np.r_[0, np.cumsum(binary)[ends]]
+    false_positives = np.r_[0, ends + 1] - true_positives
+    return false_positives, true_positives
+
+
+def _auc_from_counts(false_positives, true_positives):
+    negatives, positives = int(false_positives[-1]), int(true_positives[-1])
     if positives == 0 or negatives == 0:
         raise ValueError("AUC requires both signal and background samples")
-
-    order = np.argsort(score, kind="mergesort")
-    sorted_score = score[order]
-    ranks = np.empty(len(score), dtype=np.float64)
-    start = 0
-    while start < len(score):
-        stop = start + 1
-        while stop < len(score) and sorted_score[stop] == sorted_score[start]:
-            stop += 1
-        ranks[order[start:stop]] = 0.5 * (start + 1 + stop)
-        start = stop
-    positive_rank_sum = ranks[binary == 1].sum()
-    return float(
-        (positive_rank_sum - positives * (positives + 1) / 2)
-        / (positives * negatives))
+    # Count wins and half the ties in each equal-score group.
+    wins = np.dot(np.diff(true_positives),
+                  negatives - false_positives[1:] + 0.5 * np.diff(false_positives))
+    return float(wins / (positives * negatives))
 
 
 def b_discriminant(probabilities):
@@ -54,16 +52,21 @@ def _signal_thresholds(signal_scores, efficiencies):
     return np.quantile(signal_scores, 1.0 - efficiencies)
 
 
-def _binary_metrics(y, score, signal, background, efficiency, prefix):
+def _binary_metrics(y, score, signal, background, efficiency, prefix, roc_curves):
     selected = np.isin(y, (signal, background))
     binary = (y[selected] == signal).astype(np.int64)
     values = score[selected]
     signal_values = values[binary == 1]
     threshold = float(_signal_thresholds(signal_values, efficiency))
     passed = int(np.count_nonzero(values[binary == 0] >= threshold))
-    background_count = int(np.count_nonzero(binary == 0))
+    false_positives, true_positives = _binary_roc_counts(binary, values)
+    background_count = int(false_positives[-1])
+    auc = _auc_from_counts(false_positives, true_positives)
+    if roc_curves is not None:
+        roc_curves[signal, background] = (
+            false_positives / background_count, true_positives / true_positives[-1])
     return {
-        f"{prefix}_auc": _binary_auc(binary, values),
+        f"{prefix}_auc": auc,
         f"{prefix}_rejection": (
             None if passed == 0 else float(background_count / passed)),
         f"{prefix}_zero_background_pass": passed == 0,
@@ -78,35 +81,50 @@ def _normalize_probabilities(probabilities):
     return probabilities
 
 
-def probability_metrics(y, probabilities):
+def _evaluation_inputs(y, probabilities):
     y = np.asarray(y, dtype=np.int64)
     probabilities = np.asarray(probabilities)
-    if probabilities.ndim != 2 or probabilities.shape != (len(y), 3):
+    if probabilities.shape != (len(y), 3):
         raise ValueError("probabilities must have shape (n_jets, 3)")
     if np.any((y < 0) | (y > 2)):
         raise ValueError("labels must be in {0, 1, 2}")
-    probabilities = _normalize_probabilities(probabilities)
+    return y, _normalize_probabilities(probabilities)
+
+
+def _discriminants(probabilities):
+    return {signal: discriminant(probabilities)
+            for signal, _, _, _, discriminant in REJECTION_SPECS}
+
+
+def _probability_metrics(y, probabilities, scores, roc_curves=None):
     result = {
         "accuracy": float(np.mean(y == probabilities.argmax(1))),
         "cross_entropy": float(-np.mean(np.log(probabilities[np.arange(len(y)), y]))),
     }
-    b_score = b_discriminant(probabilities)
-    c_score = c_discriminant(probabilities)
-    result.update(_binary_metrics(
-        y, b_score, 0, 1, 0.70, "b_vs_c_at_b70"))
-    result.update(_binary_metrics(
-        y, b_score, 0, 2, 0.70, "b_vs_light_at_b70"))
-    result.update(_binary_metrics(
-        y, c_score, 1, 0, 0.30, "c_vs_b_at_c30"))
-    result.update(_binary_metrics(
-        y, c_score, 1, 2, 0.30, "c_vs_light_at_c30"))
+    for signal, backgrounds, _, efficiency, _ in REJECTION_SPECS:
+        for background in backgrounds:
+            result.update(_binary_metrics(
+                y, scores[signal], signal, background, efficiency,
+                working_point_name(signal, background, efficiency), roc_curves))
     return result
+
+
+def probability_metrics(y, probabilities):
+    y, probabilities = _evaluation_inputs(y, probabilities)
+    return _probability_metrics(y, probabilities, _discriminants(probabilities))
 
 
 REJECTION_SPECS = (
     (0, (1, 2), np.round(np.linspace(0.60, 1.00, 81), 6), 0.70, b_discriminant),
     (1, (0, 2), np.round(np.linspace(0.10, 0.40, 61), 6), 0.30, c_discriminant),
 )
+
+
+
+def working_point_name(signal, background, efficiency):
+    signal_name = JET_CLASS_NAMES[signal].removesuffix("-jet")
+    background_name = JET_CLASS_NAMES[background].removesuffix("-jet")
+    return f"{signal_name}_vs_{background_name}_at_{signal_name}{round(efficiency * 100)}"
 
 
 def finite_or_none(value):
@@ -148,13 +166,10 @@ def _rejection_curve(signal_scores, background_scores, efficiencies):
     }
 
 
-def rejection_curves(labels, probabilities):
-    """Compute a model's four rejection curves on one held-out Y sample."""
-    labels = np.asarray(labels, dtype=np.int64)
-    probabilities = _normalize_probabilities(probabilities)
+def _rejection_curves(labels, scores):
     curves = {}
-    for signal, backgrounds, efficiencies, _, discriminant in REJECTION_SPECS:
-        score = discriminant(probabilities)
+    for signal, backgrounds, efficiencies, _, _ in REJECTION_SPECS:
+        score = scores[signal]
         signal_scores = np.sort(score[labels == signal])
         for background in backgrounds:
             background_scores = np.sort(score[labels == background])
@@ -163,9 +178,32 @@ def rejection_curves(labels, probabilities):
     return curves
 
 
+def rejection_curves(labels, probabilities):
+    """Compute only the four rejection curves on one held-out sample."""
+    return _rejection_curves(
+        np.asarray(labels, dtype=np.int64), _discriminants(_normalize_probabilities(probabilities)))
+
+
+@dataclass(frozen=True)
+class JetEvaluation:
+    metrics: dict
+    discriminants: dict
+    roc_curves: dict
+    rejection: dict
+
+
+def evaluate_jet_predictions(y, probabilities):
+    """Compute metrics and curves once from the same per-model discriminants."""
+    y, probabilities = _evaluation_inputs(y, probabilities)
+    scores = _discriminants(probabilities)
+    roc_curves = {}
+    metrics = _probability_metrics(y, probabilities, scores, roc_curves)
+    return JetEvaluation(metrics, scores, roc_curves, _rejection_curves(y, scores))
+
+
 def write_prediction_result(
         directory, *, model_name, split, y, probabilities,
-        source_index, event_number, metadata=None, auxiliary_metrics=None):
+        source_index, event_number, metrics, metadata=None, auxiliary_metrics=None):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     np.savez(
@@ -187,7 +225,7 @@ def write_prediction_result(
             "c_working_point": 0.30,
             "zero_background_pass": "rejection stored as null finite-sample lower bound",
         },
-        "metrics": probability_metrics(y, probabilities),
+        "metrics": metrics,
         "metadata": metadata or {},
     }
     if auxiliary_metrics is not None:

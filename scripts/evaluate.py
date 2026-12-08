@@ -14,18 +14,16 @@ if str(ROOT) not in sys.path:
 import numpy as np
 import torch
 
-from src.parallel_refine.cache import load_frozen_cache
-from src.parallel_refine.config import (
-    GRAPH_RECIPE, load_study_config,
-    write_experiment_manifest, write_json_atomic)
-from src.parallel_refine.downstream import create_tabular_loader, load_dnn, tabular_batch_inputs
-from src.parallel_refine.graph_cache import load_graph_cache
-from src.parallel_refine.graph_refiner import (
-    create_graph_loader, graph_batch_inputs, load_graph_refiner)
-from src.parallel_refine.metrics import rejection_curves, write_prediction_result
-from src.parallel_refine.plotting import (
-    comparison_curves, plot_jet_evaluation, plot_rejection_comparison,
-    write_dnn_seed_mean, write_parallel_seed_mean)
+from src.io import write_json_atomic
+from src.parallel_refine.auxiliary_evaluation import read_auxiliary_statistics, write_auxiliary_evaluation
+from src.parallel_refine.cache import generate_frozen_and_graph_cache
+from src.parallel_refine.config import load_study_config, write_experiment_manifest
+from src.parallel_refine.feature_cache import FeatureCaches
+from src.parallel_refine.metrics import evaluate_jet_predictions, rejection_curves, write_prediction_result
+from src.parallel_refine.plotting import plot_jet_evaluation
+from src.parallel_refine.refiners import refiner_type
+from src.parallel_refine.rejection_comparison import (
+    comparison_curves, write_dnn_seed_mean, write_parallel_seed_mean, write_rejection_comparison)
 from src.parallel_refine.rejection_scan import build_scan
 from src.training import choose_device
 
@@ -70,76 +68,66 @@ def _write_manifest(path, *, study, run, recipe, downstream_seed, model, cache,
     write_json_atomic(path, payload)
 
 
-def _evaluate_parallel(study, run, cache, probabilities, prediction_data, curves):
-    from src.parallel_refine.auxiliary_evaluation import evaluate_parallel_auxiliary
-
+def _evaluate_parallel(caches, cache, probabilities, prediction_data, evaluation, statistics):
+    study, run = caches.study, caches.run
     directory = study.parallel_evaluation_directory(run)
-    auxiliary = evaluate_parallel_auxiliary(
-        study, run, cache, directory, choose_device(study.parallel.get("training", {})))
+    auxiliary = write_auxiliary_evaluation(caches, cache, statistics, directory)
     result = write_prediction_result(
         directory, model_name="parallel", split="y_test", probabilities=probabilities,
-        metadata={"parallel_seed": run.seed}, auxiliary_metrics=auxiliary, **prediction_data)
-    plot_jet_evaluation(prediction_data["y"], probabilities, directory)
+        metrics=evaluation.metrics, metadata={"parallel_seed": run.seed},
+        auxiliary_metrics=auxiliary, **prediction_data)
+    plot_jet_evaluation(prediction_data["y"], probabilities, evaluation, directory)
     _write_manifest(
         directory / "evaluation_manifest.json", study=study, run=run,
         recipe=None, downstream_seed=None, model="parallel", cache=cache,
-        result=result, checkpoint=study.checkpoint(run))
-    write_json_atomic(directory / "rejection_scan.json", build_scan(directory, curves=curves))
+        result=result, checkpoint=None)
+    write_json_atomic(directory / "rejection_scan.json", build_scan(directory, curves=evaluation.rejection))
 
 
-def _evaluate_recipe(study, run, recipe, seeds, cache, parallel_curves, prediction_data):
+def _evaluate_recipe(caches, recipe, seeds, cache, parallel_curves, prediction_data):
+    study, run = caches.study, caches.run
+    refiner = refiner_type(recipe)
+    config = study.refiners[refiner.config_key]
     columns = cache.recipe_columns(recipe)
-    if recipe == GRAPH_RECIPE:
-        kind = "graph_dnn"
-        config = study.refiners["graph"]
-        graph = load_graph_cache(study, run, "y_test")
-        make_loader, loader_args = create_graph_loader, (cache, graph, columns)
-        load_model, batch_inputs = load_graph_refiner, graph_batch_inputs
-        checkpoint_name, column_key = "best_graph_refiner.pt", "context_columns"
-    else:
-        kind = "dnn"
-        config = study.refiners["dnn"]
-        graph = None
-        make_loader, loader_args = create_tabular_loader, (cache, columns)
-        load_model, batch_inputs = load_dnn, tabular_batch_inputs
-        checkpoint_name, column_key = "best_dnn.pt", "columns"
-
+    names = cache.recipe_names(recipe)
+    graph = caches.graph("y_test") if refiner.is_graph else None
     device = choose_device(config)
     directories, checkpoints, models = [], [], []
     for seed in seeds:
         model_directory = study.refiner_directory(run, recipe, seed)
-        checkpoint = model_directory / checkpoint_name
-        if not checkpoint.is_file():
-            raise FileNotFoundError(f"missing locked {recipe} checkpoint: {checkpoint}")
-        model, description = load_model(model_directory, device)
+        checkpoint = model_directory / refiner.best_checkpoint
+        model, description = refiner.load(model_directory, device)
         if (description["recipe"] != recipe
-                or not np.array_equal(columns, np.asarray(description[column_key], dtype=np.int64))):
+                or description[refiner.feature_names_key] != names
+                or not np.array_equal(columns, np.asarray(description[refiner.columns_key], dtype=np.int64))):
             raise ValueError(f"{recipe} model/cache feature schema mismatch")
         directories.append(study.evaluation_directory(run, recipe, seed))
         checkpoints.append(checkpoint)
         models.append(model)
 
-    loader = make_loader(
-        *loader_args, batch_size=config["batch_size"], shuffle=False,
+    loader = refiner.create_loader(
+        cache, columns, graph, batch_size=config["batch_size"], shuffle=False,
         num_workers=config.get("num_workers", 0), seed=0)
-    tables = _probability_table(models, loader, device, batch_inputs)
+    tables = _probability_table(models, loader, device, refiner.batch_inputs)
     curve_sets = []
     y = prediction_data["y"]
     for seed, directory, checkpoint, probabilities in zip(seeds, directories, checkpoints, tables, strict=True):
+        evaluation = evaluate_jet_predictions(y, probabilities)
         result = write_prediction_result(
-            directory, model_name=kind, split="y_test", probabilities=probabilities,
+            directory, model_name=refiner.evaluation_name, split="y_test", probabilities=probabilities,
+            metrics=evaluation.metrics,
             metadata={"parallel_seed": run.seed, "dnn_seed": seed, "recipe": recipe},
             **prediction_data)
-        plot_jet_evaluation(y, probabilities, directory)
-        curves = comparison_curves(parallel_curves, rejection_curves(y, probabilities))
-        result["comparison_artifacts"] = plot_rejection_comparison(curves, directory)
+        plot_jet_evaluation(y, probabilities, evaluation, directory)
+        curves = comparison_curves(parallel_curves, evaluation.rejection)
+        result["comparison_artifacts"] = write_rejection_comparison(curves, directory)
         curve_sets.append(curves)
         _write_manifest(
             directory / "evaluation_manifest.json", study=study, run=run,
-            recipe=recipe, downstream_seed=seed, model=kind, cache=cache,
+            recipe=recipe, downstream_seed=seed, model=refiner.evaluation_name, cache=cache,
             result=result, checkpoint=checkpoint, graph_cache=graph)
     if set(seeds) == set(study.downstream_seeds):
-        write_dnn_seed_mean(run, recipe, directories, curve_sets)
+        write_dnn_seed_mean(run, directories[0].parent, curve_sets)
 
 
 def main(argv=None):
@@ -171,25 +159,39 @@ def main(argv=None):
         if args.seed or args.downstream_seed:
             parser.error(
                 "--aggregate-parallel-seeds cannot be combined with seed selection")
-        write_parallel_seed_mean(study, recipes)
+        try:
+            write_parallel_seed_mean(study, recipes)
+        except FileNotFoundError as error:
+            parser.error(str(error))
         return 0
     downstream_seeds = study.selected_downstream_seeds(args.downstream_seed)
 
+    evaluate_upstream = args.model in {"parallel", "parallel_dnn"}
     for run in study.selected_seeds(args.seed):
-        cache = load_frozen_cache(study, run, "y_test")
+        caches = FeatureCaches(study, run)
+        cache = caches.frozen("y_test")
+        if evaluate_upstream:
+            statistics = read_auxiliary_statistics(cache)
+            if statistics is None:
+                # Older feature caches can acquire statistics without replacing their arrays.
+                cache, _ = generate_frozen_and_graph_cache(
+                    caches, "y_test", choose_device(caches.config), include_graph=False)
+                statistics = read_auxiliary_statistics(cache)
         prediction_data = {
             "y": np.asarray(cache.labels),
             "source_index": np.asarray(cache.source_index),
             "event_number": np.asarray(cache.event_number),
         }
         parallel_probabilities = _parallel_probabilities(cache)
-        parallel_curves = rejection_curves(prediction_data["y"], parallel_probabilities)
-        if args.model in {"parallel", "parallel_dnn"}:
-            _evaluate_parallel(study, run, cache, parallel_probabilities, prediction_data, parallel_curves)
+        if evaluate_upstream:
+            evaluation = evaluate_jet_predictions(prediction_data["y"], parallel_probabilities)
+            _evaluate_parallel(caches, cache, parallel_probabilities, prediction_data, evaluation, statistics)
+            parallel_curves = evaluation.rejection
+        else:
+            parallel_curves = rejection_curves(prediction_data["y"], parallel_probabilities)
         if args.model in {"dnn", "parallel_dnn"}:
             for recipe in recipes:
-                _evaluate_recipe(
-                    study, run, recipe, downstream_seeds, cache, parallel_curves, prediction_data)
+                _evaluate_recipe(caches, recipe, downstream_seeds, cache, parallel_curves, prediction_data)
     # A per-seed process must not write this shared aggregate: the parallel
     # runners launch one such process per Parallel seed.  The runner invokes
     # --aggregate-parallel-seeds once after its wait barrier instead.

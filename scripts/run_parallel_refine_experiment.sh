@@ -145,6 +145,6 @@ echo "STAGE 5: cache frozen Transformer features for Y-test"
 run_per_seed y_cache scripts/generate_cache.py --split y_test
 
 echo "STAGE 6: evaluate both stages and aggregate the seed results"
-run_per_seed evaluate scripts/evaluate.py --model parallel_dnn
-"$python_bin" scripts/evaluate.py --config "$config" --model parallel_dnn --aggregate-parallel-seeds \
+run_per_seed evaluate scripts/evaluate.py
+"$python_bin" scripts/evaluate.py --config "$config" --aggregate-parallel-seeds \
     2>&1 | tee "$log_dir/aggregate.log"

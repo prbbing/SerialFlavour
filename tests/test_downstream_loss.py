@@ -53,7 +53,7 @@ def test_weighted_loss_cannot_reuse_historical_unweighted_manifest(tmp_path):
 def test_real_downstream_training_and_validation_use_weighted_ce(
         tmp_path, monkeypatch, kind, fail_validation_export):
     from scripts import train_refiner as module
-    from src.parallel_refine import refiner_training
+    from src.parallel_refine import refiner_training, refiners
     loss_metadata = {
         "name": "weighted_cross_entropy", "class_weights": [3, 1, 2],
         "class_weights_source": "parallel.class_weights.jet_class_weights"}
@@ -76,7 +76,8 @@ def test_real_downstream_training_and_validation_use_weighted_ce(
         recipe_names=lambda recipe: ["x", "z"], labels=labels.numpy(),
         source_index=np.arange(6), event_number=np.arange(6), manifest={},
         track_embedding=np.zeros((6, 2, 2)))
-    monkeypatch.setattr(module, "load_frozen_cache", lambda *args: cache)
+    monkeypatch.setattr(module, "FeatureCaches", lambda *args: SimpleNamespace(
+        frozen=lambda _: cache, graph=lambda _: cache))
     monkeypatch.setattr(module, "fit_normalization", lambda *args: (np.zeros(2), np.ones(2)))
     marker = output / ("last_dnn.pt" if kind == "dnn" else "last_graph_refiner.pt")
 
@@ -106,17 +107,15 @@ def test_real_downstream_training_and_validation_use_weighted_ce(
         parameter.register_hook(lambda gradient, name=name: gradients.update({name: gradient.clone()}))
 
     if kind == "dnn":
-        monkeypatch.setattr(module, "create_tabular_loader", lambda *args, **kwargs: [(features, labels)])
-        monkeypatch.setattr(module, "TabularDNN", lambda *args: model)
+        monkeypatch.setattr(refiners, "create_tabular_loader", lambda *args, **kwargs: [(features, labels)])
+        monkeypatch.setattr(refiners, "TabularDNN", lambda *args: model)
         recipe = "DNN-embed"
     else:
-        monkeypatch.setattr(module, "load_graph_cache", lambda *args: cache)
         monkeypatch.setattr(module, "resolve_graph_config", lambda requested, *args, **kwargs: requested)
-        monkeypatch.setattr(module, "save_graph_description", lambda *args, **kwargs: None)
-        monkeypatch.setattr(module, "GraphDNNRefiner", lambda *args: model)
+        monkeypatch.setattr(refiners, "GraphDNNRefiner", lambda *args: model)
         batch = {"context": features, "y": labels, "node_values": torch.zeros(6, 2, 2),
                  "pair_probs": torch.zeros(6, 2, 2), "track_mask": torch.ones(6, 2, dtype=torch.bool)}
-        monkeypatch.setattr(module, "create_graph_loader", lambda *args, **kwargs: [batch])
+        monkeypatch.setattr(refiners, "create_graph_loader", lambda *args, **kwargs: [batch])
         recipe = "DNN-graph"
 
     if fail_validation_export:
