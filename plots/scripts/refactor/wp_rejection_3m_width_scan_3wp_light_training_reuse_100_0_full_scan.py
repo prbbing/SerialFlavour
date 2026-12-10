@@ -1,25 +1,29 @@
-"""Render the full 3M DNN-ori-pair disjoint and fixed-upstream reuse scans."""
+"""Render the full 3M DNN-ori-pair scans at three or six working points."""
 
+from argparse import ArgumentParser
 from math import isfinite
 
 import matplotlib
 
 import wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_10pct as reference
 from wp_rejection_3m_width_scan_6wp_100_0_to_5_95 import prepare_data as prepare_disjoint
+from wp_rejection_3m_width_scan_6wp_training_reuse_100_0_10pct import draw as draw_six_wp
 from figures.overlay_1m_5m import _select_wp
+from figures.overlay_3m_width_scan_six_working_points import WORKING_POINTS as SIX_WORKING_POINTS
 from figures.overlay_3m_width_scan_training_reuse_light_100_0 import AGGREGATE, RESULTS, SCAN
 from pipeline_common import FIGURE, SEEDS, read_json
 
 
 STEM = 'wp_rejection_3m_width_scan_3wp_light_training_reuse_100_0_full_scan'
+SIX_WP_STEM = 'wp_rejection_3m_width_scan_6wp_training_reuse_100_0_full_scan'
 MODEL = reference.original.MODEL
 RECIPE = 'F3_embed_aux'
 WORKING_POINTS = reference.original.WORKING_POINTS
 
 
-def prepare_data():
+def prepare_data(working_points=WORKING_POINTS):
     disjoint, _ = prepare_disjoint()
-    keys = {key for key, _ in WORKING_POINTS}
+    keys = {key for key, _ in working_points}
     selected = [row for row in disjoint['rows'] if row['working_point'] in keys]
     payload = {
         'upstream': [row for row in selected if row['source_model'] == 'Parallel'],
@@ -35,7 +39,7 @@ def prepare_data():
         aggregation = summary['definition']['seed_aggregation']
         if '5 Parallel seeds' not in aggregation or '5 downstream seeds' not in aggregation:
             raise ValueError(f'Unexpected reuse aggregation in {path}')
-        for key, label in WORKING_POINTS:
+        for key, label in working_points:
             cell = _select_wp(summary, key)
             paired = cell['parallel_rejection'], cell['parallel_rejection_sample_sd']
             if baseline.setdefault(key, paired) != paired:
@@ -51,12 +55,17 @@ def prepare_data():
     return payload
 
 
-def render(*, step=5, stem=STEM):
-    payload = prepare_data()
+def render(*, step=5, stem=None, six_working_points=False):
+    working_points = SIX_WORKING_POINTS if six_working_points else WORKING_POINTS
+    stem = stem or (SIX_WP_STEM if six_working_points else STEM)
+    payload = prepare_data(working_points)
     for series, percent in (('upstream', 'a_percent'), ('disjoint', 'a_percent'),
                             ('reused', 'reuse_percent')):
         payload[series] = [row for row in payload[series] if row[percent] % step == 0]
-    fig, options = reference.draw(payload, f'{stem}.png')
+    if six_working_points:
+        fig, options = draw_six_wp(payload, stem=stem)
+    else:
+        fig, options = reference.draw(payload, f'{stem}.png')
     try:
         for ax in fig.axes:
             ax.title.set_fontsize(17)
@@ -74,4 +83,6 @@ def render(*, step=5, stem=STEM):
 
 
 if __name__ == '__main__':
-    render()
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--six-working-points', action='store_true', help='Include the heavy-jet working points.')
+    render(six_working_points=parser.parse_args().six_working_points)
