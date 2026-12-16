@@ -37,6 +37,8 @@ def main(argv=None):
         help="Skip a seed when its configured checkpoint already exists.")
     args = parser.parse_args(argv)
     study = load_study_config(args.config)
+    if getattr(study, "upstream_from", None):
+        parser.error("This experiment uses a frozen parent Transformer")
     print(f"experiment_manifest={write_experiment_manifest(study)}")
     selected = study.selected_seeds(args.seed)
 

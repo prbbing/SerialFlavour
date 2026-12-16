@@ -4,7 +4,7 @@ Choose a JSON file in [`experiments/`](experiments/) to run an experiment. Each 
 
 | Directory | What it contains |
 | --- | --- |
-| [`experiments/`](experiments/) | Two runnable examples. Each names the experiment, references the shared files, and sets experiment-specific overrides. |
+| [`experiments/`](experiments/) | Two paper examples and the [research catalog](experiments/README.md). Each names the experiment, references the shared files, and sets experiment-specific overrides. |
 | [`data/`](data/) | [`jetset_3m.json`](data/jetset_3m.json) defines the JetSet inputs, sampling, split defaults, and preprocessing for a 3M-jet sample. |
 | [`upstream/`](upstream/) | [`transformer_122k.json`](upstream/transformer_122k.json) defines the Transformer architecture, training settings, and seeds. |
 | [`downstream/`](downstream/) | [`refiners_default.json`](downstream/refiners_default.json) defines the refiner recipes, training settings, seeds, and frozen feature cache. |

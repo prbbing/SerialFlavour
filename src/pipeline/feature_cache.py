@@ -16,13 +16,15 @@ import torch
 
 from src.evaluation.auxiliary_task_evaluation import (
     AuxiliaryAccumulator, read_auxiliary_statistics, write_auxiliary_statistics)
-from src.pipeline.experiment_config import FEATURE_RECIPES, GRAPH_RECIPE, active_upstream_config
+from src.models.extra_refiners import needs_origin_probs
+from src.pipeline.experiment_config import ALL_RECIPES, GRAPH_RECIPES, active_upstream_config
 from src.pipeline.data import create_loader, load_split_bundle
 from src.models.upstream_transformer import (
     build_upstream_transformer, checkpoint_config, frozen_upstream_outputs)
 
 
 _NAMED_FEATURE_PREFIXES = {
+    "jet_probability": "jet_prob_",
     "embedding": "pooled_",
     "origin": "origin_attention_",
     "pair_weighted_embedding": "pair_weighted_embedding_",
@@ -52,7 +54,7 @@ class FrozenFeatureCache:
     manifest: dict[str, Any]
 
     def recipe_columns(self, recipe: str) -> np.ndarray:
-        prefixes = tuple(_NAMED_FEATURE_PREFIXES[group] for group in FEATURE_RECIPES[recipe])
+        prefixes = tuple(_NAMED_FEATURE_PREFIXES[group] for group in ALL_RECIPES[recipe])
         # Preserve the column order used by existing frozen tables and checkpoints.
         names = self.manifest["feature_names"]
         columns = [
@@ -78,6 +80,7 @@ class GraphFeatureCache:
     source_index: np.ndarray
     event_number: np.ndarray
     manifest: dict
+    origin_probs: np.ndarray | None = None
 
 
 _CACHE_IDENTITY_FIELDS = ("labels", "source_index", "event_number")
@@ -273,17 +276,21 @@ def read_feature_cache_arrays(directory, manifest, fields):
 
 
 def graph_cache_writer(directory: Path, *, length: int, tracks: int,
-                       embedding_dim: int, dtype: str):
+                       embedding_dim: int, dtype: str, origins: int = 0):
     fields = {
         "pair_probs": ((length, tracks, tracks), dtype),
         "track_mask": ((length, tracks), "bool"),
         "track_embedding": ((length, tracks, embedding_dim), dtype),
     }
+    if origins:
+        fields["origin_probs"] = ((length, tracks, origins), dtype)
     return FeatureCacheWriter(directory, length, fields)
 
 
-def _load_graph_arrays(directory, manifest):
+def _load_graph_arrays(directory, manifest, *, with_origin=False):
     fields = ("pair_probs", "track_mask", "track_embedding")
+    if with_origin:
+        fields += ("origin_probs",)
     arrays = read_feature_cache_arrays(directory, manifest, fields)
     return GraphFeatureCache(directory=directory, manifest=manifest, **arrays)
 
@@ -300,11 +307,29 @@ class FeatureCaches:
         self.checkpoint_sha256 = sha256_file(self.checkpoint)
         self.config = active_upstream_config(study, run)
         self.bundle = load_split_bundle(self.config.split_dir, config=self.config)
+        if study.upstream_from:
+            directory = self.checkpoint.parent
+            if not (directory / "last.pt").is_file():
+                raise ValueError(f"Incomplete upstream run: {directory}")
+            parent = json.loads((directory / "split_manifest.json").read_text(encoding="utf-8"))
+            for key in ("source_size", "source_mtime_ns"):
+                if parent["request"][key] != self.bundle.summary["request"][key]:
+                    raise ValueError(f"Upstream input file changed: {key}")
+            for key in ("index_sha256", "event_sha256"):
+                for split in ("a_train", "a_val", "y_test"):
+                    if parent[key][split] != self.bundle.summary[key][split]:
+                        raise ValueError(f"Upstream mismatch: {key} for {split}")
+            previous = json.loads((directory / "config.json").read_text(encoding="utf-8"))
+            for key in ("seed", "train_file", "top_k", "track_fields", "jet_fields", "normalization", "truth_vertex"):
+                if previous.get(key) != self.config._raw.get(key):
+                    raise ValueError(f"Upstream input mismatch: {key}")
 
     def directory(self, split, *, graph=False):
         kind, root = ("pair_graph", "graph_root") if graph else ("frozen_features", "root")
         split_hash = self.bundle.summary["index_sha256"][split]
         identity = f"{kind}:{self.checkpoint_sha256}:{split_hash}"
+        if graph and needs_origin_probs(self.study.refiners["recipes"]):
+            identity += ":origin_probs"
         key = hashlib.sha256(identity.encode()).hexdigest()[:24]
         return Path(self.study.cache[root]) / self.run.output_name / split / key
 
@@ -343,7 +368,7 @@ class FeatureCaches:
             metadata.update({
                 "experiment_config": str(self.study.path),
                 "experiment_config_sha256": self.study.source_sha256,
-                "recipes": {name: list(groups) for name, groups in FEATURE_RECIPES.items()},
+                "recipes": {name: list(groups) for name, groups in ALL_RECIPES.items()},
             })
         return metadata
 
@@ -383,7 +408,8 @@ class FeatureCaches:
 
     def graph(self, split):
         directory, manifest = self._read_manifest(split, graph=True)
-        return _load_graph_arrays(directory, manifest)
+        return _load_graph_arrays(
+            directory, manifest, with_origin=needs_origin_probs(self.study.refiners["recipes"]))
 
 
 _FEATURE_EPS = 1e-12
@@ -466,7 +492,8 @@ def generate_frozen_and_graph_cache(
     study, run, config = caches.study, caches.run, caches.config
     if include_graph is None:
         include_graph = (study.data["sizes"]["b_train"] > 0
-                         and GRAPH_RECIPE in study.refiners["recipes"])
+                         and bool(GRAPH_RECIPES.intersection(study.refiners["recipes"])))
+    with_origin = needs_origin_probs(study.refiners["recipes"])
     frozen_directory = caches.directory(split)
     need_frozen = force or not (frozen_directory / "manifest.json").is_file()
     frozen = None if need_frozen else caches.frozen(split)
@@ -522,7 +549,10 @@ def generate_frozen_and_graph_cache(
                     graph_writer = _threaded(graph_cache_writer(
                         graph_directory, length=total, tracks=batch["mask"].shape[1],
                         embedding_dim=output["track_embedding"].shape[-1],
+                        origins=output["origin_probs"].shape[-1] if with_origin else 0,
                         dtype=caches.dtype(graph=True)), threaded)
+                if with_origin:
+                    identity["origin_probs"] = output["origin_probs"].cpu().numpy()
                 graph_writer.write(
                     pair_probs=output["pair_probs"].cpu().numpy(),
                     track_mask=output["track_mask"].cpu().numpy(),

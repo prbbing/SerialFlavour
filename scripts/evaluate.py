@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import sys
 
@@ -17,7 +18,7 @@ import torch
 from src.pipeline.data import write_json_atomic
 from src.evaluation.auxiliary_task_evaluation import read_auxiliary_statistics, write_auxiliary_evaluation
 from src.pipeline.experiment_config import load_study_config, write_experiment_manifest
-from src.pipeline.feature_cache import FeatureCaches, generate_frozen_and_graph_cache
+from src.pipeline.feature_cache import FeatureCaches, generate_frozen_and_graph_cache, sha256_file
 from src.evaluation.jet_metrics import (
     build_upstream_rejection_scan, evaluate_jet_predictions, rejection_curves, write_prediction_result)
 from src.evaluation.evaluation_plots import plot_jet_evaluation
@@ -57,6 +58,7 @@ def _write_manifest(path, *, study, run, recipe, downstream_seed, model, cache,
         "upstream_checkpoint": str(study.checkpoint(run).resolve()),
         "downstream_model": model,
         "downstream_checkpoint": None if checkpoint is None else str(checkpoint.resolve()),
+        "downstream_checkpoint_sha256": sha256_file(checkpoint) if checkpoint else None,
         "recipe": recipe,
         "split": "y_test",
         "feature_cache": cache.manifest,
@@ -96,6 +98,11 @@ def _evaluate_recipe(caches, recipe, seeds, cache, upstream_curves, prediction_d
     for seed in seeds:
         model_directory = study.downstream_directory(run, recipe, seed)
         checkpoint = model_directory / refiner.best_checkpoint
+        manifest = model_directory / "run_manifest.json"
+        if manifest.is_file():
+            saved = json.loads(manifest.read_text(encoding="utf-8"))
+            if saved.get("train_cache", {}).get("checkpoint_sha256") != caches.checkpoint_sha256:
+                raise ValueError(f"Upstream checkpoint mismatch at {model_directory}")
         model, description = refiner.load(model_directory, device)
         if (description["recipe"] != recipe
                 or description[refiner.feature_names_key] != names
@@ -106,7 +113,7 @@ def _evaluate_recipe(caches, recipe, seeds, cache, upstream_curves, prediction_d
         models.append(model)
 
     loader = refiner.create_loader(
-        cache, columns, graph, batch_size=config["batch_size"], shuffle=False,
+        cache, columns, graph, recipe=recipe, batch_size=config["batch_size"], shuffle=False,
         num_workers=config.get("num_workers", 0), seed=0)
     tables = _probability_table(models, loader, device, refiner.batch_inputs)
     curve_sets = []

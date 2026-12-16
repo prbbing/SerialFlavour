@@ -161,6 +161,9 @@ def _split_request(config) -> dict[str, Any]:
         request["shared_validation"] = True
     if getattr(config, "reuse_seed", None) is not None:
         request["reuse_seed"] = config.reuse_seed
+        for key in ("reuse_step", "reuse_parent_b"):
+            if getattr(config, key, None) is not None:
+                request[key] = getattr(config, key)
     return request
 
 
@@ -281,21 +284,25 @@ def _sample_kinematic_matched(
     return np.concatenate(selected)
 
 
-def _reuse_training_events(upstream_indices, event_numbers, size, seed):
+def _reuse_training_events(upstream_indices, event_numbers, size, seed, step=None):
     """Select all upstream jets from each chosen event, to the exact B size."""
     events, inverse, counts = np.unique(
         event_numbers[upstream_indices], return_inverse=True, return_counts=True)
     order = np.random.default_rng(seed).permutation(events.size)
-    cumulative = np.cumsum(counts[order], dtype=np.int64)
-    stop = int(np.searchsorted(cumulative, size, side="right"))
-    deficit = size - (int(cumulative[stop - 1]) if stop else 0)
-    tail = order[stop:]
-    singletons = tail[counts[tail] == 1][:deficit]
-    if len(singletons) != deficit:
-        raise ValueError("Cannot reach the requested B-train size using whole upstream events")
     selected = np.zeros(events.size, dtype=bool)
-    selected[order[:stop]] = True
-    selected[singletons] = True
+    # Replay the same sequence of whole-event increments at every scan point.
+    increment = step or size
+    for _ in range(0, size, increment):
+        remaining = order[~selected[order]]
+        cumulative = np.cumsum(counts[remaining], dtype=np.int64)
+        stop = int(np.searchsorted(cumulative, increment, side="right"))
+        deficit = increment - (int(cumulative[stop - 1]) if stop else 0)
+        tail = remaining[stop:]
+        singletons = tail[counts[tail] == 1][:deficit]
+        if len(singletons) != deficit:
+            raise ValueError("Cannot reach the requested B-train size using whole upstream events")
+        selected[remaining[:stop]] = True
+        selected[singletons] = True
     return upstream_indices[selected[inverse]]
 
 
@@ -343,7 +350,9 @@ def build_split_indices(config, flavours, event_numbers, jet_pt, jet_eta) -> Exp
     else:
         reserved["b_val"], remaining = _reserve_natural(
             remaining, event_counts, config.b_val, "b_val")
-    if config.b_train and reuse_seed is None:
+    # Reproduce the disjoint parent RNG stream before replacing only B.
+    matched = getattr(config, "reuse_parent_b", None) is not None
+    if config.b_train and (reuse_seed is None or matched):
         reserved["b_train"], remaining = _reserve_targets(
             remaining, event_class_counts,
             _candidate_targets(config, config.b_train), "b_train")
@@ -358,10 +367,11 @@ def build_split_indices(config, flavours, event_numbers, jet_pt, jet_eta) -> Exp
 
     arrays: dict[str, np.ndarray] = {}
     for name in SPLIT_NAMES:
-        if name == "b_train" and reuse_seed is not None:
+        if name == "b_train" and reuse_seed is not None and not matched:
             # Select from A with an independent RNG so the holdouts stay fixed.
             arrays[name] = _reuse_training_events(
-                arrays["a_train"], event_numbers, config.b_train, reuse_seed)
+                arrays["a_train"], event_numbers, config.b_train, reuse_seed,
+                getattr(config, "reuse_step", None))
             continue
         if name == "b_val" and shared_validation:
             # Both training stages must make early-stopping decisions on the
@@ -384,6 +394,9 @@ def build_split_indices(config, flavours, event_numbers, jet_pt, jet_eta) -> Exp
                 candidates, size=requested, replace=False)
         arrays[name] = np.sort(selected.astype(np.int64, copy=False))
 
+    if matched:
+        arrays["b_train"] = _reuse_training_events(
+            arrays["a_train"], event_numbers, config.b_train, reuse_seed)
     event_sets = {
         name: np.unique(event_numbers[indices])
         for name, indices in arrays.items()

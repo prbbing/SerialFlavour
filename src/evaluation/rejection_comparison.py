@@ -177,6 +177,13 @@ def write_upstream_seed_mean(study, recipes):
             _mean_comparison_curves([_read_comparison_curves(path) for path in paths])
             for paths in groups
         ]
+        for run, paths in zip(study.seeds, groups, strict=True):
+            # A resumed run can evaluate only the missing seeds. Rebuild their
+            # mean from the complete set of saved curves.
+            target = paths[0].parent.parent
+            output = target / "rejection_comparison_downstream_seed_mean.json"
+            if not output.exists() or any(p.stat().st_mtime_ns > output.stat().st_mtime_ns for p in paths):
+                write_downstream_seed_mean(run, target, [_read_comparison_curves(p) for p in paths])
         directory = study.evaluation_results_directory / recipe
         directory.mkdir(parents=True, exist_ok=True)
         write_rejection_comparison(

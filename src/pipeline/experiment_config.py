@@ -14,6 +14,7 @@ from typing import Any, Iterable
 import numpy as np
 import torch
 
+from src.models.extra_refiners import EXTRA_RECIPES, GRAPH_CONTROLS
 from src.models.lr_scheduler import resolve_lr_scheduler
 from src.pipeline.data import SPLIT_NAMES, write_json_atomic
 
@@ -34,6 +35,9 @@ FEATURE_RECIPES = {
     "DNN-ori-pair": ("embedding", "origin", "pair_weighted_embedding", "pair_statistics"),
     GRAPH_RECIPE: ("embedding", "origin", "pair_statistics"),
 }
+# Keep the five published recipes distinct from research controls.
+ALL_RECIPES = {**FEATURE_RECIPES, **EXTRA_RECIPES}
+GRAPH_RECIPES = frozenset((GRAPH_RECIPE, *GRAPH_CONTROLS))
 
 UPSTREAM_MODEL_TYPE = "upstream_origin_vertex_jet"
 
@@ -262,8 +266,14 @@ class StudyConfig:
     def upstream_directory(self, run: SeedRun) -> Path:
         return self.upstream_output_directory / run.output_name
 
+    @property
+    def upstream_from(self):
+        return self.values["experiment"].get("upstream_from")
+
     def checkpoint(self, run: SeedRun) -> Path:
-        return self.upstream_directory(run) / self.upstream.get(
+        parent = self.upstream_from
+        root = self.output_directory.parent / parent / "upstream" if parent else self.upstream_output_directory
+        return root / run.output_name / self.upstream.get(
             "checkpoint", "best_jet.pt")
 
     def downstream_directory(
@@ -353,6 +363,10 @@ def load_study_config(path: str | Path) -> StudyConfig:
             or Path(name).name != name
             or name in {".", ".."}):
         raise ValueError("experiment.name must be a safe directory name")
+    parent = experiment.get("upstream_from")
+    if parent is not None and (not isinstance(parent, str) or not parent
+                               or Path(parent).name != parent or parent in (name, ".", "..")):
+        raise ValueError("upstream_from must name a different sibling experiment")
     _resolve_storage(values)
 
     _validate_data(values["data"])
@@ -390,6 +404,14 @@ def _validate_data(data):
             raise ValueError("data.reuse_seed must be a non-negative integer")
         if not 0 < sizes["b_train"] <= sizes["a_train"]:
             raise ValueError("Data reuse requires 0 < b_train <= a_train")
+    if "reuse_parent_b" in data:
+        _require_positive_int(data, "reuse_parent_b")
+        if "reuse_seed" not in data or data["reuse_parent_b"] != sizes["b_train"]:
+            raise ValueError("Matched reuse needs the original disjoint B size")
+    if "reuse_step" in data:
+        _require_positive_int(data, "reuse_step")
+        if "reuse_seed" not in data or sizes["b_train"] % data["reuse_step"]:
+            raise ValueError("Nested reuse requires a seed and a step dividing b_train")
     shared_validation = data.get("shared_validation", False)
     if not isinstance(shared_validation, bool):
         raise ValueError("data.shared_validation must be a boolean")
@@ -606,9 +628,9 @@ def _validate_refiners(refiners, cache, n_downstream, class_weights):
     _require_positive_int(cache, "batch_size")
 
     recipes = refiners.get("recipes", [])
-    if not recipes or len(set(recipes)) != len(recipes) or set(recipes) - set(FEATURE_RECIPES):
+    if not recipes or len(set(recipes)) != len(recipes) or set(recipes) - set(ALL_RECIPES):
         raise ValueError(
-            f"refiners.recipes must be distinct names from {sorted(FEATURE_RECIPES)}")
+            f"refiners.recipes must be distinct names from {sorted(ALL_RECIPES)}")
     if refiners.get("seed_pairing") != "cartesian":
         raise ValueError(
             "refiners.seed_pairing must be 'cartesian' for independent "
@@ -641,7 +663,7 @@ def _validate_refiners(refiners, cache, n_downstream, class_weights):
         default_patience=4)
     _validate_tensorboard(dnn, "refiners.dnn")
 
-    if GRAPH_RECIPE in recipes:
+    if GRAPH_RECIPES.intersection(recipes):
         graph_dtype = cache.get("graph_dtype", "float32")
         if graph_dtype not in {"float16", "float32"}:
             raise ValueError(
@@ -722,6 +744,9 @@ def upstream_values(study: StudyConfig, run: SeedRun, *, stage: str) -> dict[str
     })
     if "reuse_seed" in data:
         values["reuse_seed"] = data["reuse_seed"]
+        for key in ("reuse_step", "reuse_parent_b"):
+            if key in data:
+                values[key] = data[key]
     values.update(upstream.get("model", {}))
     values.update(upstream.get("training", {}))
     tensorboard = upstream.get("training", {}).get("tensorboard", {})

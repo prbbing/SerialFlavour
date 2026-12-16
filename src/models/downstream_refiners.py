@@ -11,7 +11,8 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 
-from src.pipeline.experiment_config import GRAPH_RECIPE, dataloader_generator, seed_dataloader_worker
+from src.models.extra_refiners import node_values
+from src.pipeline.experiment_config import GRAPH_RECIPES, dataloader_generator, seed_dataloader_worker
 from src.pipeline.feature_cache import FrozenFeatureCache, GraphFeatureCache
 
 
@@ -116,7 +117,8 @@ def resolve_graph_config(graph_config, graph: GraphFeatureCache):
 
 
 class CachedGraphDataset(Dataset):
-    def __init__(self, table, graph, context_columns):
+    def __init__(self, table, graph, context_columns, recipe=None):
+        self.nodes = node_values(graph, recipe)
         assert_cache_alignment(table, graph)
         self.graph = graph
         # Small per-jet fields are materialised once so each sample only reads
@@ -139,15 +141,15 @@ class CachedGraphDataset(Dataset):
                 self.graph.pair_probs[index], dtype=np.float32, copy=True)),
             "track_mask": torch.from_numpy(self.track_mask[index]),
             "node_values": torch.from_numpy(np.array(
-                self.graph.track_embedding[index], dtype=np.float32, copy=True)),
+                self.nodes[index], dtype=np.float32, copy=True)),
             "y": torch.tensor(int(self.labels[index]), dtype=torch.long),
         }
 
 
-def create_graph_loader(table, graph, context_columns, *, batch_size,
+def create_graph_loader(table, graph, context_columns, *, recipe=None, batch_size,
                         shuffle, num_workers, seed):
     return _create_loader(
-        CachedGraphDataset(table, graph, context_columns), batch_size=batch_size,
+        CachedGraphDataset(table, graph, context_columns, recipe), batch_size=batch_size,
         shuffle=shuffle, num_workers=num_workers, seed=seed)
 
 
@@ -243,9 +245,9 @@ class RefinerType:
     def is_graph(self):
         return self.config_key == "graph"
 
-    def create_loader(self, table, columns, graph=None, **options):
+    def create_loader(self, table, columns, graph=None, *, recipe=None, **options):
         if self.is_graph:
-            return create_graph_loader(table, graph, columns, **options)
+            return create_graph_loader(table, graph, columns, recipe=recipe, **options)
         return create_tabular_loader(table, columns, **options)
 
     def describe(self, recipe, columns, names, config, graph):
@@ -257,7 +259,7 @@ class RefinerType:
             "n_classes": 3,
         }
         if self.is_graph:
-            description["node_dim"] = int(graph.track_embedding.shape[-1])
+            description["node_dim"] = int(node_values(graph, recipe).shape[-1])
             description["graph_config"] = config
         else:
             description.update(
@@ -298,4 +300,4 @@ GRAPH = RefinerType(
 
 
 def refiner_type(recipe):
-    return GRAPH if recipe == GRAPH_RECIPE else TABULAR
+    return GRAPH if recipe in GRAPH_RECIPES else TABULAR

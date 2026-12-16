@@ -14,6 +14,7 @@ from src.pipeline.feature_cache import FeatureCaches
 from src.models.multi_task_losses import classification_class_weights
 from src.models.lr_scheduler import create_lr_scheduler, step_lr_scheduler
 from src.evaluation.jet_metrics import probability_metrics
+from src.models.extra_refiners import graph_options
 from src.models.downstream_refiners import fit_normalization, refiner_type, resolve_graph_config
 from src.pipeline.training_support import choose_device, create_tensorboard_writer, save_history_csv
 
@@ -49,13 +50,13 @@ def train_downstream(study, run, recipe, downstream_seed, *, skip_complete):
             "graph_train_cache": train_graph.manifest,
             "graph_validation_cache": val_graph.manifest,
         }
-        config = resolve_graph_config(config, train_graph)
+        config = resolve_graph_config(graph_options(config, recipe), train_graph)
     description = refiner.describe(recipe, columns, names, config, train_graph)
     write_json_atomic(output / "model.json", description)
 
     device = choose_device(config)
     seed_everything(downstream_seed, [device.index] if device.type == "cuda" else ())
-    options = {"batch_size": config["batch_size"], "num_workers": config.get("num_workers", 0)}
+    options = {"recipe": recipe, "batch_size": config["batch_size"], "num_workers": config.get("num_workers", 0)}
     train_loader = refiner.create_loader(
         train_cache, columns, train_graph, shuffle=True, seed=downstream_seed, **options)
     val_loader = refiner.create_loader(

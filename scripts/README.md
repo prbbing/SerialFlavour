@@ -11,11 +11,24 @@ bash scripts/run_post_refine_experiment.sh
 
 The preview prints the selected configuration, split sizes, seeds, recipes, and paths without starting any jobs. Set `POST_REFINE_EXPERIMENT_CONFIG` to the path of the [reuse example](../configs/experiments/3m_full_upstream_25_percent_reuse.json) to run that allocation.
 
+The shell launcher forwards its arguments to [run_experiment.py](run_experiment.py).
+Pass a JSON file, a directory, or repeat `--config`. Selected parent runs precede frozen children. The runner does not add missing parents. See the [experiment catalog](../configs/experiments/README.md).
+
+```bash
+python scripts/run_experiment.py --config configs/experiments/model_capacity --gpus 0 1 --dry-run
+```
+
+Configurations run sequentially. Within each, ready jobs take free slots. Failed dependencies block their consumers. Independent jobs continue and the command exits nonzero after reporting failures. Each experiment writes `logs/status.json`. Finished training jobs use the trainers’ completion markers. On restart the runner checks the model, its parent checkpoint, and the saved evaluations. It batches missing downstream seeds for each recipe, then rebuilds missing or stale means. A failed recipe blocks its own aggregate. Repeating a complete configuration skips data preparation. A partial training directory claimed by this launcher is archived under `interrupted/` and the affected model restarts from its first epoch. Unrecognized partial directories are preserved and reported.
+
+The default mode trains both stages when B is nonempty, trains just the upstream when B is empty, and uses a frozen parent when configured. Select `--mode upstream-only`, `downstream-only`, or `evaluate-only` for a partial run. The latter two require existing models. Evaluation still prepares inputs from JetSet. Use a new experiment name for a changed configuration.
+
+The runner reserves each output with `.runner.lock`. The OS releases the file lock when the launcher exits. After a forced kill, check for orphaned trainers before restarting. Avoid running individual stages against the same outputs concurrently. Cache stages retry once by default. Set `--cache-retries` and `--min-free-gib` as needed. The default free-space threshold is zero. The runner releases private processed splits and per-seed frozen and graph caches after the final consumer finishes. A final cleanup covers failed tasks. Split manifests, indices, logs, model outputs, pre-existing caches and custom cache roots are retained. Use `--keep-cache` to retain private caches. See [timing](timing/README.md) for optional measurements.
+
 Set `GPU_SLOTS="0 1"` to assign independent jobs to two GPUs. The launcher writes one log per job under `logs/` in the experiment output directory.
 
 ## Run one stage at a time
 
-Each script takes `--config` with the path to an [experiment JSON](../configs/README.md). The launcher generates frozen features for B-train and B-val before refiner training, then generates Y-test features before evaluating the models.
+Each script takes `--config` with the path to an [experiment JSON](../configs/README.md). Refiner training depends only on the B caches. Evaluation uses held-out Y features and the required completed models.
 
 | Script | What it does |
 | --- | --- |
@@ -25,7 +38,7 @@ Each script takes `--config` with the path to an [experiment JSON](../configs/RE
 | [`train_downstream.py`](train_downstream.py) | Fits refiners using the frozen B-train features and selects their checkpoints using B-val. |
 | [`evaluate.py`](evaluate.py) | Scores both stages on the same Y-test jets and writes predictions, jet metrics, and rejection comparisons. By default it also reports Transformer track-origin and track-pair quality. |
 
-Use `--help` on a script to see its options. For example, after a full run you can repeat the upstream evaluation for seed 1 using the saved Y-test cache.
+Use `--help` on a script to see its options. For example, after a full run with `--keep-cache` you can repeat the upstream evaluation for seed 1 using the saved Y-test cache.
 
 ```bash
 python scripts/evaluate.py --config configs/experiments/3m_75_25_disjoint_allocation.json --model upstream --seed 1

@@ -1,0 +1,37 @@
+{
+  "components": {
+    "data": "../../../configs/data/jetset_3m.json",
+    "upstream": "../../../configs/upstream/transformer_122k.json",
+    "downstream": "../../../configs/downstream/refiners_default.json"
+  },
+  "config_kind": "experiment",
+  "experiment": {
+    "name": "3m_75_25_refiner_timing",
+    "upstream_from": "3m_75_25_disjoint_allocation"
+  },
+  "overrides": {
+    "data": {
+      "sizes": {
+        "a_train": 1575000,
+        "b_train": 525000
+      }
+    },
+    "upstream": {
+      "loss_weights": {
+        "jet": 1.0,
+        "origin": 0.5,
+        "pair": 1.5
+      }
+    },
+    "refiners": {
+      "downstream_seeds": [
+        1
+      ],
+      "recipes": [
+        "DNN-embed",
+        "DNN-ori-pair",
+        "DNN-graph"
+      ]
+    }
+  }
+}
