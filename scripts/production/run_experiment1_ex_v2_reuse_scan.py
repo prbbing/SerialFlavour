@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan whole-event training reuse for the frozen 3M 100/0 Transformer."""
+"""Scan whole-event training reuse for frozen 100/0 Transformers."""
 
 from __future__ import annotations
 
@@ -32,8 +32,9 @@ CONFIG_RECIPES = (
     "F1_embed", "F3_embed_aux_104", "FG1_48d", "F2_origin", "F2_vertex",
     "DNN-pair-99", "F3_embed_aux", GRAPH_107_RECIPE,
 )
+ORI_PAIR = ("DNN-ori-pair (107)", "F3_embed_aux")
 TRAINING_ORDER = (
-    ("DNN-ori-pair (107)", "F3_embed_aux"),
+    ORI_PAIR,
     ("DNN-origin", "F2_origin"),
     ("DNN-pair-99", "DNN-pair-99"),
     ("DNN-graph-107", GRAPH_107_RECIPE),
@@ -41,7 +42,7 @@ TRAINING_ORDER = (
 )
 SCAN = f"{PARENT.stem}_reuse_scan_v2"
 # Keep the established sample and split identities when the recipe list changes.
-SPLIT_SCAN = f"{PARENT.stem}_reuse_scan_v1"
+SAMPLE_VERSION = "reuse_scan_v1"
 SAMPLE_SEED = 42
 
 
@@ -68,26 +69,40 @@ def nested_event_masks(counts, targets, seed):
         previous = target
 
 
+def scan_name(parent):
+    return f"{parent.study_name}_reuse_scan_v2"
+
+
+def total_m(parent):
+    return parent.experiment_markers["variables"]["total_dataset_jets"] // 1_000_000
+
+
+def training_order(parent):
+    # Keep the original 3M campaign and restrict the new scans to DNN-ori-pair.
+    return TRAINING_ORDER if total_m(parent) == 3 else (ORI_PAIR,)
+
+
 def processed_directory(parent):
     base = Path(parent.data["processed_cache_dir"]).resolve()
-    directory = base / ".supplementary-refine" / SCAN
+    directory = base / ".supplementary-refine" / scan_name(parent)
     if directory.resolve() != directory:
         raise ValueError(f"Expected a private processed-cache directory: {directory}")
     return directory
 
 
 def derived_config(parent, percent, sample_file, target, index_hash, event_hash):
-    raw = json.loads(PARENT.read_text(encoding="utf-8"))
-    name = f"{SCAN}_r{percent:03d}"
-    split_root = Path(parent.data["split_dir"]).parent / SPLIT_SCAN
-    recipes = list(CONFIG_RECIPES)
+    raw = json.loads(parent.path.read_text(encoding="utf-8"))
+    name = f"{scan_name(parent)}_r{percent:03d}"
+    split_root = Path(parent.data["split_dir"]).parent / f"{parent.study_name}_{SAMPLE_VERSION}"
+    recipes = (list(CONFIG_RECIPES) if total_m(parent) == 3 else
+               [recipe for _, recipe in training_order(parent)])
     experiment = raw["experiment"]
     experiment["name"] = name
     experiment["upstream_experiment_name"] = parent.study_name
     markers = experiment["markers"]
-    markers["label"] = f"Experiment 1 EX V2 | 3M 100/0 | A-train reuse {percent}%"
+    markers["label"] = f"Experiment 1 EX V2 | {total_m(parent)}M 100/0 | A-train reuse {percent}%"
     markers["tags"] = ["experiment-1-ex-v2", "upstream-train-reuse"]
-    markers["comparison_group"] = SCAN
+    markers["comparison_group"] = scan_name(parent)
     markers["variables"].update(
         b_train_jets=target, refiner_train_reuse_percent=percent,
         dnn_enabled=True, refiner_recipes=",".join(recipes),
@@ -104,7 +119,7 @@ def derived_config(parent, percent, sample_file, target, index_hash, event_hash)
         "jet_index_sha256": index_hash,
         "event_sha256": event_hash,
     }
-    return PARENT.with_name(f"{name}.json"), raw
+    return parent.path.with_name(f"{name}.json"), raw
 
 
 def prepare_scan(parent):
@@ -116,7 +131,7 @@ def prepare_scan(parent):
 
     config = active_parallel_config(parent, parent.seeds[0], stage="data")
     source = load_split_bundle(config.split_dir, config=config)
-    seed_dir = Path(config.split_dir).parent / SPLIT_SCAN
+    seed_dir = Path(config.split_dir).parent / f"{parent.study_name}_{SAMPLE_VERSION}"
     seed_dir.mkdir(parents=True, exist_ok=True)
     event_field = "eventNumber"
     with h5py.File(config.train_file, "r") as handle:
@@ -210,7 +225,7 @@ def build_phase(study, recipe, log_base, *, prefetch_y_cache=False,
         completed.append(name)
 
     if prepare_processed is None:
-        prepare_processed = recipe == TRAINING_ORDER[0][1] or graph
+        prepare_processed = recipe == ORI_PAIR[1] or graph
     if prepare_processed and tasks:
         command = ["scripts/prepare_data.py", "--config", str(study.path),
                    "--build-processed-caches"]
@@ -246,8 +261,10 @@ def prune_processed_train(directory, study):
 
 def run_scan(parent, studies, gpu_ids, log_root):
     directory = processed_directory(parent)
-    for label, recipe in TRAINING_ORDER:
-        last_recipe = recipe == TRAINING_ORDER[-1][1]
+    failures = []
+    order = training_order(parent)
+    for label, recipe in order:
+        last_recipe = recipe == order[-1][1]
         print(f"Starting {label} ({recipe})", flush=True)
         for study in studies:
             percent = study.experiment_markers["variables"]["refiner_train_reuse_percent"]
@@ -256,20 +273,25 @@ def run_scan(parent, studies, gpu_ids, log_root):
             if not aggregate.is_file():
                 tasks = build_phase(study, recipe, log_root / recipe / f"r{percent:03d}")
                 if not run_tasks(tasks, gpu_ids) or not aggregate.is_file():
-                    raise RuntimeError(f"Phase failed or aggregate missing: {label}, {percent}%")
+                    failures.append(f"{study.study_name}/{recipe}")
+                    print(f"Failed: {failures[-1]}", file=sys.stderr, flush=True)
             if recipe in GRAPH_RECIPES or last_recipe:
                 for run in study.seeds:
                     prune_feature_caches(
                         study, run, (*TRAIN_SPLITS, *EVALUATION_SPLITS),
                         graph_only=not last_recipe)
             prune_processed_train(directory, study)
-        print(f"Completed {label}: {len(studies)}/{len(PERCENTS)} ratios", flush=True)
+        completed = sum(aggregate_path(study, recipe).is_file() for study in studies)
+        print(f"Completed {label}: {completed}/{len(PERCENTS)} ratios", flush=True)
     if directory.is_dir():
         shutil.rmtree(directory)
+    return failures
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--total-m", type=int, nargs="+", choices=(1, 3, 5), default=[3],
+                        help="1 and 5 run DNN-ori-pair only. 3 retains the original full sweep.")
     parser.add_argument("--gpus", nargs="+", default=None, help="Physical GPU IDs.")
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
@@ -278,30 +300,47 @@ def main(argv=None):
     if any(not gpu.isdecimal() for gpu in gpu_ids) or len(set(gpu_ids)) != len(gpu_ids):
         parser.error("--gpus requires distinct numeric device IDs")
 
-    parent = load_study_config(PARENT)
-    if args.dry_run:
+    failures = []
+    for size in dict.fromkeys(args.total_m):
+        try:
+            failures.extend(run_budget(size, gpu_ids, args.dry_run, args.prepare_only))
+        except Exception as exc:
+            failures.append(f"{size}M: {exc}")
+            print(f"Failed: {failures[-1]}", file=sys.stderr, flush=True)
+    if failures:
+        print("Failed scans:", *failures, sep="\n", file=sys.stderr)
+        return 1
+    return 0
+
+
+def run_budget(size, gpu_ids, dry_run, prepare_only):
+    parent = load_study_config(CONFIG.with_name(
+        f"experiment1_ex_v2_p122k_n{size}m_a100_b000.json"))
+    if total_m(parent) != size or parent.data["sizes"]["a_train"] != size * 700_000:
+        raise ValueError(f"Unexpected training budget: {parent.path}")
+    if dry_run:
         train_size = parent.data["sizes"]["a_train"]
-        for label, recipe in TRAINING_ORDER:
+        for label, recipe in training_order(parent):
             for percent in PERCENTS:
-                print(f"{label} ({recipe}) | {percent:3}% | {train_size * percent // 100:,} jets")
-        return 0
+                print(f"{size}M | {label} ({recipe}) | {percent:3}% | {train_size * percent // 100:,} jets")
+        return []
 
     import fcntl
 
-    log_root = ROOT / "logs/parallel_refine/experiment1_ex_v2" / SCAN
+    log_root = ROOT / "logs/parallel_refine/experiment1_ex_v2" / scan_name(parent)
     log_root.mkdir(parents=True, exist_ok=True)
     with (log_root / ".launcher.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            parser.exit(1, "The 3M reuse scan already has an active launcher.\n")
+            raise RuntimeError(f"{size}M reuse scan already active")
         studies = list(prepare_scan(parent))
         for study in studies:
             preflight(study, study.seeds, "train")
-        if not args.prepare_only:
+        if not prepare_only:
             print(f"Launcher: {shlex.join([sys.executable, *sys.argv])}", flush=True)
-            run_scan(parent, studies, gpu_ids, log_root)
-    return 0
+            return run_scan(parent, studies, gpu_ids, log_root)
+    return []
 
 
 if __name__ == "__main__":
