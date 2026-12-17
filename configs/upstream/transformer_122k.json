@@ -40,7 +40,7 @@
       ],
       "batch_size": 512,
       "epochs": 100,
-      "checkpoint_interval": 20,
+      "checkpoint_interval": null,
       "lr": 0.001,
       "lr_scheduler": {
         "enabled": true,

@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from src.models.downstream_refiners import refiner_type
+from src.pipeline.checkpoints import training_state
 from src.pipeline.feature_cache import sha256_file
 
 
@@ -12,11 +13,17 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def upstream_hash(study, run, *, evaluation_only=False):
+def upstream_hash(study, run, *, evaluation_only=False, reuse=False):
     checkpoint = study.checkpoint(run)
     directory = checkpoint.parent
-    if not (directory / "last.pt").is_file() and not (evaluation_only and checkpoint.is_file() and not study.upstream_from):
+    status = training_state(directory / "last.pt")
+    if status == "resume":
         return None
+    if status == "missing":
+        if not checkpoint.is_file():
+            return None
+        if not (study.upstream_from or evaluation_only or reuse):
+            raise ValueError(f"Preserving unmarked weights at {directory}. Select downstream-only to reuse.")
     for path in (checkpoint, directory / "config.json", directory / "split_manifest.json"):
         if not path.is_file():
             raise FileNotFoundError(path)
@@ -40,7 +47,7 @@ def upstream_hash(study, run, *, evaluation_only=False):
 def trained(study, run, recipe, seed, digest):
     directory = study.downstream_directory(run, recipe, seed)
     model = refiner_type(recipe)
-    if not (directory / model.last_checkpoint).is_file():
+    if training_state(directory / model.last_checkpoint) != "complete":
         return False
     for name in (model.best_checkpoint, "model.json", "normalization.npz"):
         if not (directory / name).is_file():

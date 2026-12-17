@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
 import numpy as np
 import torch
 
+from src.pipeline.checkpoints import training_state
 from src.pipeline.data import write_json_atomic
 from src.evaluation.auxiliary_task_evaluation import read_auxiliary_statistics, write_auxiliary_evaluation
 from src.pipeline.experiment_config import load_study_config, write_experiment_manifest
@@ -97,6 +98,8 @@ def _evaluate_recipe(caches, recipe, seeds, cache, upstream_curves, prediction_d
     directories, checkpoints, models = [], [], []
     for seed in seeds:
         model_directory = study.downstream_directory(run, recipe, seed)
+        if training_state(model_directory / refiner.last_checkpoint) == "resume":
+            raise ValueError(f"Incomplete refiner: {model_directory}")
         checkpoint = model_directory / refiner.best_checkpoint
         manifest = model_directory / "run_manifest.json"
         if manifest.is_file():

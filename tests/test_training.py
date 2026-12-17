@@ -53,10 +53,25 @@ def test_upstream_trainer_monitors_jet_loss_and_preserves_best_checkpoint(tmp_pa
         return {"total": 2.0 / call, "jet": 1.0, "origin": 0.0, "pair": 0.0, "jet_accuracy": 1 / 3}
     monkeypatch.setattr(module, "evaluate_loss", evaluate)
     def plot_history(*args):
-        assert not (output / "last.pt").exists()
+        assert torch.load(output / "last.pt", weights_only=True)["epoch"] == 12
 
     monkeypatch.setattr(module, "_plot_training_history", plot_history)
+    save = module.EpochCheckpoint.save
+    def interrupt(self, history):
+        save(self, history)
+        if len(history) == 10:
+            raise InterruptedError
+    monkeypatch.setattr(module.EpochCheckpoint, "save", interrupt)
+    with pytest.raises(InterruptedError):
+        command.main(["--config", "test", "--seed", "1"])
+    assert call == 10
+    with pytest.raises(ValueError, match="mismatch"):
+        command.main(["--config", "test", "--seed", "1", "--patience", "9"])
+    monkeypatch.setattr(module.EpochCheckpoint, "save", save)
     assert command.main(["--config", "test", "--seed", "1"]) == 0
+    assert call == 12
+    assert not list(output.glob("epoch_*.pt"))
+    assert "checkpoint_version" not in torch.load(output / "last.pt", weights_only=True)
     assert (output / "last.pt").is_file()
     history_path = output / "training_history.json"
     history = history_path.read_bytes()
@@ -108,7 +123,7 @@ def test_real_downstream_training_and_validation_use_weighted_ce(
     marker = output / ("last_dnn.pt" if kind == "dnn" else "last_graph_refiner.pt")
 
     def validation_metrics(*args):
-        assert not marker.exists()
+        assert torch.load(marker, weights_only=True)["epoch"] == 1
         if fail_validation_export:
             raise RuntimeError("validation export failed")
         return {}
@@ -147,10 +162,10 @@ def test_real_downstream_training_and_validation_use_weighted_ce(
     if fail_validation_export:
         with pytest.raises(RuntimeError, match="validation export failed"):
             module.train_downstream(study, run, recipe, 1, skip_complete=False)
-        assert not marker.exists()
+        assert torch.load(marker, weights_only=True)["epoch"] == 1
         assert not marker.with_suffix(".pt.pending").exists()
         assert not (output / "run_manifest.json").exists()
-        return
+        fail_validation_export = False
 
     module.train_downstream(study, run, recipe, 1, skip_complete=False)
     assert marker.is_file()
@@ -220,7 +235,16 @@ def test_downstream_trainer_steps_before_unchanged_early_stop(tmp_path, monkeypa
                  "pair_probs": torch.zeros(6, 2, 2), "track_mask": torch.ones(6, 2, dtype=torch.bool)}
         monkeypatch.setattr(downstream_refiners, "create_graph_loader", lambda *args, **kwargs: [batch])
         recipe = "DNN-graph"
-    module.train_downstream(study, run, recipe, 1, skip_complete=False)
+    save = module.EpochCheckpoint.save
+    def interrupt(self, history):
+        save(self, history)
+        if len(history) == 7:
+            raise InterruptedError
+    monkeypatch.setattr(module.EpochCheckpoint, "save", interrupt)
+    with pytest.raises(InterruptedError):
+        module.train_downstream(study, run, recipe, 1, skip_complete=False)
+    monkeypatch.setattr(module.EpochCheckpoint, "save", save)
+    module.train_downstream(study, run, recipe, 1, skip_complete=True)
     payload = json.loads((output / "training_history.json").read_text())
     rows = payload["epochs"]
     assert len(rows) == 11  # LR changes do not reset early-stopping patience.

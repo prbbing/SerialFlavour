@@ -18,6 +18,7 @@ from src.evaluation.auxiliary_task_evaluation import (
     AuxiliaryAccumulator, read_auxiliary_statistics, write_auxiliary_statistics)
 from src.models.extra_refiners import needs_origin_probs
 from src.pipeline.experiment_config import ALL_RECIPES, GRAPH_RECIPES, active_upstream_config
+from src.pipeline.checkpoints import training_state
 from src.pipeline.data import create_loader, load_split_bundle
 from src.models.upstream_transformer import (
     build_upstream_transformer, checkpoint_config, frozen_upstream_outputs)
@@ -307,10 +308,10 @@ class FeatureCaches:
         self.checkpoint_sha256 = sha256_file(self.checkpoint)
         self.config = active_upstream_config(study, run)
         self.bundle = load_split_bundle(self.config.split_dir, config=self.config)
-        if study.upstream_from:
-            directory = self.checkpoint.parent
-            if not (directory / "last.pt").is_file():
-                raise ValueError(f"Incomplete upstream run: {directory}")
+        directory = self.checkpoint.parent
+        if training_state(directory / "last.pt") == "resume":
+            raise ValueError(f"Incomplete upstream run: {directory}")
+        if study.upstream_from or (directory / "split_manifest.json").is_file():
             parent = json.loads((directory / "split_manifest.json").read_text(encoding="utf-8"))
             for key in ("source_size", "source_mtime_ns"):
                 if parent["request"][key] != self.bundle.summary["request"][key]:

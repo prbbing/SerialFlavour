@@ -34,7 +34,7 @@ def main(argv=None):
               "stop early for the standard 100-epoch configuration)."))
     parser.add_argument(
         "--skip-complete", action="store_true",
-        help="Skip a seed when its configured checkpoint already exists.")
+        help="Skip completed seeds. Interrupted seeds resume automatically.")
     args = parser.parse_args(argv)
     study = load_study_config(args.config)
     if getattr(study, "upstream_from", None):

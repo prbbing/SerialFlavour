@@ -9,6 +9,7 @@ import numpy as np
 import torch
 
 from src.pipeline.experiment_config import seed_everything
+from src.pipeline.checkpoints import EpochCheckpoint, save_atomic, training_state
 from src.pipeline.data import write_json_atomic
 from src.pipeline.feature_cache import FeatureCaches
 from src.models.multi_task_losses import classification_class_weights
@@ -25,11 +26,14 @@ def train_downstream(study, run, recipe, downstream_seed, *, skip_complete):
     config = study.refiners[refiner.config_key]
     output = study.downstream_directory(run, recipe, downstream_seed)
     marker = output / refiner.last_checkpoint
-    if skip_complete and marker.is_file():
-        print(f"skip completed refiner: {marker}")
-        return
+    status = training_state(marker)
+    if status == "complete":
+        if skip_complete:
+            print(f"skip completed refiner: {output}")
+            return
+        raise FileExistsError(f"Completed refiner already exists: {output}")
     # Claim the directory before writing any artifacts.
-    output.mkdir(parents=True)
+    output.mkdir(parents=True, exist_ok=status == "resume")
 
     caches = FeatureCaches(study, run)
     train_cache, val_cache = (caches.frozen(split) for split in ("b_train", "b_val"))
@@ -38,7 +42,8 @@ def train_downstream(study, run, recipe, downstream_seed, *, skip_complete):
     if not np.array_equal(columns, val_cache.recipe_columns(recipe)) or names != val_cache.recipe_names(recipe):
         raise ValueError(f"{recipe}: B-train/B-val feature schema mismatch")
     mean, std = fit_normalization(train_cache, columns)
-    np.savez(output / "normalization.npz", mean=mean, std=std)
+    if status == "missing":
+        np.savez(output / "normalization.npz", mean=mean, std=std)
 
     train_graph = val_graph = graph_metadata = None
     if refiner.is_graph:
@@ -52,7 +57,8 @@ def train_downstream(study, run, recipe, downstream_seed, *, skip_complete):
         }
         config = resolve_graph_config(graph_options(config, recipe), train_graph)
     description = refiner.describe(recipe, columns, names, config, train_graph)
-    write_json_atomic(output / "model.json", description)
+    if status == "missing":
+        write_json_atomic(output / "model.json", description)
 
     device = choose_device(config)
     seed_everything(downstream_seed, [device.index] if device.type == "cuda" else ())
@@ -94,10 +100,22 @@ def _fit_refiner(study, run, recipe, downstream_seed, *, output, refiner, model,
     tensorboard = config.get("tensorboard", {})
     tensorboard_directory = output / tensorboard.get("subdir", "tensorboard")
     writer = create_tensorboard_writer(tensorboard_directory) if tensorboard.get("enabled", True) else None
-    history, best, stale, best_epoch = [], float("inf"), 0, None
+    progress = EpochCheckpoint(
+        marker, [study.source_sha256, identity, config, train_cache.manifest,
+                 val_cache.manifest, graph_metadata, device.type],
+        model, optimiser, scheduler, (train_loader, val_loader), device)
     training_started = time.perf_counter()
     try:
-        for epoch in range(1, config["epochs"] + 1):
+        history = progress.restore()
+        best_epoch = history[-1]["best_epoch_so_far"] if history else None
+        best = history[best_epoch - 1]["val_cross_entropy"] if best_epoch else float("inf")
+        stale = len(history) - (best_epoch or 0)
+        if history and history[-1]["saved_best"]:
+            save_atomic(checkpoint, model.state_dict())
+        previous_seconds = sum(row["epoch_seconds"] for row in history)
+        for epoch in range(len(history) + 1, config["epochs"] + 1):
+            if stale >= config["early_stopping_patience"]:
+                break
             started = time.perf_counter()
             train = _run_epoch(model, train_loader, device, criterion, batch_inputs, optimiser=optimiser)
             val = evaluate_refiner(model, val_loader, device, criterion=criterion,
@@ -106,7 +124,6 @@ def _fit_refiner(study, run, recipe, downstream_seed, *, output, refiner, model,
             improved = val["loss"] < best
             if improved:
                 best, stale, best_epoch = val["loss"], 0, epoch
-                torch.save(model.state_dict(), checkpoint)
             else:
                 stale += 1
             elapsed = {"epoch_seconds": time.perf_counter() - started}
@@ -134,6 +151,9 @@ def _fit_refiner(study, run, recipe, downstream_seed, *, output, refiner, model,
             write_json_atomic(output / "training_history.json", {
                 **identity, "epochs": history,
             })
+            progress.save(history)
+            if improved:
+                save_atomic(checkpoint, model.state_dict())
             print(f"{log} epoch={epoch} train_weighted_ce={train['loss']:.6f} "
                   f"val_weighted_ce={val['loss']:.6f} "
                   f"lr={lr_update['lr']:.6g} lr_next={lr_update['lr_next']:.6g}")
@@ -169,7 +189,7 @@ def _fit_refiner(study, run, recipe, downstream_seed, *, output, refiner, model,
                 "validation_metrics": "validation_metrics.json",
                 "tensorboard": str(tensorboard_directory.relative_to(output)) if writer is not None else None,
             }}
-            wall_seconds = time.perf_counter() - training_started
+            wall_seconds = previous_seconds + time.perf_counter() - training_started
         write_json_atomic(output / "run_manifest.json", {
             "model": refiner.model_name,
             "experiment_config": str(study.path),

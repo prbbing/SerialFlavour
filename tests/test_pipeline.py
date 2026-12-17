@@ -30,8 +30,27 @@ def _experiment(tmp_path, **overrides):
     return load_study_config(path)
 
 
+def test_legacy_snapshot_default_keeps_existing_experiment_identity(tmp_path):
+    current = _experiment(tmp_path)
+    assert current.upstream["training"]["checkpoint_interval"] is None
+    config = json.loads(current.path.read_text())
+    component = tmp_path / "transformer.json"
+    content = Path(config["components"]["upstream"]).read_bytes()
+    config["components"]["upstream"] = str(component)
+    current.path.write_text(json.dumps(config))
+    component.write_bytes(content.replace(b'"checkpoint_interval": null', b'"checkpoint_interval": 20'))
+    legacy = load_study_config(current.path)
+    write_experiment_manifest(legacy)
+    component.write_bytes(content)
+    assert load_study_config(current.path).source_sha256 == legacy.source_sha256
+    config["overrides"]["upstream"]["training"] = {"epochs": 5}
+    current.path.write_text(json.dumps(config))
+    with pytest.raises(ValueError, match="different configuration"):
+        write_experiment_manifest(load_study_config(current.path))
+
+
 def test_two_public_configs(tmp_path, monkeypatch):
-    paths = {path.name for path in EXPERIMENT_CONFIG_DIR.glob("**/*.json")}
+    paths = {path.name for path in EXPERIMENT_CONFIG_DIR.glob("*.json")}
     assert paths == {"3m_75_25_disjoint_allocation.json", "3m_full_upstream_25_percent_reuse.json"}
     jetset = tmp_path / "input data" / "jetset.h5"
     run_root = tmp_path / "experiment runs"

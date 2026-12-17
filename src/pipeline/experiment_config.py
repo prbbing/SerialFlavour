@@ -374,7 +374,25 @@ def load_study_config(path: str | Path) -> StudyConfig:
     _validate_refiners(
         values["refiners"], values["feature_cache"], values["data"]["sizes"]["b_train"],
         values["upstream"]["class_weights"])
-    return StudyConfig(source, values, runs)
+    study = StudyConfig(source, values, runs)
+    # Recognize an existing experiment only if restoring the previous snapshot
+    # default reproduces its exact component and resolved configuration hashes.
+    manifest = study.data_directory / "experiment_manifest.json"
+    if manifest.is_file():
+        previous = json.loads(manifest.read_text(encoding="utf-8"))
+        if previous.get("experiment_config_sha256") != study.source_sha256:
+            upstream = study.component_sources["upstream"]
+            content = _component_path(source, upstream["path"]).read_bytes()
+            old = content.replace(b'"checkpoint_interval": null', b'"checkpoint_interval": 20')
+            if old != content:
+                legacy = copy.deepcopy(values)
+                legacy["composition"]["sources"]["upstream"]["sha256"] = hashlib.sha256(old).hexdigest()
+                if "checkpoint_interval" not in raw.get("overrides", {}).get("upstream", {}).get("training", {}):
+                    legacy["upstream"]["training"]["checkpoint_interval"] = 20
+                candidate = StudyConfig(source, legacy, runs)
+                if candidate.source_sha256 == previous.get("experiment_config_sha256"):
+                    return candidate
+    return study
 
 
 def _validate_tensorboard(config, key):
@@ -556,7 +574,9 @@ def _validate_upstream(upstream):
             raise ValueError(
                 f"upstream.model.{key} must be a non-empty list of positive integers")
     training = upstream.get("training", {})
-    for key in ("batch_size", "epochs", "checkpoint_interval"):
+    if training.get("checkpoint_interval") is not None:
+        _require_positive_int(training, "checkpoint_interval")
+    for key in ("batch_size", "epochs"):
         _require_positive_int(training, key)
     if (
             not isinstance(training.get("lr"), (int, float))

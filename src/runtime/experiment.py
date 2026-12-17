@@ -35,15 +35,17 @@ def execute(command, gpu, stream, stop):
         return process.returncode
 
 
-def run_stage(study, options, name, script, args, output, gpu):
+def run_stage(study, options, name, script, args, checkpoint, gpu):
     log = study.output_directory / "logs" / f"{name}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     if options.stop.is_set():
         raise InterruptedError("Run interrupted")
-    if output is not None:
+    if checkpoint is not None:
+        output = checkpoint.parent
         # Only archive partial directories previously claimed by this launcher.
         ticket = log.with_suffix(".pending")
-        if output.exists():
+        # A resumable trainer validates its own configuration and data before writing.
+        if output.exists() and not checkpoint.is_file():
             if not ticket.exists() or ticket.read_text() != study.source_sha256:
                 raise FileExistsError(f"Unmanaged partial output preserved at {output}")
             archive = study.output_directory / "interrupted" / f"{name}_{uuid4().hex}"
@@ -66,7 +68,7 @@ def run_stage(study, options, name, script, args, output, gpu):
             print(f"GPU {gpu}, attempt {attempt + 1}: {command}", file=stream, flush=True)
             code = execute(command, gpu, stream, options.stop)
             if code == 0:
-                if output is not None:
+                if checkpoint is not None:
                     ticket.unlink(missing_ok=True)
                 return
     raise RuntimeError(f"exit {code}, see {log}")
@@ -123,8 +125,8 @@ def plan(study, options, owned=()):
     readers = {"a": [], "b": [], "y": []}
     results = {key: [] for key in (None, *recipes)}
 
-    def add(name, deps, script, *args, output=None):
-        action = partial(run_stage, study, options, name, script, args, output)
+    def add(name, deps, script, *args, checkpoint=None):
+        action = partial(run_stage, study, options, name, script, args, checkpoint)
         jobs.append(Job(name, tuple(deps), action))
         return name
 
@@ -138,7 +140,8 @@ def plan(study, options, owned=()):
         seed = run.seed
         args = ("--seed", seed)
         try:
-            digest = upstream_hash(study, run, evaluation_only=mode == "evaluate-only")
+            digest = upstream_hash(study, run, evaluation_only=mode == "evaluate-only",
+                                   reuse=mode == "downstream-only")
             if not digest and not train_up and not options.dry_run:
                 raise FileNotFoundError(f"Missing complete upstream: {study.checkpoint(run)}")
         except (ValueError, OSError, KeyError) as exc:
@@ -152,7 +155,7 @@ def plan(study, options, owned=()):
         if not digest and train_up:
             required.update(("a_train", "a_val"))
             parent = add(f"upstream_{seed}", ["prepare"], "train_upstream", *args,
-                         "--skip-complete", output=study.upstream_directory(run))
+                         "--skip-complete", checkpoint=study.upstream_directory(run) / "last.pt")
             readers["a"].append(parent)
 
         # A failed refiner must not block the Transformer or another recipe.
@@ -180,7 +183,9 @@ def plan(study, options, owned=()):
                     if not ready and mode == "evaluate-only":
                         # Evaluation only needs best weights, including archived runs.
                         model = study.downstream_directory(run, recipe, ds)
-                        ready = (model / refiner_type(recipe).best_checkpoint).is_file()
+                        refiner = refiner_type(recipe)
+                        ready = ((model / refiner.best_checkpoint).is_file()
+                                 and not (model / refiner.last_checkpoint).exists())
                         if not options.dry_run and not ready:
                             raise FileNotFoundError(model)
                     if ready and evaluated(study, run, digest, recipe, ds):
@@ -190,9 +195,10 @@ def plan(study, options, owned=()):
                     results[recipe].append(name)
                     continue
                 if train_down and not ready:
+                    directory = study.downstream_directory(run, recipe, ds)
                     training.append(add(name, [features("b", graph)], "train_downstream", *args,
                                         "--recipe", recipe, "--downstream-seed", ds, "--skip-complete",
-                                        output=study.downstream_directory(run, recipe, ds)))
+                                        checkpoint=directory / refiner_type(recipe).last_checkpoint))
                 missing.append(ds)
             if not missing:
                 continue

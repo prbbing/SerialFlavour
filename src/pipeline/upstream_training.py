@@ -10,6 +10,7 @@ import torch
 import torch.nn as nn
 
 from src.pipeline.experiment_config import active_upstream_config, materialize_upstream_config, seed_everything
+from src.pipeline.checkpoints import EpochCheckpoint, save_atomic, training_state
 from src.pipeline.data import create_loader, load_split_bundle, write_json_atomic
 from src.models.multi_task_losses import classification_class_weights, pair_vertex_loss, pair_vertex_loss_dense
 from src.models.lr_scheduler import create_lr_scheduler, step_lr_scheduler
@@ -21,14 +22,15 @@ def train_upstream(study, run, *, patience, skip_complete):
     """Train one Transformer seed and publish its checkpoints and validation history."""
     output = study.upstream_directory(run)
     marker = output / "last.pt"
-    if marker.exists():
+    status = training_state(marker)
+    if status == "complete":
         if skip_complete:
             print(f"skip seed={run.seed}: {marker}")
             return
         raise FileExistsError(
             f"configured completion marker already exists: {marker}; "
             "use --skip-complete or choose another output_name")
-    if output.exists() and any(output.iterdir()):
+    if status == "missing" and output.exists() and any(output.iterdir()):
         raise FileExistsError(
             f"refusing to mix with partial output directory: {output}")
 
@@ -38,9 +40,10 @@ def train_upstream(study, run, *, patience, skip_complete):
         f"config={resolved}")
     config = active_upstream_config(study, run, stage="upstream")
     output.mkdir(parents=True, exist_ok=True)
-    write_json_atomic(output / "config.json", config._raw)
     bundle = load_split_bundle(config.split_dir, config=config)
-    write_json_atomic(output / "split_manifest.json", bundle.summary)
+    if status == "missing":
+        write_json_atomic(output / "config.json", config._raw)
+        write_json_atomic(output / "split_manifest.json", bundle.summary)
 
     device = choose_device(config)
     seed_everything(
@@ -77,13 +80,19 @@ def train_upstream(study, run, *, patience, skip_complete):
     writer = (
         create_tensorboard_writer(tensorboard_dir)
         if config.tensorboard_enabled else None)
-    history = []
-    best_jet = float("inf")
-    best_total = float("inf")
-    best_jet_epoch = None
-    best_total_epoch = None
-    stale_jet_epochs = 0
-    stopped_early = False
+    checkpoint = EpochCheckpoint(
+        marker, [study.source_sha256, run.seed, patience, config._raw, bundle.summary, device.type],
+        raw_model, optimiser, scheduler, (train_loader, val_loader), device)
+
+    def publish_weights(row, epoch):
+        if row["saved_best_jet"]:
+            save_atomic(output / "best_jet.pt", raw_model.state_dict())
+        if row["saved_best_total"]:
+            save_atomic(output / "best_total.pt", raw_model.state_dict())
+        interval = getattr(config, "checkpoint_interval", None)
+        if interval and epoch % interval == 0:
+            save_atomic(output / f"epoch_{epoch}.pt", raw_model.state_dict())
+
     history_metadata = {
         "stage": "upstream",
         "experiment_name": study.experiment_name,
@@ -104,7 +113,19 @@ def train_upstream(study, run, *, patience, skip_complete):
         "lr_scheduler": scheduler_metadata,
     }
     try:
-        for epoch in range(1, config.epochs + 1):
+        history = checkpoint.restore()
+        previous = history[-1] if history else {}
+        best_jet = previous.get("best_jet_loss_so_far", float("inf"))
+        best_total = previous.get("best_total_loss_so_far", float("inf"))
+        best_jet_epoch = previous.get("best_jet_epoch_so_far")
+        best_total_epoch = previous.get("best_total_epoch_so_far")
+        stale_jet_epochs = previous.get("stale_jet_epochs", 0)
+        stopped_early = stale_jet_epochs >= patience and len(history) < config.epochs
+        if history:
+            publish_weights(previous, len(history))
+        for epoch in range(len(history) + 1, config.epochs + 1):
+            if stopped_early:
+                break
             epoch_start = time.perf_counter()
             model.train()
             totals = {}
@@ -135,15 +156,11 @@ def train_upstream(study, run, *, patience, skip_complete):
                 best_jet = validation["jet"]
                 best_jet_epoch = epoch
                 stale_jet_epochs = 0
-                torch.save(raw_model.state_dict(), output / "best_jet.pt")
             else:
                 stale_jet_epochs += 1
             if saved_best_total:
                 best_total = validation["total"]
                 best_total_epoch = epoch
-                torch.save(raw_model.state_dict(), output / "best_total.pt")
-            if epoch % config.checkpoint_interval == 0:
-                torch.save(raw_model.state_dict(), output / f"epoch_{epoch}.pt")
             history.append({
                 **lr_update,
                 "epoch_seconds": time.perf_counter() - epoch_start,
@@ -173,6 +190,8 @@ def train_upstream(study, run, *, patience, skip_complete):
                     "optimizer/lr_reduced", int(lr_update["lr_reduced"]), epoch)
                 writer.flush()
             save_history(history, output, metadata=history_metadata)
+            checkpoint.save(history)
+            publish_weights(history[-1], epoch)
             print(
                 f"seed={run.seed} epoch={epoch} "
                 f"train={train['total']:.6f} "
@@ -232,13 +251,7 @@ def train_upstream(study, run, *, patience, skip_complete):
         },
         "config": config._raw,
     })
-    marker = output / "last.pt"
-    pending = marker.with_suffix(".pt.pending")
-    try:
-        torch.save(raw_model.state_dict(), pending)
-        pending.replace(marker)
-    finally:
-        pending.unlink(missing_ok=True)
+    save_atomic(marker, raw_model.state_dict())
 
 
 def move_batch(batch, device):
