@@ -7,11 +7,18 @@ Run from the repository root. Each JSON file is a standalone configuration. Use 
 | This directory | 2 | Original 3M 75/25 disjoint and independent 100/0 + 25% reuse examples |
 | data_allocation | 58 | 1M, 3M, 5M disjoint allocations, 5% to 100% upstream in 5% steps. Two 3M points reuse existing configurations below. |
 | training_reuse | 60 | Frozen full-pool Transformer, 20 nested subsets at each scale |
+| scaling_10m | 4 | 10M baseline, disjoint 75/25 and frozen reuse at 25% and 50% |
 | matched_reuse | 11 | 3M matched 50/50 through 95/5 and the separate 100/0 + 25% control |
 | model_capacity | 8 | Three backbone widths, three jet-head widths and two wider shared task-head settings |
 | auxiliary_ablation | 4 | 3M 100/0 full supervision, jet only, jet + origin, jet + pair |
 | loss_weights | 16 | 3M 75/25 origin and pair weights independently chosen from 0.2, 0.5, 1.0 and 1.5 |
 | feature_ablation | 1 | Published recipes and extra tabular and graph variants using the 3M 75/25 parent |
+
+## 10M scaling study
+
+Set `POST_REFINE_JETSET` to the training HDF5 and `POST_REFINE_RUN_ROOT` to a persistent run directory. Preview with `bash scripts/run_scaling_10m.sh --dry-run`. Remove `--dry-run` to train, evaluate and aggregate. Repeat the same command after interruption to resume. GPU slots default to 0 1 2 3 and can be changed with `--gpus`.
+
+The disjoint run reserves separate event pools for A (5.25M) and B (1.75M) and applies flavour sampling and kinematic resampling separately. The 100/0 baseline samples 7M jets independently. Both reuse runs freeze this baseline and select whole events from its training set with seed 42 and increments of 350,000 jets (5%). The 25% subset is contained in the 50% subset. Disjoint and reuse match the unique training budget, without requiring identical jet indices. Each configuration uses 1M shared validation jets and 2M test jets.
 
 ## Full disjoint grid
 

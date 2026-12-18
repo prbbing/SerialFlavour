@@ -62,3 +62,22 @@ def test_five_seeds_share_one_gpu_and_fail_individually():
     assert len(used) == 5 and len(set(used.values())) == 1
     assert [status[name] for name in names] == ["ok", "ok", "failed: seed failed", "ok", "ok"]
     assert status["evaluate"] == "blocked" and status["cleanup"] == "ok"
+
+
+def test_10m_groups_separate_configs_recipes_and_upstream_seeds(tmp_path, monkeypatch):
+    from collections import Counter
+    from pathlib import Path
+    from types import SimpleNamespace
+    from src.pipeline.experiment_config import load_study_config
+    from src.runtime.experiment import plan
+
+    monkeypatch.setenv("POST_REFINE_RUN_ROOT", str(tmp_path))
+    opts = SimpleNamespace(mode="auto", dry_run=True, downstream_workers=5)
+    groups = Counter()
+    for path in Path("configs/experiments/scaling_10m").glob("*.json"):
+        study = load_study_config(path)
+        for job in qualify(plan(study, opts), path.stem + "/", {}):
+            if job.gpu_group:
+                assert job.gpu_group == job.name.rsplit("_", 1)[0] + "_batch0"
+                groups[job.gpu_group] += 1
+    assert len(groups) == 30 and set(groups.values()) == {5}

@@ -1,5 +1,7 @@
 # Experiment scripts
 
+The 10M launcher sets `--downstream-workers 5`. Each GPU runs up to five concurrent training processes for the same experiment, upstream seed and refiner. Each seed retains its own checkpoint and log. The slot is released after all members exit. Other launchers default to one downstream worker per GPU.
+
 Use [`run_post_refine_experiment.sh`](run_post_refine_experiment.sh) to run an experiment from JetSet preparation through training, held-out evaluation, and seed aggregation. Follow the [repository setup](../README.md#run-a-training-experiment) to install the dependencies and point the launcher at the input HDF5 file.
 
 From the repository root, preview the default 3M disjoint experiment and then run it.
@@ -18,7 +20,9 @@ Pass a JSON file, a directory, or repeat `--config`. Selected parent runs preced
 python scripts/run_experiment.py --config configs/experiments/model_capacity --gpus 0 1 --dry-run
 ```
 
-Configurations run sequentially. Within each, ready jobs take free slots. Failed dependencies block their consumers. Independent jobs continue and the command exits nonzero after reporting failures. Each experiment writes `logs/status.json`. Finished training jobs use the trainers’ completion markers. On restart the runner checks the model, its parent checkpoint, and the saved evaluations. It batches missing downstream seeds for each recipe, then rebuilds missing or stale means. A failed recipe blocks its own aggregate. Repeating a complete configuration skips data preparation. Repeat the same command to resume after the most recent completed epoch. Before the first checkpoint, the launcher archives its own partial directory under `interrupted/` and starts that model again. It preserves unrecognized partial directories.
+Configurations run sequentially by default. Use `--shared-queue` to let ready jobs from any selected configuration take a free GPU slot. The 10M launcher enables this option. Each frozen feature job waits for its corresponding upstream seed. Data preparation can overlap across configurations, increasing peak memory and cache usage.
+
+Failed dependencies block their consumers. Independent jobs continue and the command exits nonzero after reporting failures. Each experiment writes `logs/status.json`. Finished training jobs use the trainers’ completion markers. On restart the runner checks the model, its parent checkpoint, and the saved evaluations. Each downstream training job runs one seed. Evaluation batches missing downstream seeds for each recipe, then rebuilds missing or stale means. A failed recipe blocks its own aggregate. Repeating a complete configuration skips data preparation. Repeat the same command to resume after the most recent completed epoch. Before the first checkpoint, the launcher archives its own partial directory under `interrupted/` and starts that model again. It preserves unrecognized partial directories.
 
 The Transformer and refiners atomically replace `last.pt`, `last_dnn.pt` or `last_graph_refiner.pt` after each epoch. These files include AdamW, scheduler, validation history and random generator states. Restart with the same configuration, splits, parent weights, feature caches or equivalent regenerated inputs, and device type. The trainer rejects mismatches. After validation exports and `run_manifest.json` are written, the last checkpoint shrinks to plain weights. Interruptions during export replay finalization without another training epoch. Older launchers assume every last checkpoint means completion, so use this version for unfinished runs.
 
