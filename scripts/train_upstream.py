@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import sys
 
@@ -23,15 +24,24 @@ def _positive_int(value: str) -> int:
     return number
 
 
+def _default_patience(output: Path) -> int:
+    # Patience participates in the checkpoint identity. Preserve it on resume.
+    history = output / "training_history.json"
+    if (output / "last.pt").is_file() and history.is_file() and not (output / "run_manifest.json").is_file():
+        metadata = json.loads(history.read_text(encoding="utf-8"))["metadata"]
+        return _positive_int(metadata["early_stopping"]["patience"])
+    return 20
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
     parser.add_argument("--seed", type=int, action="append")
     parser.add_argument(
-        "--patience", type=_positive_int, default=100,
+        "--patience", type=_positive_int,
         help=("Stop after this many consecutive epochs without a lower "
-              "validation jet cross-entropy (default: 100, which does not "
-              "stop early for the standard 100-epoch configuration)."))
+              "validation jet cross-entropy (default: 20 for new runs, "
+              "original patience on resume)."))
     parser.add_argument(
         "--skip-complete", action="store_true",
         help="Skip completed seeds. Interrupted seeds resume automatically.")
@@ -43,7 +53,8 @@ def main(argv=None):
     selected = study.selected_seeds(args.seed)
 
     for run in selected:
-        train_upstream(study, run, patience=args.patience, skip_complete=args.skip_complete)
+        patience = args.patience or _default_patience(study.upstream_directory(run))
+        train_upstream(study, run, patience=patience, skip_complete=args.skip_complete)
     return 0
 
 
