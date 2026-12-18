@@ -1,0 +1,41 @@
+{
+  "components": {
+    "data": "../../../configs/data/jetset_3m.json",
+    "upstream": "../../../configs/upstream/transformer_122k.json",
+    "downstream": "../../../configs/downstream/refiners_default.json"
+  },
+  "config_kind": "experiment",
+  "experiment": {
+    "name": "transformer_a075_b025",
+    "output_root": "results/timing/transformer_3m"
+  },
+  "overrides": {
+    "data": {
+      "sizes": {
+        "a_train": 1575000,
+        "b_train": 525000
+      }
+    },
+    "upstream": {
+      "loss_weights": {
+        "jet": 1.0,
+        "origin": 0.5,
+        "pair": 1.5
+      },
+      "seeds": [
+        {
+          "seed": 1,
+          "output_name": "upstream_seed1"
+        },
+        {
+          "seed": 2,
+          "output_name": "upstream_seed2"
+        },
+        {
+          "seed": 3,
+          "output_name": "upstream_seed3"
+        }
+      ]
+    }
+  }
+}

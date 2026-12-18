@@ -1,0 +1,44 @@
+{
+  "components": {
+    "data": "../../data/jetset_3m.json",
+    "upstream": "../../upstream/transformer_122k.json",
+    "downstream": "../../downstream/refiners_default.json"
+  },
+  "config_kind": "experiment",
+  "experiment": {
+    "name": "3m_55_45_disjoint"
+  },
+  "overrides": {
+    "data": {
+      "sizes": {
+        "a_train": 1155000,
+        "b_train": 945000,
+        "a_val": 300000,
+        "b_val": 300000,
+        "y_test": 600000
+      }
+    },
+    "upstream": {
+      "loss_weights": {
+        "jet": 1.0,
+        "origin": 0.5,
+        "pair": 1.5
+      }
+    },
+    "refiners": {
+      "recipes": [
+        "DNN-embed",
+        "DNN-origin",
+        "DNN-pair",
+        "DNN-ori-pair",
+        "DNN-graph",
+        "DNN-pair-no-stats",
+        "DNN-ori-pair-no-stats",
+        "DNN-graph-no-stats",
+        "DNN-embed-double",
+        "DNN-graph-no-stats-2L64",
+        "DNN-graph-no-stats-2L32"
+      ]
+    }
+  }
+}

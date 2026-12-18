@@ -1,0 +1,227 @@
+{
+  "working_points": [
+    "b/light 70%",
+    "b/light 85%",
+    "c/light 30%"
+  ],
+  "groups": [
+    {
+      "label": "122k baseline",
+      "bars": [
+        {
+          "label": "75/25",
+          "model_type": "transformer",
+          "working_points": [
+            {
+              "mean": 512.3226355887521,
+              "sample_sd": 56.203647944018485
+            },
+            {
+              "mean": 55.64439318866977,
+              "sample_sd": 2.501902201526752
+            },
+            {
+              "mean": 72.15196399316233,
+              "sample_sd": 6.791000876177439
+            }
+          ]
+        },
+        {
+          "label": "100/0",
+          "model_type": "transformer",
+          "working_points": [
+            {
+              "mean": 543.9337977598447,
+              "sample_sd": 59.20487370753991
+            },
+            {
+              "mean": 57.05672967693224,
+              "sample_sd": 3.665910803926775
+            },
+            {
+              "mean": 74.91990454257021,
+              "sample_sd": 6.899216110504823
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "DNN-embed",
+      "bars": [
+        {
+          "label": "139k",
+          "model_type": "refiner",
+          "working_points": [
+            {
+              "mean": 523.1978206486115,
+              "sample_sd": 21.319165426973196
+            },
+            {
+              "mean": 59.85211732628058,
+              "sample_sd": 1.7619167031557021
+            },
+            {
+              "mean": 72.71205043445013,
+              "sample_sd": 5.104631288085241
+            }
+          ]
+        },
+        {
+          "label": "142k",
+          "model_type": "wider_transformer",
+          "working_points": [
+            {
+              "mean": 577.4458958551984,
+              "sample_sd": 75.25013064825946
+            },
+            {
+              "mean": 57.74032738118059,
+              "sample_sd": 4.39880609941531
+            },
+            {
+              "mean": 75.03435071506203,
+              "sample_sd": 12.296315997011783
+            }
+          ]
+        },
+        {
+          "label": "139k",
+          "model_type": "enhanced_jet_head",
+          "working_points": [
+            {
+              "mean": 578.5910209776948,
+              "sample_sd": 36.70828862682046
+            },
+            {
+              "mean": 59.55263049698405,
+              "sample_sd": 4.145759181192625
+            },
+            {
+              "mean": 69.23906512109392,
+              "sample_sd": 10.636103559477858
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "DNN-ori-pair",
+      "bars": [
+        {
+          "label": "146k",
+          "model_type": "refiner",
+          "working_points": [
+            {
+              "mean": 543.5039261039726,
+              "sample_sd": 18.518301814661267
+            },
+            {
+              "mean": 60.67012599664027,
+              "sample_sd": 1.749779143252448
+            },
+            {
+              "mean": 73.8461501845499,
+              "sample_sd": 5.295416078287294
+            }
+          ]
+        },
+        {
+          "label": "142k",
+          "model_type": "wider_transformer",
+          "working_points": [
+            {
+              "mean": 577.4458958551984,
+              "sample_sd": 75.25013064825946
+            },
+            {
+              "mean": 57.74032738118059,
+              "sample_sd": 4.39880609941531
+            },
+            {
+              "mean": 75.03435071506203,
+              "sample_sd": 12.296315997011783
+            }
+          ]
+        },
+        {
+          "label": "146k",
+          "model_type": "enhanced_jet_head",
+          "working_points": [
+            {
+              "mean": 590.109118122263,
+              "sample_sd": 73.0751398347678
+            },
+            {
+              "mean": 59.9668820809335,
+              "sample_sd": 3.4527794752311363
+            },
+            {
+              "mean": 70.07781212908462,
+              "sample_sd": 13.501775393096864
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "DNN-graph",
+      "bars": [
+        {
+          "label": "163k",
+          "model_type": "refiner",
+          "working_points": [
+            {
+              "mean": 567.9646474675463,
+              "sample_sd": 35.749103325824294
+            },
+            {
+              "mean": 58.519102623428715,
+              "sample_sd": 2.911930796379868
+            },
+            {
+              "mean": 78.04336832638812,
+              "sample_sd": 4.706139432945968
+            }
+          ]
+        },
+        {
+          "label": "164k",
+          "model_type": "wider_transformer",
+          "working_points": [
+            {
+              "mean": 556.137690567173,
+              "sample_sd": 58.29401899982216
+            },
+            {
+              "mean": 58.00081299856538,
+              "sample_sd": 3.0909604552264223
+            },
+            {
+              "mean": 72.93800653574712,
+              "sample_sd": 12.046385493887845
+            }
+          ]
+        },
+        {
+          "label": "163k",
+          "model_type": "enhanced_jet_head",
+          "working_points": [
+            {
+              "mean": 562.2590705803829,
+              "sample_sd": 80.64205932568855
+            },
+            {
+              "mean": 57.86929438351427,
+              "sample_sd": 3.7412197000926195
+            },
+            {
+              "mean": 77.44979248429121,
+              "sample_sd": 16.82315912464892
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

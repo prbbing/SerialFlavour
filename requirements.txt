@@ -3,7 +3,6 @@ filelock
 h5py
 matplotlib
 numpy
-pandas
 tensorboard
 torch
 

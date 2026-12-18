@@ -1,65 +1,61 @@
-# SerialFlavour
+# Post-hoc refinement of multi-task jet flavour tagging with auxiliary readouts
 
-SerialFlavour studies post-hoc refinement of multi-task jet flavour tagging on ATLAS Open Data. It asks whether lightweight downstream classifiers can improve on a GN2-inspired Transformer by using its learned representations and auxiliary predictions about track origins and shared vertices. The experiments compare embedding-only, auxiliary-feature, and graph-based refiners across training-data sizes, upstream/downstream allocations, and tagging working points.
+Can a small classifier improve an already trained jet tagger? We explore this question with a GN2-inspired Transformer that predicts jet flavour, the origins of individual tracks, and whether pairs of tracks share a decay vertex.
 
-## Pipeline
+Once the Transformer is trained, we freeze it and train a lightweight classifier, called a refiner, to predict jet flavour. The refiner uses the jet embedding and can also draw on the Transformer's auxiliary predictions. This can improve tagging at selected operating points, even when the refiner trains on jets the Transformer has already seen.
 
-![Two-stage jet flavour tagging workflow with a frozen upstream Transformer and downstream refiners](plots/figure/pipeline.png)
+![Two-stage jet-flavour tagging pipeline showing how the frozen Transformer feeds the downstream refiners](plots/figure/pipeline.png)
 
-1. **Train the upstream Transformer.** A GN2-inspired Transformer learns a shared representation from jet and track features. It is trained jointly to classify jet flavour, predict each track's origin, and predict whether two tracks come from the same vertex.
-2. **Freeze the Transformer and train the refiners.** The selected upstream checkpoint produces fixed inputs for downstream training. The tabular refiners use the pooled jet embedding, with optional features derived from track-origin and track-pair predictions. The graph refiner uses frozen track embeddings as nodes and predicted pair probabilities as edge weights. All refiners train on jet-flavour labels.
-3. **Evaluate both stages on held-out jets.** The standard allocation scan uses disjoint upstream and downstream training partitions. The Transformer and refiners are evaluated on the same held-out Y-test sample within each configuration, comparing background rejection at fixed tagging efficiencies.
+```text
+Repo structure
+├── scripts/      Experiment launcher and individual stage commands
+├── src/          Models, training pipeline, and evaluation
+├── configs/      Shared settings and example experiment configurations
+├── checkpoints/  Pretrained weights and model metadata
+├── plots/        Manuscript figures, plotting data, and rendering tools
+└── tests/        Automated checks and the held-out JetSet sample
+```
 
 ## Run a training experiment
 
-Install the dependencies with Python 3.11 or later from the repository root.
+Download `mc-flavtag-ttbar-medium.h5` from the [ATLAS JetSet record on CERN Open Data](https://opendata.cern.ch/record/atlas-93940). To train the models, you'll need Python 3.11 or later, Bash, and a CUDA-enabled installation of PyTorch.
 
-```sh
-python -m pip install -r requirements.txt
-```
-
-The [3M-jet, 75/25 configuration](configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025.json) is an end-to-end example. Download `mc-flavtag-ttbar-medium.h5` from the [CERN Open Data record for ATLAS JetSet](https://opendata.cern.ch/record/atlas-93940).
-
-1. Copy the example JSON to `local_3m_75_25.json` in the same directory so that the relative component references still resolve.
-2. In that copy, set `experiment.output_root` to a writable results directory. Under `overrides.data`, set `train_file` to the HDF5 path and set `split_dir` and `processed_cache_dir` to writable cache paths. Add `overrides.feature_cache.root` and `overrides.feature_cache.graph_root` for the frozen tabular and graph caches.
-3. Set `GPU_SLOTS` in the [experiment launcher](scripts/run_parallel_refine_experiment.sh) to match the available CUDA devices. Then run from the repository root in Bash.
+Run these commands from the repository root to train the disjoint 75/25 example. Replace the example JetSet path with the location of your downloaded file. The dry run shows the data split, seeds, and output directory.
 
 ```bash
-PARALLEL_REFINE_CONFIG=configs/parallel_refine/experiments/experiment1_ex_v2/local_3m_75_25.json \
-  bash scripts/run_parallel_refine_experiment.sh
+python -m pip install -r requirements.txt
+export POST_REFINE_JETSET="/absolute/path/to/mc-flavtag-ttbar-medium.h5"
+export POST_REFINE_EXPERIMENT_CONFIG=configs/experiments/3m_75_25_disjoint_allocation.json
+bash scripts/run_post_refine_experiment.sh --dry-run
+bash scripts/run_post_refine_experiment.sh
 ```
 
-The launcher prepares the data, trains the Transformer and configured refiners, and evaluates and aggregates rejection curves on the held-out Y-test sample. The example allocates 1,575,000 jets to A-train and 525,000 to B-train, with a shared 300,000-jet validation sample and 600,000 jets for Y-test. The [training-data reuse comparison](configs/parallel_refine/experiments/experiment1_ex_v2/experiment1_ex_v2_p122k_n3m_a075_b025_refiner25.json) is a separate protocol that trains the refiner on upstream training events.
+The launcher prepares the data, trains both stages, and evaluates them on the same held-out jets. The [script guide](scripts/README.md) shows how to run each stage on its own.
 
-## Experiment configurations
+The example saves checkpoints, evaluation results, and logs in `local/runs/results/post_refine/3m_75_25_disjoint_allocation/`. To store runs elsewhere, set `POST_REFINE_RUN_ROOT`.
 
-| Study | Configuration |
-| --- | --- |
-| Data allocation at 1M, 3M, and 5M jets, including refiner ablations | [Experiment 1 EX V2](configs/parallel_refine/experiments/experiment1_ex_v2/README.md) |
-| Transformer width at fixed data size | [Experiment 2 V2](configs/parallel_refine/experiments/experiment2_v2/) |
-| Standard and enhanced task heads | [Experiment 2 EX V2](configs/parallel_refine/experiments/experiment2_ex_v2/) |
-| Auxiliary-loss weight scan | [Experiment 3](configs/parallel_refine/experiments/experiment3/README.md) |
-| Upstream auxiliary-task ablation | [Upstream auxiliary ablation](configs/parallel_refine/experiments/upstream_aux_ablation/README.md) |
+## Example configurations and pretrained checkpoints
 
-The refiners shown in the current paper figures use these [recipe IDs](src/parallel_refine/config.py).
+Both examples use the same sample of three million jets, with shared validation and test sets.
 
-| Paper label | Recipe ID |
-| --- | --- |
-| DNN-embed | `F1_embed` |
-| DNN-origin | `F2_origin` |
-| DNN-pair | `DNN-pair-99` |
-| DNN-ori-pair | `F3_embed_aux` |
-| DNN-graph | `DNN-graph-107` |
+| Example                                                                           | Upstream training        | Downstream training           |
+| --------------------------------------------------------------------------------- | ------------------------ | ----------------------------- |
+| [Disjoint allocation](configs/experiments/3m_75_25_disjoint_allocation.json)      | 75% of the training pool | The remaining 25%             |
+| [Reuse upstream data](configs/experiments/3m_full_upstream_25_percent_reuse.json) | The full training pool   | A 25% subset of the same pool |
 
-The [paper figure notebook](plots/paper_figures.ipynb) displays the current Figures 1–7 in manuscript order. The [plotting guide](plots/README.md) maps each figure to its PNG and gives the commands for redrawing the figures and exporting separate vector panels and legends.
+Choose an example by setting `POST_REFINE_EXPERIMENT_CONFIG` to its JSON path before running the launcher. The [configuration guide](configs/README.md) explains which settings the examples share and where they differ.
 
-## Repository layout and outputs
+### Test the pretrained checkpoints
 
-| Path | Contents |
-| --- | --- |
-| [`src/`](src/) | Transformer, refiner models, data processing, and evaluation |
-| [`scripts/`](scripts/) | Training and evaluation entry points, including [production launchers](scripts/production/) |
-| [`configs/parallel_refine/`](configs/parallel_refine/) | Reusable components and experiment configurations |
-| [`plots/`](plots/) | Current paper PNGs, vector panels and legends, prepared plotting data, and drawing scripts |
+To try the full evaluation workflow on CPU, run these commands from the repository root. The script uses the included JetSet sample and the [pretrained checkpoints](checkpoints/README.md#evaluate-the-bundled-models) for the disjoint example.
 
-For the example run, the launcher writes data manifests, upstream checkpoints, refiner checkpoints, and Y-test results under `<output_root>/<experiment.name>/`, in `data/`, `parallel/`, `refiner/`, and `evaluation/`, respectively. Launcher logs are written to `logs/parallel_refine/<experiment.name>/`.
+```bash
+python -m pip install -r requirements.txt
+python tests/test_checkpoint_evaluation.py
+```
+
+The script prints the path to the evaluation results. Add `--experiment 3m_full_upstream_25_percent_reuse` to evaluate the reuse checkpoints.
+
+## Reproduce the manuscript figures
+
+Open the [figure notebook](plots/paper_figures.ipynb) to redraw the paper's plots from the bundled data. The [plotting guide](plots/README.md) links each figure to its data and shows how to render the plots from the command line.

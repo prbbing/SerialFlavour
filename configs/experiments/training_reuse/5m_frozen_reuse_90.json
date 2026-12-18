@@ -1,0 +1,37 @@
+{
+  "components": {
+    "data": "../../data/jetset_3m.json",
+    "upstream": "../../upstream/transformer_122k.json",
+    "downstream": "../../downstream/refiners_default.json"
+  },
+  "config_kind": "experiment",
+  "experiment": {
+    "name": "5m_frozen_reuse_90",
+    "upstream_from": "5m_100_0_baseline"
+  },
+  "overrides": {
+    "data": {
+      "sizes": {
+        "a_train": 3500000,
+        "b_train": 3150000,
+        "a_val": 500000,
+        "b_val": 500000,
+        "y_test": 1000000
+      },
+      "reuse_seed": 42,
+      "reuse_step": 175000
+    },
+    "upstream": {
+      "loss_weights": {
+        "jet": 1.0,
+        "origin": 0.5,
+        "pair": 1.5
+      }
+    },
+    "refiners": {
+      "recipes": [
+        "DNN-ori-pair"
+      ]
+    }
+  }
+}

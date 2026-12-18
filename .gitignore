@@ -1,15 +1,11 @@
-# ===========================
-# 1. Python 编译缓存与字节码
-# ===========================
+# Python bytecode and caches
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 *.pyd
 
-# ===========================
-# 2. 打包与分发文件
-# ===========================
+# Build and packaging artifacts
 build/
 develop-eggs/
 dist/
@@ -29,9 +25,7 @@ share/python-wheels/
 MANIFEST
 pip-wheel-metadata/
 
-# ===========================
-# 3. 单元测试与覆盖率报告
-# ===========================
+# Test caches and coverage reports
 .coverage
 .coverage.*
 .cache
@@ -48,9 +42,7 @@ cover/
 .codex/
 .agent/
 
-# ===========================
-# 4. 虚拟环境（本地开发环境）
-# ===========================
+# Virtual environments
 venv/
 env/
 ENV/
@@ -60,9 +52,7 @@ env.bak/
 venv.bak/
 pythonenv*
 
-# ===========================
-# 5. 日志、数据库与临时文件
-# ===========================
+# Logs, databases, and temporary files
 *.log
 *.sqlite
 *.sqlite3
@@ -72,18 +62,12 @@ pythonenv*
 *.pid.lock
 .python-version
 
-# ===========================
-# 6. Jupyter Notebook 相关
-# ===========================
+# Jupyter notebooks and checkpoints
 .ipynb_checkpoints/
 *.ipynb_checkpoints*
 *.ipynb
-# 如果你想把特定的notebook保留下来，可以用 ! 取反，例如：
-# !important_analysis.ipynb
 
-# ===========================
-# 7. 环境变量与密钥（重要！切勿提交）
-# ===========================
+# Local configuration and secrets
 .env
 .env.local
 .env.*.local
@@ -93,20 +77,12 @@ pythonenv*
 secrets.yaml
 config.ini
 
-# ===========================
-# 8. IDE 和编辑器配置（团队风格统一建议忽略）
-# ===========================
-# Visual Studio Code
+# IDE and editor settings
 .vscode/
 *.code-workspace
 .history/
 
-# ===========================
-# 9. 项目特定临时目录（按需修改）
-# ===========================
+# Local project artifacts
 local/
 .track_cache/
-tests/*
-!tests/test_lr_scheduler.py
-!tests/test_ex_v2_refine_production.py
 tmp/

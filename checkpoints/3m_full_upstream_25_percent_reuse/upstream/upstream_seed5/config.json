@@ -1,0 +1,163 @@
+{
+  "a_train": 2100000,
+  "a_val": 300000,
+  "b_train": 0,
+  "b_val": 300000,
+  "batch_size": 512,
+  "checkpoint_interval": 20,
+  "d_ffn": 96,
+  "d_model": 48,
+  "data_seed": 42,
+  "dense_pair_loss": true,
+  "dropout": 0.1,
+  "epochs": 100,
+  "experiment_name": "upstream_seed5",
+  "flavour_sampling": {
+    "class_ratios": {
+      "b-jet": 1,
+      "c-jet": 1,
+      "light-jet": 2
+    },
+    "mode": "fixed_ratio"
+  },
+  "flavour_to_label": {
+    "0": 2,
+    "4": 1,
+    "5": 0
+  },
+  "gpu_ids": [
+    -1
+  ],
+  "jet_class_names": [
+    "b-jet",
+    "c-jet",
+    "light-jet"
+  ],
+  "jet_class_weights": [
+    2,
+    2,
+    1
+  ],
+  "jet_fields": [
+    "pt_btagJes",
+    "eta_btagJes"
+  ],
+  "kinematic_resampling": {
+    "candidate_pool_factor": 2,
+    "enabled": true,
+    "eta_bins": [
+      -2.5,
+      -1.5,
+      -0.8,
+      0,
+      0.8,
+      1.5,
+      2.5
+    ],
+    "pt_bins": [
+      20,
+      30,
+      50,
+      75,
+      100,
+      150,
+      250,
+      400,
+      600,
+      1000,
+      2000,
+      6000
+    ],
+    "reference_class": "c-jet"
+  },
+  "lambda_jet": 1.0,
+  "lambda_origin": 0.5,
+  "lambda_pair": 1.5,
+  "lr": 0.001,
+  "lr_scheduler": {
+    "cooldown": 0,
+    "enabled": true,
+    "factor": 0.5,
+    "min_lr": 1e-05,
+    "patience": 8,
+    "threshold": 0.0001,
+    "threshold_mode": "rel",
+    "type": "reduce_on_plateau"
+  },
+  "model_type": "upstream_origin_vertex_jet",
+  "n_heads": 4,
+  "n_jet_classes": 3,
+  "n_layers": 6,
+  "n_origin_classes": 8,
+  "normalization": {
+    "enabled": true,
+    "epsilon": 1e-06,
+    "source_split": "a_train"
+  },
+  "num_workers": 2,
+  "origin_class_names": [
+    "Pileup",
+    "Fake",
+    "Primary",
+    "From b",
+    "From b->c",
+    "From c",
+    "From tau",
+    "Other secondary"
+  ],
+  "origin_class_weights": [
+    3.08,
+    566.04,
+    1,
+    10.16,
+    6.56,
+    7.53,
+    83.66,
+    19.91
+  ],
+  "seed": 5,
+  "shared_validation": true,
+  "stage": "upstream",
+  "task_head_hidden_dims": [
+    16
+  ],
+  "tensorboard": {
+    "enabled": true,
+    "subdir": "tensorboard"
+  },
+  "tensorboard_enabled": true,
+  "tensorboard_subdir": "tensorboard",
+  "top_k": 40,
+  "torch_compile": true,
+  "torch_compile_mode": "reduce-overhead",
+  "track_fields": [
+    "d0",
+    "z0SinTheta",
+    "dphi",
+    "deta",
+    "qOverP",
+    "lifetimeSignedD0Significance",
+    "lifetimeSignedZ0SinThetaSignificance",
+    "phiUncertainty",
+    "thetaUncertainty",
+    "qOverPUncertainty",
+    "numberOfPixelHits",
+    "numberOfSCTHits",
+    "numberOfInnermostPixelLayerHits",
+    "numberOfNextToInnermostPixelLayerHits",
+    "numberOfInnermostPixelLayerSharedHits",
+    "numberOfInnermostPixelLayerSplitHits",
+    "numberOfPixelSharedHits",
+    "numberOfPixelSplitHits",
+    "numberOfSCTSharedHits"
+  ],
+  "track_projection_dim": null,
+  "truth_vertex": {
+    "field": "ftagTruthVertexIndex",
+    "merge_distance_mm": 0.1,
+    "premerged": true
+  },
+  "use_pair_target": true,
+  "weight_decay": 0.0001,
+  "y_test": 600000
+}
