@@ -103,7 +103,7 @@ def problem(error, gpu):
     raise RuntimeError(str(error))
 
 
-def plan(study, options, owned=()):
+def plan(study, options, owned=(), *, pending_parents=None):
     """Skip verified outputs before scheduling any cache or training work."""
     from src.models.downstream_refiners import refiner_type
     from .scheduler import Job
@@ -125,9 +125,9 @@ def plan(study, options, owned=()):
     readers = {"a": [], "b": [], "y": []}
     results = {key: [] for key in (None, *recipes)}
 
-    def add(name, deps, script, *args, checkpoint=None):
+    def add(name, deps, script, *args, checkpoint=None, gpu_group=None):
         action = partial(run_stage, study, options, name, script, args, checkpoint)
-        jobs.append(Job(name, tuple(deps), action))
+        jobs.append(Job(name, tuple(deps), action, gpu_group=gpu_group))
         return name
 
     def prune(kind, splits, consumers, run=None):
@@ -142,7 +142,7 @@ def plan(study, options, owned=()):
         try:
             digest = upstream_hash(study, run, evaluation_only=mode == "evaluate-only",
                                    reuse=mode == "downstream-only")
-            if not digest and not train_up and not options.dry_run:
+            if not digest and not train_up and not options.dry_run and seed not in (pending_parents or {}):
                 raise FileNotFoundError(f"Missing complete upstream: {study.checkpoint(run)}")
         except (ValueError, OSError, KeyError) as exc:
             name = f"invalid_upstream_{seed}"
@@ -196,8 +196,11 @@ def plan(study, options, owned=()):
                     continue
                 if train_down and not ready:
                     directory = study.downstream_directory(run, recipe, ds)
+                    workers = getattr(options, "downstream_workers", 1)
+                    group = f"{recipe}_{seed}_batch{len(training) // workers}" if workers > 1 else None
                     training.append(add(name, [features("b", graph)], "train_downstream", *args,
                                         "--recipe", recipe, "--downstream-seed", ds, "--skip-complete",
+                                        gpu_group=group,
                                         checkpoint=directory / refiner_type(recipe).last_checkpoint))
                 missing.append(ds)
             if not missing:

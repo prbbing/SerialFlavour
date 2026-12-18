@@ -24,11 +24,17 @@ def main():
                                           "evaluate-only"], default="auto")
     parser.add_argument("--gpus", nargs="+", default=os.getenv("GPU_SLOTS", "0").split())
     parser.add_argument("--workers", type=int, help="Preprocessing workers")
+    parser.add_argument("--downstream-workers", type=int, default=1,
+                        help="Concurrent seeds per GPU for one upstream seed and recipe")
     parser.add_argument("--min-free-gib", type=int, default=0)
     parser.add_argument("--cache-retries", type=int, default=1)
     parser.add_argument("--keep-cache", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--shared-queue", action="store_true",
+                        help="Share GPU slots across configurations, respecting per-seed parent dependencies")
     options = parser.parse_args()
+    if options.downstream_workers < 1:
+        parser.error("--downstream-workers must be positive")
     options.stop = Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: options.stop.set())
@@ -52,7 +58,11 @@ def main():
         except (ValueError, KeyError, OSError, TypeError, AttributeError):
             return False
 
-    for path in sorted(dict.fromkeys(paths), key=order):
+    ordered = sorted(dict.fromkeys(paths), key=order)
+    if options.shared_queue:
+        from src.runtime.collection import run_collection
+        return run_collection(ordered, options)
+    for path in ordered:
         if options.stop.is_set():
             return 130
         try:
