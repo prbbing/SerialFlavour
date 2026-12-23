@@ -81,6 +81,8 @@ def create_tabular_loader(
 
 
 def tabular_batch_inputs(batch):
+    if isinstance(batch, dict):
+        return (batch["values"],), batch["y"]
     values, target = batch
     return (values,), target
 
@@ -249,6 +251,16 @@ class RefinerType:
         if self.is_graph:
             return create_graph_loader(table, graph, columns, recipe=recipe, **options)
         return create_tabular_loader(table, columns, **options)
+
+    def training_arrays(self, table, columns, graph, recipe):
+        """Expose aligned fields without materializing the large graph arrays."""
+        if self.is_graph:
+            data = CachedGraphDataset(table, graph, columns, recipe)
+            return {"context": data.context, "node_values": data.nodes,
+                    "pair_probs": data.graph.pair_probs, "track_mask": data.track_mask,
+                    "y": data.labels}
+        data = CachedTabularDataset(table, columns)
+        return {"values": data.values, "y": data.labels}
 
     def describe(self, recipe, columns, names, config, graph):
         description = {

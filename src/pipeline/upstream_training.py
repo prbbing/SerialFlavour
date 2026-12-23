@@ -11,7 +11,8 @@ import torch.nn as nn
 
 from src.pipeline.experiment_config import active_upstream_config, materialize_upstream_config, seed_everything
 from src.pipeline.checkpoints import EpochCheckpoint, save_atomic, training_state
-from src.pipeline.data import create_loader, load_split_bundle, write_json_atomic
+from src.pipeline.block_loader import BlockLoader, training_loader_settings
+from src.pipeline.data import create_loader, load_processed_split, load_split_bundle, write_json_atomic
 from src.models.multi_task_losses import classification_class_weights, pair_vertex_loss, pair_vertex_loss_dense
 from src.models.lr_scheduler import create_lr_scheduler, step_lr_scheduler
 from src.pipeline.training_support import choose_device, create_tensorboard_writer, save_history_csv
@@ -48,8 +49,20 @@ def train_upstream(study, run, *, patience, skip_complete):
     device = choose_device(config)
     seed_everything(
         config.seed, [device.index] if device.type == "cuda" else ())
-    train_loader, _ = create_loader(
-        config, "a_train", progress=True, bundle=bundle)
+    settings = training_loader_settings(device, marker)
+    print(f"seed={run.seed} data_loading={settings}", flush=True)
+    identity = [study.source_sha256, run.seed, patience, config._raw, bundle.summary, device.type]
+    if settings["strategy"] == "gpu_block_shuffle":
+        identity.append({"data_loading": settings})
+        arrays = load_processed_split(
+            config, "a_train", progress=True, bundle=bundle,
+            fields=("X", "jet_X", "mask", "y", "origin", "truth_pair"))
+        train_loader = BlockLoader(
+            arrays, device=device, batch_size=config.batch_size, seed=config.seed,
+            block_size=settings["block_size"], num_buffers=settings["num_buffers"])
+    else:
+        train_loader, _ = create_loader(
+            config, "a_train", progress=True, bundle=bundle)
     val_loader, _ = create_loader(
         config, "a_val", shuffle=False, progress=True, bundle=bundle)
     raw_model = build_upstream_transformer(config).to(device)
@@ -81,7 +94,7 @@ def train_upstream(study, run, *, patience, skip_complete):
         create_tensorboard_writer(tensorboard_dir)
         if config.tensorboard_enabled else None)
     checkpoint = EpochCheckpoint(
-        marker, [study.source_sha256, run.seed, patience, config._raw, bundle.summary, device.type],
+        marker, identity,
         raw_model, optimiser, scheduler, (train_loader, val_loader), device)
 
     def publish_weights(row, epoch):
@@ -98,6 +111,7 @@ def train_upstream(study, run, *, patience, skip_complete):
         "experiment_name": study.experiment_name,
         "upstream_output_name": run.output_name,
         "seed": run.seed,
+        "data_loading": settings,
         "train_split": "a_train",
         "validation_split": "a_val",
         "model_parameters": parameter_count,
@@ -131,7 +145,7 @@ def train_upstream(study, run, *, patience, skip_complete):
             totals = {}
             count = 0
             jet_correct = 0
-            for raw in train_loader:
+            for step, raw in enumerate(train_loader, 1):
                 batch = move_batch(raw, device)
                 optimiser.zero_grad(set_to_none=True)
                 model_output = model(
@@ -143,6 +157,12 @@ def train_upstream(study, run, *, patience, skip_complete):
                 jet_correct += int((
                     model_output["jet_logits"].argmax(-1) == batch["y"]).sum())
                 count += len(batch["y"])
+                if step == 1 or step % 256 == 0 or count == len(train_loader.dataset):
+                    elapsed = time.perf_counter() - epoch_start
+                    print(f"seed={run.seed} training_epoch={epoch} step={step} "
+                          f"samples={count}/{len(train_loader.dataset)} "
+                          f"jets_per_s={count / elapsed:.1f} loss={totals['total'] / count:.6f}",
+                          flush=True)
             train = {
                 name: value / max(count, 1) for name, value in totals.items()
             }
@@ -213,6 +233,7 @@ def train_upstream(study, run, *, patience, skip_complete):
     _plot_training_history(history, output)
     write_json_atomic(output / "run_manifest.json", {
         "model": "upstream",
+        "data_loading": settings,
         "experiment_config": str(study.path),
         "experiment_config_sha256": study.source_sha256,
         "upstream_seed": run.seed,

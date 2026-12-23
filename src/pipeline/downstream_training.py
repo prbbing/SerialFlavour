@@ -8,6 +8,7 @@ import time
 import numpy as np
 import torch
 
+from src.pipeline.block_loader import BlockLoader, training_loader_settings
 from src.pipeline.experiment_config import seed_everything
 from src.pipeline.checkpoints import EpochCheckpoint, save_atomic, training_state
 from src.pipeline.data import write_json_atomic
@@ -63,8 +64,16 @@ def train_downstream(study, run, recipe, downstream_seed, *, skip_complete):
     device = choose_device(config)
     seed_everything(downstream_seed, [device.index] if device.type == "cuda" else ())
     options = {"recipe": recipe, "batch_size": config["batch_size"], "num_workers": config.get("num_workers", 0)}
-    train_loader = refiner.create_loader(
-        train_cache, columns, train_graph, shuffle=True, seed=downstream_seed, **options)
+    loading = training_loader_settings(device, marker)
+    print(f"recipe={recipe} downstream_seed={downstream_seed} data_loading={loading}", flush=True)
+    if loading["strategy"] == "gpu_block_shuffle":
+        train_loader = BlockLoader(
+            refiner.training_arrays(train_cache, columns, train_graph, recipe),
+            device=device, batch_size=config["batch_size"], seed=downstream_seed,
+            block_size=loading["block_size"], num_buffers=loading["num_buffers"])
+    else:
+        train_loader = refiner.create_loader(
+            train_cache, columns, train_graph, shuffle=True, seed=downstream_seed, **options)
     val_loader = refiner.create_loader(
         val_cache, columns, val_graph, shuffle=False, seed=downstream_seed + 1000, **options)
     model = refiner.build(description, mean, std).to(device)
@@ -72,11 +81,11 @@ def train_downstream(study, run, recipe, downstream_seed, *, skip_complete):
         study, run, recipe, downstream_seed, output=output, refiner=refiner,
         model=model, config=config, device=device,
         training=(train_loader, train_cache), validation=(val_loader, val_cache),
-        batch_inputs=refiner.batch_inputs, graph_metadata=graph_metadata)
+        batch_inputs=refiner.batch_inputs, graph_metadata=graph_metadata, loading=loading)
 
 
 def _fit_refiner(study, run, recipe, downstream_seed, *, output, refiner, model,
-                 config, device, training, validation, batch_inputs, graph_metadata):
+                 config, device, training, validation, batch_inputs, graph_metadata, loading):
     """Fit the prepared model and publish the last checkpoint after validation."""
     graph = refiner.is_graph
     checkpoint = output / refiner.best_checkpoint
@@ -100,9 +109,12 @@ def _fit_refiner(study, run, recipe, downstream_seed, *, output, refiner, model,
     tensorboard = config.get("tensorboard", {})
     tensorboard_directory = output / tensorboard.get("subdir", "tensorboard")
     writer = create_tensorboard_writer(tensorboard_directory) if tensorboard.get("enabled", True) else None
+    checkpoint_identity = [study.source_sha256, identity, config, train_cache.manifest,
+                           val_cache.manifest, graph_metadata, device.type]
+    if loading["strategy"] == "gpu_block_shuffle":
+        checkpoint_identity.append({"data_loading": loading})
     progress = EpochCheckpoint(
-        marker, [study.source_sha256, identity, config, train_cache.manifest,
-                 val_cache.manifest, graph_metadata, device.type],
+        marker, checkpoint_identity,
         model, optimiser, scheduler, (train_loader, val_loader), device)
     training_started = time.perf_counter()
     try:
@@ -149,7 +161,7 @@ def _fit_refiner(study, run, recipe, downstream_seed, *, output, refiner, model,
                 })
             save_history_csv(history, output / "training_history.csv")
             write_json_atomic(output / "training_history.json", {
-                **identity, "epochs": history,
+                **identity, "data_loading": loading, "epochs": history,
             })
             progress.save(history)
             if improved:
@@ -196,7 +208,7 @@ def _fit_refiner(study, run, recipe, downstream_seed, *, output, refiner, model,
             "experiment_config_sha256": study.source_sha256,
             "upstream_output_name": run.output_name,
             "upstream_checkpoint": str(study.checkpoint(run).resolve()),
-            **identity,
+            **identity, "data_loading": loading,
             "train_cache": train_cache.manifest, "validation_cache": val_cache.manifest,
             "parameters": parameters, "config": config, **metadata,
             "training_summary": {
@@ -216,8 +228,9 @@ def _run_epoch(model, loader, device, criterion, batch_inputs, *,
     model.train(training)
     total = correct = count = 0
     probabilities, labels = [], []
+    started = time.perf_counter()
     with nullcontext() if training else torch.inference_mode():
-        for batch in loader:
+        for step, batch in enumerate(loader, 1):
             inputs, target = batch_inputs(batch)
             inputs = tuple(value.to(device, non_blocking=True) for value in inputs)
             target = target.to(device, non_blocking=True)
@@ -231,6 +244,11 @@ def _run_epoch(model, loader, device, criterion, batch_inputs, *,
             total += float(loss.detach()) * len(target)
             correct += int((logits.argmax(-1) == target).sum())
             count += len(target)
+            if training and isinstance(loader, BlockLoader) and (
+                    step == 1 or step % 128 == 0 or step == len(loader)):
+                elapsed = time.perf_counter() - started
+                print(f"step={step} samples={count}/{len(loader.dataset)} "
+                      f"jets_per_s={count / elapsed:.1f} loss={total / count:.6f}", flush=True)
             if collect:
                 probabilities.append(torch.softmax(logits, dim=-1).cpu())
                 labels.append(target.cpu())
