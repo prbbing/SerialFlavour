@@ -26,6 +26,10 @@ def main():
     parser.add_argument("--workers", type=int, help="Preprocessing workers")
     parser.add_argument("--downstream-workers", type=int, default=1,
                         help="Concurrent seeds per GPU for one upstream seed and recipe")
+    parser.add_argument("--graph-workers", type=int,
+                        help="Override concurrent downstream seeds per GPU for graph recipes")
+    parser.add_argument("--serial-prepare", action="store_true",
+                        help="Use one dedicated CPU slot for all data preparation jobs")
     parser.add_argument("--min-free-gib", type=int, default=0)
     parser.add_argument("--cache-retries", type=int, default=1)
     parser.add_argument("--keep-cache", action="store_true")
@@ -33,6 +37,8 @@ def main():
     parser.add_argument("--shared-queue", action="store_true",
                         help="Share GPU slots across configurations, respecting per-seed parent dependencies")
     options = parser.parse_args()
+    if options.graph_workers is not None and options.graph_workers < 1:
+        parser.error("--graph-workers must be positive")
     if options.downstream_workers < 1:
         parser.error("--downstream-workers must be positive")
     options.stop = Event()

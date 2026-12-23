@@ -65,7 +65,8 @@ def run_stage(study, options, name, script, args, checkpoint, gpu):
                         path = path.parent
                     if shutil.disk_usage(path).free < options.min_free_gib * 2**30:
                         raise OSError(f"Insufficient free space at {path}")
-            print(f"GPU {gpu}, attempt {attempt + 1}: {command}", file=stream, flush=True)
+            device = f"GPU {gpu}" if gpu else "CPU"
+            print(f"{device}, attempt {attempt + 1}: {command}", file=stream, flush=True)
             code = execute(command, gpu, stream, options.stop)
             if code == 0:
                 if checkpoint is not None:
@@ -127,7 +128,8 @@ def plan(study, options, owned=(), *, pending_parents=None):
 
     def add(name, deps, script, *args, checkpoint=None, gpu_group=None):
         action = partial(run_stage, study, options, name, script, args, checkpoint)
-        jobs.append(Job(name, tuple(deps), action, gpu_group=gpu_group))
+        jobs.append(Job(name, tuple(deps), action, gpu_group=gpu_group,
+                        cpu_only=script == "prepare_data" and getattr(options, "serial_prepare", False)))
         return name
 
     def prune(kind, splits, consumers, run=None):
@@ -197,6 +199,8 @@ def plan(study, options, owned=(), *, pending_parents=None):
                 if train_down and not ready:
                     directory = study.downstream_directory(run, recipe, ds)
                     workers = getattr(options, "downstream_workers", 1)
+                    if graph and getattr(options, "graph_workers", None) is not None:
+                        workers = options.graph_workers
                     group = f"{recipe}_{seed}_batch{len(training) // workers}" if workers > 1 else None
                     training.append(add(name, [features("b", graph)], "train_downstream", *args,
                                         "--recipe", recipe, "--downstream-seed", ds, "--skip-complete",

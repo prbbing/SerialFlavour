@@ -8,6 +8,7 @@ Run from the repository root. Each JSON file is a standalone configuration. Use 
 | data_allocation | 58 | 1M, 3M, 5M disjoint allocations, 5% to 100% upstream in 5% steps. Two 3M points reuse existing configurations below. |
 | training_reuse | 60 | Frozen full-pool Transformer, 20 nested subsets at each scale |
 | scaling_10m | 4 | 10M baseline, disjoint 75/25 and frozen reuse at 25% and 50% |
+| scaling_20m | 4 | 20M baseline, disjoint 75/25 and frozen reuse at 25% and 50% |
 | matched_reuse | 11 | 3M matched 50/50 through 95/5 and the separate 100/0 + 25% control |
 | model_capacity | 8 | Three backbone widths, three jet-head widths and two wider shared task-head settings |
 | auxiliary_ablation | 4 | 3M 100/0 full supervision, jet only, jet + origin, jet + pair |
@@ -19,6 +20,16 @@ Run from the repository root. Each JSON file is a standalone configuration. Use 
 Set `POST_REFINE_JETSET` to the training HDF5 and `POST_REFINE_RUN_ROOT` to a persistent run directory. Preview with `bash scripts/run_scaling_10m.sh --dry-run`. Remove `--dry-run` to train, evaluate and aggregate. Repeat the same command after interruption to resume. GPU slots default to 0 1 2 3 and can be changed with `--gpus`.
 
 The disjoint run reserves separate event pools for A (5.25M) and B (1.75M) and applies flavour sampling and kinematic resampling separately. The 100/0 baseline samples 7M jets independently. Both reuse runs freeze this baseline and select whole events from its training set with seed 42 and increments of 350,000 jets (5%). The 25% subset is contained in the 50% subset. Disjoint and reuse match the unique training budget, without requiring identical jet indices. Each configuration uses 1M shared validation jets and 2M test jets.
+
+## 20M scaling study
+
+The 20M study follows the 10M sampling protocol with 14M training jets, 2M shared validation jets and 4M test jets. Disjoint training allocates 10.5M jets to A and 3.5M to B. Both reuse runs freeze the 20M baseline and select nested subsets of 3.5M and 7M jets from A using seed 42 and a 700,000-jet step. These are targets before track selection.
+
+Set `POST_REFINE_JETSET` to the path of `mc-flavtag-ttbar-large.h5` and `POST_REFINE_RUN_ROOT` to the run directory. Preview the job graph with the following command. One CPU slot prepares one configuration at a time with one worker. Four GPU slots share ready jobs. Each GPU trains one Transformer, one DNN-ori-pair seed, or one DNN-graph seed at a time. Omit `--dry-run` to start or resume.
+
+```bash
+bash scripts/run_scaling_20m.sh --dry-run
+```
 
 ## Full disjoint grid
 

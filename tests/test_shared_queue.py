@@ -81,3 +81,38 @@ def test_10m_groups_separate_configs_recipes_and_upstream_seeds(tmp_path, monkey
                 assert job.gpu_group == job.name.rsplit("_", 1)[0] + "_batch0"
                 groups[job.gpu_group] += 1
     assert len(groups) == 30 and set(groups.values()) == {5}
+
+
+def test_serial_preparation_can_overlap_gpu_training():
+    barrier = Barrier(2, timeout=5)
+    seen = []
+
+    def prepare(cpu):
+        assert cpu == ""
+        seen.append("start")
+        barrier.wait()
+        seen.append("done")
+
+    jobs = [Job("train", (), lambda gpu: barrier.wait()),
+            Job("first", (), prepare, cpu_only=True),
+            Job("second", (), lambda cpu: seen.append("next"), cpu_only=True)]
+    assert set(schedule(jobs, ["0"]).values()) == {"ok"}
+    assert seen == ["start", "done", "next"]
+
+
+def test_20m_schedule(tmp_path, monkeypatch):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from src.pipeline.experiment_config import load_study_config
+    from src.runtime.experiment import plan
+
+    monkeypatch.setenv("POST_REFINE_RUN_ROOT", str(tmp_path))
+    opts = SimpleNamespace(mode="auto", dry_run=True, downstream_workers=1,
+                           graph_workers=1, serial_prepare=True, workers=1)
+    jobs = [job for path in Path("configs/experiments/scaling_20m").glob("*.json")
+            for job in qualify(plan(load_study_config(path), opts), path.stem + "/", {})]
+    assert sum(j.cpu_only for j in jobs) == 4
+    assert sum("/upstream_" in j.name for j in jobs) == 10
+    for recipe in ("DNN-ori-pair", "DNN-graph"):
+        training = [j for j in jobs if f"/{recipe}_" in j.name]
+        assert len(training) == 75 and all(j.gpu_group is None for j in training)
