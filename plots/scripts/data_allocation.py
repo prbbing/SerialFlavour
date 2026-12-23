@@ -6,7 +6,7 @@ from matplotlib.lines import Line2D
 
 from figure_style import (
     ALLOCATION_LABEL, FULL_TRAINING_REFERENCE_STYLE, MODEL_COLORS,
-    TEXT_COLOR, TRANSFORMER_FIT_COLOR,
+    TEXT_COLOR,
 )
 
 
@@ -42,30 +42,25 @@ def draw(data):
             for artist in (*bars[1], *bars[2]):
                 artist.set_alpha(.30)
 
-        offset = model_styles["Transformer"]["offset"]
-        for fit in panel["transformer_fits"]:
-            nominal = (100 - np.array(fit["upstream_percent"])) / 5
-            x = nominal + np.clip(nominal, 0, 1) * offset
-            ax.plot(x, fit["rejection"], color=TRANSFORMER_FIT_COLOR, linewidth=2,
-                    linestyle=DATASET_LINESTYLES[fit["dataset_size_millions"]],
-                    alpha=.85, zorder=5)
-
-        if "full_training_reference" in panel:
+        for reference in panel["full_training_references"]:
             color, dash = FULL_TRAINING_REFERENCE_STYLE
-            ax.axhline(panel["full_training_reference"], color=color, linestyle=dash,
+            ax.axhline(reference, color=color, linestyle=dash,
                        dash_capstyle="round", linewidth=1.4, alpha=.90, zorder=2)
 
         ax.set_box_aspect(1)
         ax.set_title(panel["working_point"], fontsize=17)
         ax.set_xlabel(ALLOCATION_LABEL, fontsize=14)
         ax.set_ylabel("Rejection", fontsize=14)
-        labels = [f"{upstream}/{100 - upstream}" for upstream in allocations]
-        ax.set_xticks(positions, labels, rotation=45, ha="right")
+        ticks = range(0, 21, 2)
+        labels = [f"{100 - p}/{p}" for p in range(0, 101, 10)]
+        ax.set_xticks(ticks, labels, rotation=45, ha="right")
+        ax.set_xticks(range(1, 20, 2), minor=True)
+        ax.tick_params(axis="x", which="minor", length=2)
         ax.tick_params(axis="x", labelsize=11)
         ax.tick_params(axis="y", labelsize=13.5)
-        ax.set_xlim(-.5, len(allocations) - .5)
+        ax.set_xlim(-.5, 20.5)
         ax.set_ylim(panel["y_limits"])
-        ax.grid(axis="y", color="#E5E9ED", linewidth=.8 if has_size_comparison else .5)
+        ax.grid(axis="y", color="#E5E9ED", linewidth=.5)
         ax.set_axisbelow(True)
         ax.spines[["top", "right"]].set_visible(False)
 
@@ -75,10 +70,6 @@ def draw(data):
                label=style["display_name"])
         for model, style in model_styles.items()
     ]
-    fit_label = "Upstream quadratic fit"
-    if has_size_comparison:
-        fit_label += " (" + " / ".join(f"{size}M" for size in sizes) + ")"
-    handles.append(Line2D([], [], color=TRANSFORMER_FIT_COLOR, linewidth=2, label=fit_label))
     fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, .988),
                ncols=len(handles), frameon=False, fontsize=16, columnspacing=1.7)
     if has_size_comparison:
@@ -87,6 +78,9 @@ def draw(data):
                    linewidth=2, label=f"{size}M")
             for size in sizes
         ]
+        color, dash = FULL_TRAINING_REFERENCE_STYLE
+        size_handles.append(Line2D([], [], color=color, linestyle=dash, linewidth=1.4,
+                                   label="100/0 Transformer references"))
         fig.legend(handles=size_handles, loc="upper center", bbox_to_anchor=(.5, .94),
                    ncols=len(size_handles), frameon=False, fontsize=13, columnspacing=1.7)
     fig.subplots_adjust(left=.052, right=.985, top=.88 if has_size_comparison else .90,
