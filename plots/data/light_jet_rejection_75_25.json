@@ -2,7 +2,7 @@
   "panels": [
     {
       "signal": "b-jet",
-      "title": "b tagging: light rejection",
+      "title": "b-tagging: Light-jet Rejection",
       "efficiency_range": [
         0.6,
         1.0
@@ -2106,7 +2106,7 @@
     },
     {
       "signal": "c-jet",
-      "title": "c tagging: light rejection",
+      "title": "c-tagging: Light-jet Rejection",
       "efficiency_range": [
         0.1,
         0.4

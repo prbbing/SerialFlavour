@@ -1,10 +1,14 @@
 """Compare light-jet rejection at approximately matched parameter budgets."""
 
+import argparse
+import json
+from pathlib import Path
+
 from matplotlib import pyplot as plt
 from matplotlib.patches import Patch
 from matplotlib.ticker import MultipleLocator
 
-from figure_style import MODEL_COLORS, TEXT_COLOR
+from figure_style import GRID_STYLE, MODEL_COLORS, TEXT_COLOR, save_figure
 
 
 Y_MINIMA = (450, 50, 55)
@@ -15,7 +19,7 @@ TRANSFORMER_STYLES = {
     "wider_transformer": {"facecolor": "#D8D8D8", "edgecolor": "#858585"},
     "enhanced_jet_head": {"facecolor": "#F1F1F1", "edgecolor": "#636363", "hatch": "///"},
 }
-BAR_WIDTH = .78
+BAR_WIDTH = 0.78
 
 
 def space_value_labels(fig, annotations):
@@ -38,23 +42,23 @@ def space_value_labels(fig, annotations):
 def draw(data):
     plt.rcParams.update({
         "font.family": "DejaVu Sans", "text.color": TEXT_COLOR, "axes.labelcolor": TEXT_COLOR,
-        "axes.spines.top": False, "axes.spines.right": False, "hatch.linewidth": .65,
+        "axes.spines.top": False, "axes.spines.right": False, "hatch.linewidth": 0.65,
     })
-    fig, axes = plt.subplots(3, 1, figsize=(7.2, 5.9), sharex=True)
-    fig.subplots_adjust(left=.113, right=.981, top=.84, bottom=.103, hspace=.35)
-    fig.supylabel("Light-jet rejection", x=.036, y=(.103 + .84) / 2, fontsize=11.5)
+    fig, axes = plt.subplots(3, 1, figsize=(20, 15), sharex=True)
+    fig.subplots_adjust(left=0.09, right=0.98, top=0.83, bottom=0.12, hspace=0.35)
+    fig.supylabel("Light-jet Rejection", x=0.025, y=(0.12 + 0.83) / 2, fontsize=28)
 
     refiners = [Patch(facecolor=MODEL_COLORS[model], label=f"{model} (75/25)")
                 for model in REFINERS]
     controls = [
         Patch(**TRANSFORMER_STYLES["transformer"], label="122k Transformer"),
-        Patch(**TRANSFORMER_STYLES["wider_transformer"], label="Wider Transformer (100/0)"),
-        Patch(**TRANSFORMER_STYLES["enhanced_jet_head"], label="Enhanced jet head (100/0)"),
+        Patch(**TRANSFORMER_STYLES["wider_transformer"], label="Wider Transformer"),
+        Patch(**TRANSFORMER_STYLES["enhanced_jet_head"], label="Enhanced-head Transformer"),
     ]
-    for handles, y in ((refiners, .973), (controls, .922)):
-        fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, y),
-                   ncols=len(handles), frameon=False, fontsize=9, columnspacing=1.15,
-                   handlelength=1.55, handletextpad=.55, borderpad=0, borderaxespad=0)
+    for handles, y in ((controls, 0.99), (refiners, 0.94)):
+        fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, y),
+                   ncols=len(handles), frameon=False, fontsize=25, columnspacing=1.7,
+                   handlelength=1.6, handletextpad=0.55)
 
     annotations = []
     for index, (ax, title, lower, tick_step) in enumerate(
@@ -65,7 +69,7 @@ def draw(data):
         for group in data["groups"]:
             bars = group["bars"]
             label = group["label"]
-            spacing = 1.18 if label == "122k baseline" else 1
+            spacing = 1.2 if label == "122k baseline" else 1
             for offset, bar in enumerate(bars):
                 x = start + offset * spacing
                 values = bar["working_points"][index]
@@ -75,11 +79,11 @@ def draw(data):
                     {"facecolor": MODEL_COLORS[label], "edgecolor": "none"}
                     if model_type == "refiner" else TRANSFORMER_STYLES[model_type]
                 )
-                ax.bar(x, mean, width=BAR_WIDTH, linewidth=.75, yerr=sample_sd, capsize=2.4,
-                       **style, error_kw={"ecolor": TEXT_COLOR, "elinewidth": .85, "capthick": .85})
+                ax.bar(x, mean, width=BAR_WIDTH, linewidth=0.75, yerr=sample_sd, capsize=2.4,
+                       **style, error_kw={"ecolor": TEXT_COLOR, "elinewidth": 0.85, "capthick": 0.85})
                 value_labels.append(ax.annotate(
                     f"{mean:.2f}", (x, mean + sample_sd), xytext=(0, 3),
-                    textcoords="offset points", ha="center", va="bottom", fontsize=9.5,
+                    textcoords="offset points", ha="center", va="bottom", fontsize=24,
                 ))
                 positions.append(x)
                 ticks.append(bar["label"])
@@ -87,26 +91,56 @@ def draw(data):
 
             end = start + (len(bars) - 1) * spacing
             if ax is axes[-1]:
-                ax.plot((start - BAR_WIDTH / 2, end + BAR_WIDTH / 2), (-.20, -.20),
-                        transform=ax.get_xaxis_transform(), clip_on=False, color="#C5CDD4", lw=.6)
-                ax.text((start + end) / 2, -.238, label, ha="center", va="top", fontsize=10,
+                ax.plot((start - BAR_WIDTH / 2, end + BAR_WIDTH / 2), (-0.20, -0.20),
+                        transform=ax.get_xaxis_transform(), clip_on=False, color="#C5CDD4", lw=0.6)
+                ax.text((start + end) / 2, -0.24, label, ha="center", va="top", fontsize=24,
                         transform=ax.get_xaxis_transform())
-            start = end + 1.95
+            start = end + 2.0
 
         if min(bounds) < lower:
             raise ValueError(f"Lower y-limit clips an error bar for {title}")
         upper = max(bounds)
-        ax.set_ylim(lower, upper + (upper - lower) * .30)
-        ax.set_title(title, loc="left", fontsize=11.5, pad=7)
-        ax.tick_params(axis="x", labelsize=10, length=0, pad=5)
-        ax.tick_params(axis="y", labelsize=10.5, length=3, width=.7)
+        ax.set_ylim(lower, upper + (upper - lower) * 0.30)
+        ax.set_title(title, loc="center", fontsize=28, pad=4)
+        ax.tick_params(axis="x", labelsize=21, length=0, pad=12)
+        ax.tick_params(axis="y", labelsize=21, length=3, width=0.7)
         ax.yaxis.set_major_locator(MultipleLocator(tick_step))
-        ax.grid(axis="y", color="#E5E9ED", linewidth=.5)
+        ax.grid(axis="y", **GRID_STYLE)
         ax.set_axisbelow(True)
         if ax is axes[-1]:
-            ax.set_xlim(-.76, positions[-1] + .76)
+            ax.set_xlim(-0.76, positions[-1] + 0.76)
             ax.set_xticks(positions, ticks)
         annotations.append(value_labels)
 
     space_value_labels(fig, annotations)
     return fig
+
+
+PLOTS_DIR = Path(__file__).resolve().parents[1]
+FIGURES = {
+    "light_jet_rejection_by_model_size": draw,
+}
+
+
+def render(name, output_dir):
+    data_file = PLOTS_DIR / "data" / f"{name}.json"
+    data = json.loads(data_file.read_text(encoding="utf-8"))
+    with plt.rc_context(plt.rcParamsDefault):
+        fig = FIGURES[name](data)
+        return save_figure(fig, output_dir / f"{name}.png")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=PLOTS_DIR / "figure",
+                        help="Directory for PNG and PDF files (default: plots/figure)")
+    parser.add_argument("--figure", choices=FIGURES, help="Render one figure")
+    args = parser.parse_args()
+    plt.switch_backend("Agg")
+    for name in ([args.figure] if args.figure else FIGURES):
+        png = render(name, args.output_dir)
+        print(png, png.with_suffix(".pdf"))
+
+
+if __name__ == "__main__":
+    main()

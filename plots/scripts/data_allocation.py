@@ -1,12 +1,16 @@
 """Rejection at fixed working points across disjoint training-data allocations."""
 
+import argparse
+import json
+from pathlib import Path
+
 import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib.lines import Line2D
 
 from figure_style import (
     ALLOCATION_LABEL, FULL_TRAINING_REFERENCE_STYLE, MODEL_COLORS,
-    TEXT_COLOR,
+    GRID_STYLE, SCAN_ERRORBAR_ALPHA, TEXT_COLOR, save_figure,
 )
 
 
@@ -24,7 +28,7 @@ def draw(data):
         "font.family": "DejaVu Sans", "font.size": 10, "axes.unicode_minus": False,
         "text.color": TEXT_COLOR, "axes.labelcolor": TEXT_COLOR,
     })
-    fig, axes = plt.subplots(2, 3, figsize=(18, 13.5))
+    fig, axes = plt.subplots(2, 3, figsize=(20, 15))
     for ax, panel in zip(axes.flat, data["panels"], strict=True):
         for series in panel["series"]:
             model = series["model"]
@@ -37,52 +41,87 @@ def draw(data):
                 color=color, ecolor=color, marker=style["marker"],
                 linestyle=DATASET_LINESTYLES[series["dataset_size_millions"]],
                 markerfacecolor="white" if model == "Transformer" else color,
-                markersize=4.4, capsize=2, linewidth=1.6, elinewidth=.75, zorder=3,
+                markersize=4.4, capsize=2, linewidth=1.6, elinewidth=0.75, zorder=3,
             )
             for artist in (*bars[1], *bars[2]):
-                artist.set_alpha(.30)
+                artist.set_alpha(SCAN_ERRORBAR_ALPHA)
 
         for reference in panel["full_training_references"]:
             color, dash = FULL_TRAINING_REFERENCE_STYLE
             ax.axhline(reference, color=color, linestyle=dash,
-                       dash_capstyle="round", linewidth=1.4, alpha=.90, zorder=2)
+                       dash_capstyle="round", linewidth=1.4, alpha=0.90, zorder=2)
 
         ax.set_box_aspect(1)
-        ax.set_title(panel["working_point"], fontsize=17)
-        ax.set_xlabel(ALLOCATION_LABEL, fontsize=14)
-        ax.set_ylabel("Rejection", fontsize=14)
-        ticks = range(0, 21, 2)
-        labels = [f"{100 - p}/{p}" for p in range(0, 101, 10)]
-        ax.set_xticks(ticks, labels, rotation=45, ha="right")
-        ax.set_xticks(range(1, 20, 2), minor=True)
-        ax.tick_params(axis="x", which="minor", length=2)
-        ax.tick_params(axis="x", labelsize=11)
-        ax.tick_params(axis="y", labelsize=13.5)
-        ax.set_xlim(-.5, 20.5)
+        ax.set_title(panel["working_point"], fontsize=28)
+        percentages = range(0, 101, 20)
+        ticks = [p // 5 for p in percentages]
+        labels = [f"{100 - p}/{p}" for p in percentages]
+        ax.set_xticks(ticks, labels, rotation=30, ha="center")
+        ax.set_xticks([i for i in range(21) if i not in ticks], minor=True)
+        ax.tick_params(axis="x", which="minor", length=2.5, labelbottom=False)
+        ax.tick_params(axis="x", labelsize=21, pad=12)
+        ax.tick_params(axis="y", labelsize=21)
+        ax.set_xlim(-0.5, ticks[-1] + 0.5)
         ax.set_ylim(panel["y_limits"])
-        ax.grid(axis="y", color="#E5E9ED", linewidth=.5)
+        ax.grid(axis="y", **GRID_STYLE)
         ax.set_axisbelow(True)
         ax.spines[["top", "right"]].set_visible(False)
 
-    handles = [
-        Line2D([], [], color=MODEL_COLORS[model], marker=style["marker"], linestyle="-",
+    handles = {
+        model: Line2D([], [], color=MODEL_COLORS[model], marker=style["marker"], linestyle="-",
                markerfacecolor="white" if model == "Transformer" else MODEL_COLORS[model],
                label=style["display_name"])
         for model, style in model_styles.items()
-    ]
-    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, .988),
-               ncols=len(handles), frameon=False, fontsize=16, columnspacing=1.7)
+    }
+    color, dash = FULL_TRAINING_REFERENCE_STYLE
+    reference = Line2D([], [], color=color, linestyle=dash, linewidth=1.4,
+                       label="100/0 Transformer Reference")
+    first_row = [handles["Transformer"], reference]
+    second_row = [handle for model, handle in handles.items() if model != "Transformer"]
     if has_size_comparison:
-        size_handles = [
+        second_row.extend(
             Line2D([], [], color="#53616E", linestyle=DATASET_LINESTYLES[size],
                    linewidth=2, label=f"{size}M")
             for size in sizes
-        ]
-        color, dash = FULL_TRAINING_REFERENCE_STYLE
-        size_handles.append(Line2D([], [], color=color, linestyle=dash, linewidth=1.4,
-                                   label="100/0 Transformer references"))
-        fig.legend(handles=size_handles, loc="upper center", bbox_to_anchor=(.5, .94),
-                   ncols=len(size_handles), frameon=False, fontsize=13, columnspacing=1.7)
-    fig.subplots_adjust(left=.052, right=.985, top=.88 if has_size_comparison else .90,
-                        bottom=.08, wspace=.25, hspace=.35)
+        )
+
+    for row, y in ((first_row, 0.99), (second_row, 0.95)):
+        fig.legend(handles=row, loc="upper center", bbox_to_anchor=(0.5, y),
+                   ncols=len(row), frameon=False, fontsize=25, columnspacing=1.7)
+    top = 0.85
+    bottom = 0.15
+    fig.subplots_adjust(left=0.08, right=0.98, top=top, bottom=bottom, wspace=0.25, hspace=0.35)
+    axes[1, 1].set_xlabel(ALLOCATION_LABEL, fontsize=28, labelpad=20)
+    fig.supylabel("Rejection", x=0.025, y=(top + bottom) / 2, fontsize=28)
     return fig
+
+
+PLOTS_DIR = Path(__file__).resolve().parents[1]
+FIGURES = {
+    "data_allocation_3m": draw,
+    "data_allocation_1m_5m": draw,
+}
+
+
+def render(name, output_dir):
+    data_file = PLOTS_DIR / "data" / f"{name}.json"
+    data = json.loads(data_file.read_text(encoding="utf-8"))
+    with plt.rc_context(plt.rcParamsDefault):
+        fig = FIGURES[name](data)
+        return save_figure(fig, output_dir / f"{name}.png")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=PLOTS_DIR / "figure",
+                        help="Directory for PNG and PDF files (default: plots/figure)")
+    parser.add_argument("--figure", choices=FIGURES, help="Render one figure")
+    args = parser.parse_args()
+    plt.switch_backend("Agg")
+    for name in ([args.figure] if args.figure else FIGURES):
+        png = render(name, args.output_dir)
+        print(png, png.with_suffix(".pdf"))
+
+
+if __name__ == "__main__":
+    main()

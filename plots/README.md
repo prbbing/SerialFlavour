@@ -19,6 +19,24 @@ python plots/scripts/reproduce_figures.py --output-dir local/rendered_figures
 
 To render a single pair, add `--figure` followed by the filename without its extension, for example `--figure training_data_reuse_1m_5m`.
 
+## Run a plotting script directly
+
+Run any script below in your editor or from the command line. Each script reads its own JSON data and uses `figure_style.py` for shared styling and export settings. The batch renderer is optional. By default it **overwrites the corresponding PNG and PDF files** in `plots/figure/`, regardless of the working directory. For a preview, specify a separate output directory.
+
+| Script | Figures |
+| --- | --- |
+| [data_allocation.py](scripts/data_allocation.py) | 2 and 7 |
+| [light_jet_rejection.py](scripts/light_jet_rejection.py) | 3 |
+| [training_data_reuse.py](scripts/training_data_reuse.py) | 4 and 8 |
+| [auxiliary_loss_weights.py](scripts/auxiliary_loss_weights.py) | 5 |
+| [model_capacity.py](scripts/model_capacity.py) | 6 |
+
+For example, preview only Figure 2 from the repository root.
+
+```bash
+python plots/scripts/data_allocation.py --figure data_allocation_3m --output-dir local/rendered_figures
+```
+
 ## Find a figure and its data
 
 | Figure | Files | Plot data |
