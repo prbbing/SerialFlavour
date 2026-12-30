@@ -94,7 +94,7 @@ def draw(data):
             if ax is axes[-1]:
                 ax.plot((start - BAR_WIDTH / 2, end + BAR_WIDTH / 2), (-0.20, -0.20),
                         transform=ax.get_xaxis_transform(), clip_on=False, color="#C5CDD4", lw=0.6)
-                ax.text((start + end) / 2, -0.24, label, ha="center", va="top", fontsize=24,
+                ax.text((start + end) / 2, -0.24, label, ha="center", va="top", fontsize=28,
                         transform=ax.get_xaxis_transform())
             start = end + 2.0
 
