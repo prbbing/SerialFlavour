@@ -8,6 +8,16 @@ The [figure directory](figure/) contains all eight figures from the main text an
 | [`data/`](data/) | Seven JSON files with the plotted values. Allocations are percentages, dataset sizes are in millions of jets, and `null` marks an unmeasured point. |
 | [`scripts/`](scripts/) | The [renderer](scripts/reproduce_figures.py), drawing functions by topic, and [shared styling](scripts/figure_style.py). |
 
+## Edit figure appearance
+
+Keep measurements, model IDs and working points in the JSON files. Edit
+`scripts/figure_style.py` for model names, colours, markers, drawing priority,
+reference lines and dataset line styles. `ALLOCATION_STEP` sets the spacing
+between adjacent markers as a fraction of a five-percentage-point interval.
+The allocation and reuse scripts define the horizontal order independently
+of the marker drawing priority. Axis limits and panel titles are set by the
+renderers. Visual changes do not require editing the measurements.
+
 ## Render PNG and PDF files
 
 Run these commands from the repository root. The renderer draws seven plots from the bundled data and copies both pipeline files.

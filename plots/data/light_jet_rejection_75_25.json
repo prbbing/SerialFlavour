@@ -2,11 +2,6 @@
   "panels": [
     {
       "signal": "b-jet",
-      "title": "b-tagging: Light-jet Rejection",
-      "efficiency_range": [
-        0.6,
-        1.0
-      ],
       "curves": [
         {
           "model": "Transformer",
@@ -2098,19 +2093,10 @@
             0.0007677689557433968
           ]
         }
-      ],
-      "rejection_range": [
-        1,
-        3318.9505019878256
       ]
     },
     {
       "signal": "c-jet",
-      "title": "c-tagging: Light-jet Rejection",
-      "efficiency_range": [
-        0.1,
-        0.4
-      ],
       "curves": [
         {
           "model": "Transformer",
@@ -3702,10 +3688,6 @@
             0.08018216009589754
           ]
         }
-      ],
-      "rejection_range": [
-        1,
-        1716.5443219189187
       ]
     }
   ]

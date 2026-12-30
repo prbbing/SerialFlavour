@@ -9,24 +9,19 @@ from matplotlib import pyplot as plt
 from matplotlib.lines import Line2D
 
 from figure_style import (
-    ALLOCATION_LABEL, FULL_TRAINING_REFERENCE_STYLE, MODEL_COLORS,
-    GRID_STYLE, TEXT_COLOR, flavour_title, save_figure, style_allocation_series, style_line_legend,
+    ALLOCATION_LABEL, ALLOCATION_STEP, DATASET_LINESTYLES, MODEL_COLORS,
+    MODEL_LABELS, MODEL_MARKERS, REFERENCE_STYLE, TEXT_COLOR, format_allocation_panel,
+    save_figure, style_allocation_series, style_line_legend,
 )
 
 
-# Offsets in 5-percentage-point steps. Centre the three protocols on each tick.
-PROTOCOL_OFFSETS = {"upstream": -0.10, "disjoint": 0.00, "reuse": 0.10}
+PROTOCOL_OFFSETS = {"upstream": -ALLOCATION_STEP, "disjoint": 0.0, "reuse": ALLOCATION_STEP}
 
 
 def reuse_positions(percent, protocol):
     percent = np.asarray(percent, dtype=float)
     interior = (percent > 0) & (percent < 100)
     return percent / 5 + interior * PROTOCOL_OFFSETS[protocol]
-
-
-SIZE_LINES = {1: "-", 5: ":"}
-REFERENCE_STYLE = dict(color=FULL_TRAINING_REFERENCE_STYLE[0], linestyle=FULL_TRAINING_REFERENCE_STYLE[1],
-                       linewidth=2, dash_capstyle="round", alpha=0.90)
 
 
 def make_figure():
@@ -43,39 +38,24 @@ def make_figure():
     return fig, axes
 
 
-def format_panel(ax, title):
-    ax.set_box_aspect(1)
-    ax.set_xlim(-0.60, 20.56)
-    ax.set_title(flavour_title(title), fontsize=28)
-    percentages = range(0, 101, 20)
-    ticks = [p / 5 for p in percentages]
-    labels = [f"{100 - p}/{p}" for p in percentages]
-    ax.set_xticks(ticks, labels, rotation=30, ha="center")
-    ax.set_xticks([p / 5 for p in range(0, 101, 5) if p % 20], minor=True)
-    ax.tick_params(axis="x", which="minor", length=2.5, labelbottom=False)
-    ax.tick_params(axis="x", labelsize=21, pad=12)
-    ax.tick_params(axis="y", labelsize=21)
-    ax.grid(axis="y", **GRID_STYLE)
-    ax.set_axisbelow(True)
-    ax.spines[["top", "right"]].set_visible(False)
-
-
 def add_legend(fig, sizes=()):
     # For multiple datasets, line styles encode dataset size and markers encode reuse.
     first_row = [
-        Line2D([], [], color=MODEL_COLORS["Transformer"], marker="o", markerfacecolor="white",
-               linestyle="-", label="Upstream Transformer"),
+        Line2D([], [], color=MODEL_COLORS["Transformer"], marker=MODEL_MARKERS["Transformer"], markerfacecolor="white",
+               linestyle="-", label=MODEL_LABELS["Transformer"]),
         Line2D([], [], label="100/0 Transformer Reference", **REFERENCE_STYLE),
     ]
     color = MODEL_COLORS["DNN-ori-pair"]
+    marker = MODEL_MARKERS["DNN-ori-pair"]
+    label = MODEL_LABELS["DNN-ori-pair"]
     second_row = [
-        Line2D([], [], color=color, marker="^", linestyle="-", label="DNN-ori-pair (disjoint)"),
-        Line2D([], [], color=color, marker="^", markerfacecolor="white",
+        Line2D([], [], color=color, marker=marker, linestyle="-", label=f"{label} (disjoint)"),
+        Line2D([], [], color=color, marker=marker, markerfacecolor="white",
                linestyle="-" if sizes else "--",
-               label="DNN-ori-pair (reuse)"),
+               label=f"{label} (reuse)"),
     ]
     second_row.extend(
-        Line2D([], [], color="#53616E", linestyle=SIZE_LINES[size], label=f"{size}M")
+        Line2D([], [], color="#53616E", linestyle=DATASET_LINESTYLES[size], label=f"{size}M")
         for size in sizes
     )
     for row, y in ((first_row, 0.99), (second_row, 0.95)):
@@ -91,7 +71,7 @@ def draw(data):
         for series in panel["series"]:
             model, protocol = series["model"], series["training_data"]
             reused = protocol == "reused"
-            marker = "o" if protocol == "upstream" else "^"
+            marker = MODEL_MARKERS[model]
             color = MODEL_COLORS[model]
             x = reuse_positions(series["downstream_percent"], "reuse" if reused else protocol)
             y = series["mean"]
@@ -101,11 +81,10 @@ def draw(data):
                 linestyle="none",
                 markersize=8, capsize=2, linewidth=2, elinewidth=1, zorder=3,
             )
-            style_allocation_series(ax, bars, model)
+            style_allocation_series(ax, bars, model, reused=reused)
             ax.plot(x, y, color=color, linestyle="--" if reused else "-", linewidth=2, zorder=3)
 
-        format_panel(ax, panel["working_point"])
-        ax.set_ylim(panel["y_limits"])
+        format_allocation_panel(ax, panel["working_point"])
 
     add_legend(fig)
     return fig
@@ -129,13 +108,13 @@ def draw_sizes(data):
                 row["mean"],
                 yerr=row["sample_sd"],
                 color=color,
-                marker="o" if upstream else "^",
+                marker=MODEL_MARKERS[row["model"]],
                 mfc="white" if reuse or upstream else color,
-                ls=SIZE_LINES[row["size_m"]],
+                ls=DATASET_LINESTYLES[row["size_m"]],
                 markersize=8, capsize=2, linewidth=2, elinewidth=1, zorder=3,
             )
-            style_allocation_series(ax, bars, row["model"])
-        format_panel(ax, panel["working_point"])
+            style_allocation_series(ax, bars, row["model"], reused=reuse)
+        format_allocation_panel(ax, panel["working_point"])
 
     add_legend(fig, sizes)
     return fig

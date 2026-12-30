@@ -9,16 +9,22 @@ from matplotlib import pyplot as plt
 from matplotlib.lines import Line2D
 
 from figure_style import (
-    ALLOCATION_LABEL, FULL_TRAINING_REFERENCE_STYLE, MODEL_COLORS,
-    GRID_STYLE, TEXT_COLOR, flavour_title, save_figure, style_allocation_series, style_line_legend,
+    ALLOCATION_LABEL, ALLOCATION_STEP, DATASET_LINESTYLES, MODEL_COLORS,
+    MODEL_LABELS, MODEL_MARKERS, REFERENCE_STYLE, TEXT_COLOR, format_allocation_panel,
+    save_figure, style_allocation_series, style_line_legend,
 )
 
 
-DATASET_LINESTYLES = {1: "-", 3: "-", 5: ":"}
+# Horizontal order is independent of legend order and drawing priority.
+OFFSET_ORDER = ("Transformer", "DNN-embed", "DNN-origin", "DNN-ori-pair", "DNN-pair")
+
 
 def draw(data):
     sizes = data["dataset_sizes_millions"]
-    model_styles = {model["name"]: model for model in data["models"]}
+    models = list(dict.fromkeys(s["model"] for p in data["panels"] for s in p["series"]))
+    ordered = sorted(models, key=OFFSET_ORDER.index)
+    centre = (len(ordered) - 1) / 2
+    offsets = {model: (i - centre) * ALLOCATION_STEP for i, model in enumerate(ordered)}
     allocations = data["upstream_percent"]
     positions = np.arange(len(allocations), dtype=float)
     has_size_comparison = len(sizes) > 1
@@ -31,13 +37,13 @@ def draw(data):
     for ax, panel in zip(axes.flat, data["panels"], strict=True):
         for series in panel["series"]:
             model = series["model"]
-            color, style = MODEL_COLORS[model], model_styles[model]
-            x = positions + style["offset"]
+            color = MODEL_COLORS[model]
+            x = positions + offsets[model]
             x[0] = 0
             bars = ax.errorbar(
                 x, np.array(series["mean"], dtype=float),
                 yerr=np.array(series["sample_sd"], dtype=float),
-                color=color, ecolor=color, marker=style["marker"],
+                color=color, ecolor=color, marker=MODEL_MARKERS[model],
                 linestyle=DATASET_LINESTYLES[series["dataset_size_millions"]],
                 markerfacecolor="white" if model == "Transformer" else color,
                 markersize=6, capsize=2, linewidth=2, elinewidth=1, zorder=3,
@@ -45,35 +51,17 @@ def draw(data):
             style_allocation_series(ax, bars, model)
 
         for reference in panel["full_training_references"]:
-            color, dash = FULL_TRAINING_REFERENCE_STYLE
-            ax.axhline(reference, color=color, linestyle=dash,
-                       dash_capstyle="round", linewidth=2, alpha=0.90, zorder=2)
+            ax.axhline(reference, zorder=2, **REFERENCE_STYLE)
 
-        ax.set_box_aspect(1)
-        ax.set_title(flavour_title(panel["working_point"]), fontsize=28)
-        percentages = range(0, 101, 20)
-        ticks = [p // 5 for p in percentages]
-        labels = [f"{100 - p}/{p}" for p in percentages]
-        ax.set_xticks(ticks, labels, rotation=30, ha="center")
-        ax.set_xticks([i for i in range(21) if i not in ticks], minor=True)
-        ax.tick_params(axis="x", which="minor", length=2.5, labelbottom=False)
-        ax.tick_params(axis="x", labelsize=21, pad=12)
-        ax.tick_params(axis="y", labelsize=21)
-        ax.set_xlim(-0.5, ticks[-1] + 0.5)
-        ax.set_ylim(panel["y_limits"])
-        ax.grid(axis="y", **GRID_STYLE)
-        ax.set_axisbelow(True)
-        ax.spines[["top", "right"]].set_visible(False)
+        format_allocation_panel(ax, panel["working_point"])
 
     handles = {
-        model: Line2D([], [], color=MODEL_COLORS[model], marker=style["marker"], linestyle="-",
+        model: Line2D([], [], color=MODEL_COLORS[model], marker=MODEL_MARKERS[model], linestyle="-",
                 markerfacecolor="white" if model == "Transformer" else MODEL_COLORS[model],
-                label=style["display_name"])
-        for model, style in model_styles.items()
+                label=MODEL_LABELS[model])
+        for model in models
     }
-    color, dash = FULL_TRAINING_REFERENCE_STYLE
-    reference = Line2D([], [], color=color, linestyle=dash,
-                       label="100/0 Transformer Reference")
+    reference = Line2D([], [], label="100/0 Transformer Reference", **REFERENCE_STYLE)
     first_row = [handles["Transformer"], reference]
     second_row = [handle for model, handle in handles.items() if model != "Transformer"]
     if has_size_comparison:

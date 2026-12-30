@@ -2,10 +2,6 @@
   "panels": [
     {
       "working_point": "b/light 70%",
-      "y_limits": [
-        42.34554563438384,
-        832.5841474302264
-      ],
       "series": [
         {
           "mean": [
@@ -303,10 +299,6 @@
     },
     {
       "working_point": "b/light 85%",
-      "y_limits": [
-        15.711846203902013,
-        75.60624269995873
-      ],
       "series": [
         {
           "mean": [
@@ -604,10 +596,6 @@
     },
     {
       "working_point": "c/light 30%",
-      "y_limits": [
-        6.020245579444937,
-        109.55861325098397
-      ],
       "series": [
         {
           "mean": [
@@ -905,10 +893,6 @@
     },
     {
       "working_point": "b/c 70%",
-      "y_limits": [
-        4.445617078449745,
-        30.27118002428395
-      ],
       "series": [
         {
           "mean": [
@@ -1206,10 +1190,6 @@
     },
     {
       "working_point": "b/c 85%",
-      "y_limits": [
-        2.4725436060266643,
-        5.199172094780072
-      ],
       "series": [
         {
           "mean": [
@@ -1507,10 +1487,6 @@
     },
     {
       "working_point": "c/b 30%",
-      "y_limits": [
-        5.803191217025522,
-        18.610510499572225
-      ],
       "series": [
         {
           "mean": [
@@ -1832,25 +1808,5 @@
   "dataset_sizes_millions": [
     1,
     5
-  ],
-  "models": [
-    {
-      "name": "Transformer",
-      "display_name": "Upstream Transformer",
-      "marker": "o",
-      "offset": -0.1
-    },
-    {
-      "name": "DNN-embed",
-      "display_name": "DNN-embed",
-      "marker": "s",
-      "offset": 0.0
-    },
-    {
-      "name": "DNN-ori-pair",
-      "display_name": "DNN-ori-pair",
-      "marker": "^",
-      "offset": 0.1
-    }
   ]
 }

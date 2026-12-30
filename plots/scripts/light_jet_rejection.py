@@ -8,16 +8,19 @@ import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib.ticker import FormatStrFormatter
 
-from figure_style import GRID_STYLE, MODEL_COLORS, TEXT_COLOR, flavour_title, save_figure, style_line_legend
+from figure_style import (
+    GRID_STYLE, MODEL_COLORS, MODEL_LABELS, MODEL_ZORDER, TEXT_COLOR,
+    flavour_title, save_figure, style_line_legend,
+)
 
 
 LINESTYLES = {
     "Transformer": "-", "DNN-embed": "-.", "DNN-origin": "-.",
     "DNN-pair": "-.", "DNN-ori-pair": "--",
 }
-LEGEND_ORDER = (
-    "Upstream Transformer (75/25)", "DNN-embed", "DNN-origin", "DNN-pair", "DNN-ori-pair",
-)
+LEGEND_LABELS = {model: MODEL_LABELS[model] for model in LINESTYLES}
+LEGEND_LABELS["Transformer"] += " (75/25)"
+LEGEND_ORDER = tuple(LEGEND_LABELS.values())
 
 
 def draw(data):
@@ -42,8 +45,8 @@ def draw(data):
             sample_sd = np.asarray(curve["rejection_sample_sd"])
             ratio_mean = np.asarray(curve["ratio_mean"])
             ratio_sd = np.asarray(curve["ratio_sample_sd"])
-            label = "Upstream Transformer (75/25)" if model == "Transformer" else model
-            zorder = 2.1 if model == "DNN-pair" else 2
+            label = LEGEND_LABELS[model]
+            zorder = MODEL_ZORDER[model]
             top.plot(x, mean, color=color, ls=linestyle, lw=2, label=label, zorder=zorder)
             top.fill_between(x, np.maximum(1, mean - sample_sd), mean + sample_sd,
                              color=color, alpha=0.10)
@@ -51,13 +54,14 @@ def draw(data):
             ratio.fill_between(x, ratio_mean - ratio_sd, ratio_mean + ratio_sd,
                                color=color, alpha=0.10)
 
-        lo, hi = panel["efficiency_range"]
+        signal = panel["signal"]
+        lo, hi = top.dataLim.intervalx
         top.set(yscale="log", xlim=(lo, hi))
-        top.set_ylim(panel["rejection_range"])
-        top.set_title(flavour_title(panel["title"]), fontsize=28)
+        top.set_ylim(bottom=1)
+        top.set_title(flavour_title(f"{signal.removesuffix('-jet')}-tagging: Light-jet Rejection"), fontsize=28)
         top.set_ylabel("Background Rejection" if index == 0 else "", fontsize=32, labelpad=15)
         ratio.set_ylabel("Ratio" if index == 0 else "", fontsize=32, labelpad=15)
-        is_b_tagging = panel["signal"] == "b-jet"
+        is_b_tagging = signal == "b-jet"
         ratio.set_xticks(np.linspace(lo, hi, 9 if is_b_tagging else 7))
         ratio.set_yticks([0.8, 1., 1.2])
         ratio.set_ylim(0.8, 1.2)

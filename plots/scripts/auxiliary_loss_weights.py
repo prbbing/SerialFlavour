@@ -9,7 +9,7 @@ from matplotlib import pyplot as plt
 from matplotlib.container import ErrorbarContainer
 
 from figure_style import (
-    FULL_TRAINING_REFERENCE_STYLE, GRID_STYLE, MODEL_COLORS, SCAN_ERRORBAR_ALPHA, TEXT_COLOR,
+    MODEL_LABELS, MODEL_MARKERS, REFERENCE_STYLE, GRID_STYLE, MODEL_COLORS, SCAN_ERRORBAR_ALPHA, TEXT_COLOR,
     flavour_title, save_figure, style_line_legend,
 )
 
@@ -25,25 +25,23 @@ def draw(data):
     fig.subplots_adjust(left=0.08, right=0.98, bottom=bottom, top=top, wspace=0.25)
     axes[1].set_xlabel("Origin / Pair Weights", fontsize=32, labelpad=20)
     fig.supylabel("Rejection", x=0.015, y=(top + bottom) / 2, fontsize=32)
-    color, dash = FULL_TRAINING_REFERENCE_STYLE
     for panel, ax in zip(data["panels"], axes, strict=True):
         rows = panel["rows"]
         x = np.arange(len(rows))
-        ax.axhline(panel["upstream_max_reference"], color=color, linestyle=dash,
-                   dash_capstyle="round", linewidth=2, alpha=0.90, zorder=2,
+        ax.axhline(panel["upstream_max_reference"], zorder=2, **REFERENCE_STYLE,
                    label="Maximum Upstream Rejection")
         ax.set_box_aspect(1)
         bounds = []
-        for model, marker, mean_key, sd_key, label in (
-            ("Transformer", "o", "upstream_rejection", "upstream_sample_sd", "Upstream Transformer"),
-            ("DNN-ori-pair", "^", "ori_pair_rejection", "ori_pair_sample_sd", "DNN-ori-pair"),
+        for model, mean_key, sd_key in (
+            ("Transformer", "upstream_rejection", "upstream_sample_sd"),
+            ("DNN-ori-pair", "ori_pair_rejection", "ori_pair_sample_sd"),
         ):
             means = np.array([row[mean_key] for row in rows])
             errors = np.array([row[sd_key] for row in rows])
             # Centre each pair on its weight combination.
             offset = -0.12 if model == "Transformer" else 0.12
-            bars = ax.errorbar(x + offset, means, yerr=errors, capthick=1, label=label,
-                               color=MODEL_COLORS[model], marker=marker,
+            bars = ax.errorbar(x + offset, means, yerr=errors, capthick=1, label=MODEL_LABELS[model],
+                               color=MODEL_COLORS[model], marker=MODEL_MARKERS[model],
                                markerfacecolor="white" if model == "Transformer" else MODEL_COLORS[model],
                                markersize=10, capsize=2, linewidth=3, elinewidth=1, zorder=3)
             for artist in (*bars[1], *bars[2]):
@@ -66,7 +64,7 @@ def draw(data):
     # Use only the data line and marker in the legend.
     by_label = {label: h.lines[0] if isinstance(h, ErrorbarContainer) else h
                 for h, label in zip(handles, labels, strict=True)}
-    labels = ["Upstream Transformer", "Maximum Upstream Rejection", "DNN-ori-pair"]
+    labels = [MODEL_LABELS["Transformer"], "Maximum Upstream Rejection", MODEL_LABELS["DNN-ori-pair"]]
     handles = [by_label[label] for label in labels]
     legend = fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.99),
                         ncols=len(labels), frameon=False, fontsize=25, columnspacing=1.7)
