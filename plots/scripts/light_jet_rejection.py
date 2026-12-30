@@ -8,12 +8,12 @@ import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib.ticker import FormatStrFormatter
 
-from figure_style import GRID_STYLE, MODEL_COLORS, TEXT_COLOR, save_figure
+from figure_style import GRID_STYLE, MODEL_COLORS, TEXT_COLOR, flavour_title, save_figure, style_line_legend
 
 
 LINESTYLES = {
-    "Transformer": "-", "DNN-embed": "--", "DNN-origin": "-.",
-    "DNN-pair": "--", "DNN-ori-pair": "-",
+    "Transformer": "-", "DNN-embed": "-.", "DNN-origin": "-.",
+    "DNN-pair": "-.", "DNN-ori-pair": "--",
 }
 LEGEND_ORDER = (
     "Upstream Transformer (75/25)", "DNN-embed", "DNN-origin", "DNN-pair", "DNN-ori-pair",
@@ -44,19 +44,19 @@ def draw(data):
             ratio_sd = np.asarray(curve["ratio_sample_sd"])
             label = "Upstream Transformer (75/25)" if model == "Transformer" else model
             zorder = 2.1 if model == "DNN-pair" else 2
-            top.plot(x, mean, color=color, ls=linestyle, lw=1.8, label=label, zorder=zorder)
+            top.plot(x, mean, color=color, ls=linestyle, lw=2, label=label, zorder=zorder)
             top.fill_between(x, np.maximum(1, mean - sample_sd), mean + sample_sd,
                              color=color, alpha=0.10)
-            ratio.plot(x, ratio_mean, color=color, ls=linestyle, lw=1.7, zorder=zorder)
+            ratio.plot(x, ratio_mean, color=color, ls=linestyle, lw=2, zorder=zorder)
             ratio.fill_between(x, ratio_mean - ratio_sd, ratio_mean + ratio_sd,
                                color=color, alpha=0.10)
 
         lo, hi = panel["efficiency_range"]
         top.set(yscale="log", xlim=(lo, hi))
         top.set_ylim(panel["rejection_range"])
-        top.set_title(panel["title"], fontsize=28)
-        top.set_ylabel("Background Rejection" if index == 0 else "", fontsize=28, labelpad=15)
-        ratio.set_ylabel("Ratio" if index == 0 else "", fontsize=28, labelpad=15)
+        top.set_title(flavour_title(panel["title"]), fontsize=28)
+        top.set_ylabel("Background Rejection" if index == 0 else "", fontsize=32, labelpad=15)
+        ratio.set_ylabel("Ratio" if index == 0 else "", fontsize=32, labelpad=15)
         is_b_tagging = panel["signal"] == "b-jet"
         ratio.set_xticks(np.linspace(lo, hi, 9 if is_b_tagging else 7))
         ratio.set_yticks([0.8, 1., 1.2])
@@ -64,7 +64,7 @@ def draw(data):
         ratio.xaxis.set_major_formatter(FormatStrFormatter("%.2f"))
         ratio.yaxis.set_major_formatter(FormatStrFormatter("%.1f"))
         ratio.tick_params(axis="x", pad=12)
-        ratio.axhline(1, color="#666666", ls="--", lw=1)
+        ratio.axhline(1, color="#666666", ls="--", lw=2)
         for ax in (top, ratio):
             ax.spines[["top", "right"]].set_visible(False)
             ax.tick_params(labelsize=24)
@@ -72,13 +72,15 @@ def draw(data):
             for efficiency in ((0.70, 0.85) if is_b_tagging else (0.30,)):
                 ax.axvline(efficiency, color="#888888", ls=":", lw=2)
     fig.align_ylabels([fig.axes[0], fig.axes[1]])
-    fig.supxlabel(r"Signal Efficiency $\epsilon$", x=(left + right) / 2, y=0.03, fontsize=28)
+    fig.supxlabel(r"Signal Efficiency $\epsilon$", x=(left + right) / 2, y=0.03, fontsize=32)
 
     handles, labels = fig.axes[0].get_legend_handles_labels()
     by_label = dict(zip(labels, handles, strict=True))
     for row, y in ((LEGEND_ORDER[:1], 0.99), (LEGEND_ORDER[1:], 0.94)):
-        fig.legend([by_label[label] for label in row], row, loc="upper center",
-                   bbox_to_anchor=(0.5, y), ncols=len(row), frameon=False, fontsize=25, columnspacing=1.7)
+        legend = fig.legend([by_label[label] for label in row], row, loc="upper center",
+                            bbox_to_anchor=(0.5, y), ncols=len(row), frameon=False,
+                            fontsize=25, columnspacing=1.7)
+        style_line_legend(legend)
     return fig
 
 

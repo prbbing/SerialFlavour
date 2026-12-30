@@ -8,7 +8,7 @@ from matplotlib import pyplot as plt
 from matplotlib.patches import Patch
 from matplotlib.ticker import MultipleLocator
 
-from figure_style import GRID_STYLE, MODEL_COLORS, TEXT_COLOR, save_figure
+from figure_style import GRID_STYLE, MODEL_COLORS, SCAN_ERRORBAR_ALPHA, TEXT_COLOR, flavour_title, save_figure
 
 
 Y_MINIMA = (450, 50, 55)
@@ -19,7 +19,7 @@ TRANSFORMER_STYLES = {
     "wider_transformer": {"facecolor": "#D8D8D8", "edgecolor": "#858585"},
     "enhanced_jet_head": {"facecolor": "#F1F1F1", "edgecolor": "#636363", "hatch": "///"},
 }
-BAR_WIDTH = 0.78
+BAR_WIDTH = 0.8
 
 
 def space_value_labels(fig, annotations):
@@ -27,7 +27,7 @@ def space_value_labels(fig, annotations):
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
     pixels_per_point = renderer.points_to_pixels(1)
-    gap = pixels_per_point * 1.5
+    gap = pixels_per_point * 2
     for labels in annotations:
         measured = [(label, label.get_window_extent(renderer)) for label in labels]
         placed = []
@@ -46,7 +46,7 @@ def draw(data):
     })
     fig, axes = plt.subplots(3, 1, figsize=(20, 15), sharex=True)
     fig.subplots_adjust(left=0.09, right=0.98, top=0.83, bottom=0.12, hspace=0.35)
-    fig.supylabel("Light-jet Rejection", x=0.025, y=(0.12 + 0.83) / 2, fontsize=28)
+    fig.supylabel("Light-jet Rejection", x=0.025, y=(0.12 + 0.83) / 2, fontsize=32)
 
     refiners = [Patch(facecolor=MODEL_COLORS[model], label=f"{model} (75/25)")
                 for model in REFINERS]
@@ -79,8 +79,9 @@ def draw(data):
                     {"facecolor": MODEL_COLORS[label], "edgecolor": "none"}
                     if model_type == "refiner" else TRANSFORMER_STYLES[model_type]
                 )
-                ax.bar(x, mean, width=BAR_WIDTH, linewidth=0.75, yerr=sample_sd, capsize=2.4,
-                       **style, error_kw={"ecolor": TEXT_COLOR, "elinewidth": 0.85, "capthick": 0.85})
+                ax.bar(x, mean, width=BAR_WIDTH, linewidth=1, yerr=sample_sd, capsize=10,
+                       **style, error_kw={"ecolor": TEXT_COLOR, "elinewidth": 2, "capthick": 2,
+                                          "alpha": SCAN_ERRORBAR_ALPHA})
                 value_labels.append(ax.annotate(
                     f"{mean:.2f}", (x, mean + sample_sd), xytext=(0, 3),
                     textcoords="offset points", ha="center", va="bottom", fontsize=24,
@@ -101,7 +102,7 @@ def draw(data):
             raise ValueError(f"Lower y-limit clips an error bar for {title}")
         upper = max(bounds)
         ax.set_ylim(lower, upper + (upper - lower) * 0.30)
-        ax.set_title(title, loc="center", fontsize=28, pad=4)
+        ax.set_title(flavour_title(title), loc="center", fontsize=28, pad=4)
         ax.tick_params(axis="x", labelsize=21, length=0, pad=12)
         ax.tick_params(axis="y", labelsize=21, length=3, width=0.7)
         ax.yaxis.set_major_locator(MultipleLocator(tick_step))

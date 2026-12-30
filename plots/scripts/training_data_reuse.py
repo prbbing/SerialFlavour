@@ -10,19 +10,23 @@ from matplotlib.lines import Line2D
 
 from figure_style import (
     ALLOCATION_LABEL, FULL_TRAINING_REFERENCE_STYLE, MODEL_COLORS,
-    GRID_STYLE, SCAN_ERRORBAR_ALPHA, TEXT_COLOR, save_figure,
+    GRID_STYLE, TEXT_COLOR, flavour_title, save_figure, style_allocation_series, style_line_legend,
 )
 
 
-MODEL_MARKERS = {
-    "Transformer": ("o", -0.32),
-    "DNN-ori-pair": ("^", 0.01),
-}
+# Offsets in 5-percentage-point steps. Centre the three protocols on each tick.
+PROTOCOL_OFFSETS = {"upstream": -0.10, "disjoint": 0.00, "reuse": 0.10}
+
+
+def reuse_positions(percent, protocol):
+    percent = np.asarray(percent, dtype=float)
+    interior = (percent > 0) & (percent < 100)
+    return percent / 5 + interior * PROTOCOL_OFFSETS[protocol]
 
 
 SIZE_LINES = {1: "-", 5: ":"}
 REFERENCE_STYLE = dict(color=FULL_TRAINING_REFERENCE_STYLE[0], linestyle=FULL_TRAINING_REFERENCE_STYLE[1],
-                       linewidth=1.4, dash_capstyle="round", alpha=0.90)
+                       linewidth=2, dash_capstyle="round", alpha=0.90)
 
 
 def make_figure():
@@ -34,19 +38,20 @@ def make_figure():
     top = 0.85
     bottom = 0.15
     fig.subplots_adjust(left=0.08, right=0.98, top=top, bottom=bottom, wspace=0.25, hspace=0.35)
-    axes[1, 1].set_xlabel(ALLOCATION_LABEL, fontsize=28, labelpad=20)
-    fig.supylabel("Rejection", x=0.025, y=(top + bottom) / 2, fontsize=28)
+    axes[1, 1].set_xlabel(ALLOCATION_LABEL, fontsize=32, labelpad=20)
+    fig.supylabel("Rejection", x=0.025, y=(top + bottom) / 2, fontsize=32)
     return fig, axes
 
 
-def format_panel(ax, title, *, percent_per_unit):
+def format_panel(ax, title):
     ax.set_box_aspect(1)
-    ax.set_title(title, fontsize=28)
+    ax.set_xlim(-0.60, 20.56)
+    ax.set_title(flavour_title(title), fontsize=28)
     percentages = range(0, 101, 20)
-    ticks = [p / percent_per_unit for p in percentages]
+    ticks = [p / 5 for p in percentages]
     labels = [f"{100 - p}/{p}" for p in percentages]
     ax.set_xticks(ticks, labels, rotation=30, ha="center")
-    ax.set_xticks([p / percent_per_unit for p in range(0, 101, 5) if p % 20], minor=True)
+    ax.set_xticks([p / 5 for p in range(0, 101, 5) if p % 20], minor=True)
     ax.tick_params(axis="x", which="minor", length=2.5, labelbottom=False)
     ax.tick_params(axis="x", labelsize=21, pad=12)
     ax.tick_params(axis="y", labelsize=21)
@@ -70,12 +75,13 @@ def add_legend(fig, sizes=()):
                label="DNN-ori-pair (reuse)"),
     ]
     second_row.extend(
-        Line2D([], [], color="#53616E", linestyle=SIZE_LINES[size], linewidth=2, label=f"{size}M")
+        Line2D([], [], color="#53616E", linestyle=SIZE_LINES[size], label=f"{size}M")
         for size in sizes
     )
     for row, y in ((first_row, 0.99), (second_row, 0.95)):
-        fig.legend(handles=row, loc="upper center", bbox_to_anchor=(0.5, y),
-                   ncols=len(row), frameon=False, fontsize=25, columnspacing=1.7)
+        legend = fig.legend(handles=row, loc="upper center", bbox_to_anchor=(0.5, y),
+                            ncols=len(row), frameon=False, fontsize=25, columnspacing=1.7)
+        style_line_legend(legend)
 
 
 def draw(data):
@@ -85,24 +91,20 @@ def draw(data):
         for series in panel["series"]:
             model, protocol = series["model"], series["training_data"]
             reused = protocol == "reused"
-            marker, offset = MODEL_MARKERS[model]
+            marker = "o" if protocol == "upstream" else "^"
             color = MODEL_COLORS[model]
-            x = np.array(series["downstream_percent"]) / 5 + offset
-            if protocol != "upstream":
-                x += 0.045 if reused else -0.045
+            x = reuse_positions(series["downstream_percent"], "reuse" if reused else protocol)
             y = series["mean"]
             bars = ax.errorbar(
                 x, y, yerr=series["sample_sd"], color=color, marker=marker,
                 markerfacecolor="white" if reused or protocol == "upstream" else color,
-                linestyle="none", markersize=4.6, capsize=1.7, elinewidth=0.7,
-                zorder=5 if reused else 4,
+                linestyle="none",
+                markersize=8, capsize=2, linewidth=2, elinewidth=1, zorder=3,
             )
-            for artist in (*bars[1], *bars[2]):
-                artist.set_alpha(SCAN_ERRORBAR_ALPHA)
-            ax.plot(x, y, color=color, linestyle="--" if reused else "-", linewidth=1.45, zorder=3)
+            style_allocation_series(ax, bars, model)
+            ax.plot(x, y, color=color, linestyle="--" if reused else "-", linewidth=2, zorder=3)
 
-        format_panel(ax, panel["working_point"], percent_per_unit=5)
-        ax.set_xlim(-0.60, ax.get_xticks()[-1] + 0.56)
+        format_panel(ax, panel["working_point"])
         ax.set_ylim(panel["y_limits"])
 
     add_legend(fig)
@@ -121,27 +123,19 @@ def draw_sizes(data):
             color = transformer if upstream else refiner
             if reuse:
                 ax.axhline(row["transformer_mean"], zorder=1, **REFERENCE_STYLE)
-            # Shift only the plotted markers, leaving the allocation data intact.
-            shift = {"upstream": -1.6, "disjoint": -0.18, "reuse": 0.28}[row["protocol"]]
-            x = [p + shift for p in row["percent"]]
+            x = reuse_positions(row["percent"], row["protocol"])
             bars = ax.errorbar(
                 x,
                 row["mean"],
                 yerr=row["sample_sd"],
                 color=color,
                 marker="o" if upstream else "^",
-                ms=4.6,
                 mfc="white" if reuse or upstream else color,
                 ls=SIZE_LINES[row["size_m"]],
-                lw=1.6,
-                capsize=1.7,
-                elinewidth=0.7,
-                zorder=5 if reuse else 3 if upstream else 4,
+                markersize=8, capsize=2, linewidth=2, elinewidth=1, zorder=3,
             )
-            for artist in (*bars[1], *bars[2]):
-                artist.set_alpha(SCAN_ERRORBAR_ALPHA)
-        format_panel(ax, panel["working_point"], percent_per_unit=1)
-        ax.set_xlim(-3, ax.get_xticks()[-1] + 2.8)
+            style_allocation_series(ax, bars, row["model"])
+        format_panel(ax, panel["working_point"])
 
     add_legend(fig, sizes)
     return fig

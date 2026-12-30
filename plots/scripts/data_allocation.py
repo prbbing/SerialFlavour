@@ -10,12 +10,11 @@ from matplotlib.lines import Line2D
 
 from figure_style import (
     ALLOCATION_LABEL, FULL_TRAINING_REFERENCE_STYLE, MODEL_COLORS,
-    GRID_STYLE, SCAN_ERRORBAR_ALPHA, TEXT_COLOR, save_figure,
+    GRID_STYLE, TEXT_COLOR, flavour_title, save_figure, style_allocation_series, style_line_legend,
 )
 
 
 DATASET_LINESTYLES = {1: "-", 3: "-", 5: ":"}
-
 
 def draw(data):
     sizes = data["dataset_sizes_millions"]
@@ -41,18 +40,17 @@ def draw(data):
                 color=color, ecolor=color, marker=style["marker"],
                 linestyle=DATASET_LINESTYLES[series["dataset_size_millions"]],
                 markerfacecolor="white" if model == "Transformer" else color,
-                markersize=4.4, capsize=2, linewidth=1.6, elinewidth=0.75, zorder=3,
+                markersize=6, capsize=2, linewidth=2, elinewidth=1, zorder=3,
             )
-            for artist in (*bars[1], *bars[2]):
-                artist.set_alpha(SCAN_ERRORBAR_ALPHA)
+            style_allocation_series(ax, bars, model)
 
         for reference in panel["full_training_references"]:
             color, dash = FULL_TRAINING_REFERENCE_STYLE
             ax.axhline(reference, color=color, linestyle=dash,
-                       dash_capstyle="round", linewidth=1.4, alpha=0.90, zorder=2)
+                       dash_capstyle="round", linewidth=2, alpha=0.90, zorder=2)
 
         ax.set_box_aspect(1)
-        ax.set_title(panel["working_point"], fontsize=28)
+        ax.set_title(flavour_title(panel["working_point"]), fontsize=28)
         percentages = range(0, 101, 20)
         ticks = [p // 5 for p in percentages]
         labels = [f"{100 - p}/{p}" for p in percentages]
@@ -69,30 +67,31 @@ def draw(data):
 
     handles = {
         model: Line2D([], [], color=MODEL_COLORS[model], marker=style["marker"], linestyle="-",
-               markerfacecolor="white" if model == "Transformer" else MODEL_COLORS[model],
-               label=style["display_name"])
+                markerfacecolor="white" if model == "Transformer" else MODEL_COLORS[model],
+                label=style["display_name"])
         for model, style in model_styles.items()
     }
     color, dash = FULL_TRAINING_REFERENCE_STYLE
-    reference = Line2D([], [], color=color, linestyle=dash, linewidth=1.4,
+    reference = Line2D([], [], color=color, linestyle=dash,
                        label="100/0 Transformer Reference")
     first_row = [handles["Transformer"], reference]
     second_row = [handle for model, handle in handles.items() if model != "Transformer"]
     if has_size_comparison:
         second_row.extend(
             Line2D([], [], color="#53616E", linestyle=DATASET_LINESTYLES[size],
-                   linewidth=2, label=f"{size}M")
+                   label=f"{size}M")
             for size in sizes
         )
 
     for row, y in ((first_row, 0.99), (second_row, 0.95)):
-        fig.legend(handles=row, loc="upper center", bbox_to_anchor=(0.5, y),
-                   ncols=len(row), frameon=False, fontsize=25, columnspacing=1.7)
+        legend = fig.legend(handles=row, loc="upper center", bbox_to_anchor=(0.5, y),
+                            ncols=len(row), frameon=False, fontsize=25, columnspacing=1.7)
+        style_line_legend(legend)
     top = 0.85
     bottom = 0.15
     fig.subplots_adjust(left=0.08, right=0.98, top=top, bottom=bottom, wspace=0.25, hspace=0.35)
-    axes[1, 1].set_xlabel(ALLOCATION_LABEL, fontsize=28, labelpad=20)
-    fig.supylabel("Rejection", x=0.025, y=(top + bottom) / 2, fontsize=28)
+    axes[1, 1].set_xlabel(ALLOCATION_LABEL, fontsize=32, labelpad=20)
+    fig.supylabel("Rejection", x=0.025, y=(top + bottom) / 2, fontsize=32)
     return fig
 
 

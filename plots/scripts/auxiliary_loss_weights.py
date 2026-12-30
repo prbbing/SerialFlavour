@@ -8,7 +8,10 @@ import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib.container import ErrorbarContainer
 
-from figure_style import GRID_STYLE, MODEL_COLORS, TRANSFORMER_FIT_COLOR, TEXT_COLOR, save_figure
+from figure_style import (
+    FULL_TRAINING_REFERENCE_STYLE, GRID_STYLE, MODEL_COLORS, SCAN_ERRORBAR_ALPHA, TEXT_COLOR,
+    flavour_title, save_figure, style_line_legend,
+)
 
 
 def draw(data):
@@ -20,13 +23,15 @@ def draw(data):
     top = 0.83
     bottom = 0.26
     fig.subplots_adjust(left=0.08, right=0.98, bottom=bottom, top=top, wspace=0.25)
-    axes[1].set_xlabel("Origin / Pair Weights", fontsize=28, labelpad=20)
-    fig.supylabel("Rejection", x=0.015, y=(top + bottom) / 2, fontsize=28)
+    axes[1].set_xlabel("Origin / Pair Weights", fontsize=32, labelpad=20)
+    fig.supylabel("Rejection", x=0.015, y=(top + bottom) / 2, fontsize=32)
+    color, dash = FULL_TRAINING_REFERENCE_STYLE
     for panel, ax in zip(data["panels"], axes, strict=True):
         rows = panel["rows"]
         x = np.arange(len(rows))
-        ax.axhline(panel["upstream_max_reference"], color=TRANSFORMER_FIT_COLOR,
-                   linestyle="-.", linewidth=1.3, label="Maximum Upstream Rejection")
+        ax.axhline(panel["upstream_max_reference"], color=color, linestyle=dash,
+                   dash_capstyle="round", linewidth=2, alpha=0.90, zorder=2,
+                   label="Maximum Upstream Rejection")
         ax.set_box_aspect(1)
         bounds = []
         for model, marker, mean_key, sd_key, label in (
@@ -35,14 +40,18 @@ def draw(data):
         ):
             means = np.array([row[mean_key] for row in rows])
             errors = np.array([row[sd_key] for row in rows])
-            ax.errorbar(x, means, yerr=errors, capsize=3, elinewidth=1, capthick=1,
-                        color=MODEL_COLORS[model], marker=marker, markersize=4.5,
-                        markerfacecolor="white" if model == "Transformer" else MODEL_COLORS[model],
-                        linewidth=1.8, label=label)
+            # Centre each pair on its weight combination.
+            offset = -0.12 if model == "Transformer" else 0.12
+            bars = ax.errorbar(x + offset, means, yerr=errors, capthick=1, label=label,
+                               color=MODEL_COLORS[model], marker=marker,
+                               markerfacecolor="white" if model == "Transformer" else MODEL_COLORS[model],
+                               markersize=10, capsize=2, linewidth=3, elinewidth=1, zorder=3)
+            for artist in (*bars[1], *bars[2]):
+                artist.set_alpha(SCAN_ERRORBAR_ALPHA)
             bounds.extend((means - errors).tolist())
             bounds.extend((means + errors).tolist())
 
-        ax.set_title(panel["working_point"], fontsize=28)
+        ax.set_title(flavour_title(panel["working_point"]), fontsize=28)
         labels = [f"{row['origin_weight']:.1f}/{row['pair_weight']:.1f}" for row in rows]
         ax.set_xticks(x, labels, rotation=60, ha="center")
         ax.tick_params(axis="x", labelsize=18, pad=8)
@@ -59,8 +68,9 @@ def draw(data):
                 for h, label in zip(handles, labels, strict=True)}
     labels = ["Upstream Transformer", "Maximum Upstream Rejection", "DNN-ori-pair"]
     handles = [by_label[label] for label in labels]
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.99),
-               ncols=len(labels), frameon=False, fontsize=25, columnspacing=1.7)
+    legend = fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.99),
+                        ncols=len(labels), frameon=False, fontsize=25, columnspacing=1.7)
+    style_line_legend(legend)
     return fig
 
 

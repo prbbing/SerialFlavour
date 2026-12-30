@@ -1838,19 +1838,19 @@
       "name": "Transformer",
       "display_name": "Upstream Transformer",
       "marker": "o",
-      "offset": -0.12
+      "offset": -0.1
     },
     {
       "name": "DNN-embed",
       "display_name": "DNN-embed",
       "marker": "s",
-      "offset": -0.04
+      "offset": 0.0
     },
     {
       "name": "DNN-ori-pair",
       "display_name": "DNN-ori-pair",
       "marker": "^",
-      "offset": 0.04
+      "offset": 0.1
     }
   ]
 }
