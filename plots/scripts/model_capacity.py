@@ -83,7 +83,7 @@ def draw(data):
                        **style, error_kw={"ecolor": TEXT_COLOR, "elinewidth": 2, "capthick": 2,
                                           "alpha": SCAN_ERRORBAR_ALPHA})
                 value_labels.append(ax.annotate(
-                    f"{mean:.2f}", (x, mean + sample_sd), xytext=(0, 3),
+                    f"{mean:.1f}", (x, mean + sample_sd), xytext=(0, 3),
                     textcoords="offset points", ha="center", va="bottom", fontsize=24,
                 ))
                 positions.append(x)
